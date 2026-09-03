@@ -3,9 +3,9 @@ import { X, Flame, Sparkles, Award } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { generate18MonthJourney } from '../../lib/journey.js';
 
-export default function CheckInSuccessModal({ member, streakCount, startDate, onClose }) {
+export default function CheckInSuccessModal({ member, streakCount, startDate, attendanceRecords = [], onClose }) {
   const [fading, setFading] = useState(false);
-  const journey = generate18MonthJourney(startDate || member.created_at);
+  const journey = generate18MonthJourney(startDate || member.created_at, attendanceRecords);
 
   useEffect(() => {
     // 1. Subtle celebration particles
@@ -65,7 +65,7 @@ export default function CheckInSuccessModal({ member, streakCount, startDate, on
           {/* Animated Streak Metric */}
           <div className="celebrate-streak-strip animate-rise-3">
             <Flame className="text-orange streak-flame-pulse" size={32} />
-            <strong className="celebrate-streak-count">🔥 {streakCount} DAY STREAK</strong>
+            <strong className="celebrate-streak-count">🔥 DAY {streakCount} STREAK</strong>
           </div>
 
           {/* Progress Indicator */}

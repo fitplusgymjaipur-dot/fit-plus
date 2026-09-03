@@ -52,10 +52,18 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
               href={`https://wa.me/${member.mobile.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${member.full_name}, this is Fit Plus Gym.`)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-ghost-sm"
-              title="WhatsApp Member"
+              className="btn-ghost-sm text-green flex items-center gap-1"
+              onClick={() => {
+                GymStore.sendMemberSplashMessage({
+                  userId: member.id,
+                  type: 'owner_message',
+                  title: 'Message from Fit Plus Gym',
+                  message: `Hi ${member.full_name}, this is Fit Plus Gym. We hope your training is going strong!`
+                });
+              }}
+              title="SEND TO WHATSAPP"
             >
-              <MessageCircle size={14} /> WhatsApp
+              <MessageCircle size={14} /> SEND TO WHATSAPP
             </a>
             <button
               className="btn-primary-sm"
@@ -63,8 +71,13 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
             >
               <RefreshCw size={14} /> Renew Plan
             </button>
-            <button className="modal-close-btn ml-2" onClick={onClose}>
-              <X size={20} />
+            <button
+              className="modal-close-btn ml-2"
+              onClick={onClose}
+              title="Close (X)"
+              aria-label="Close Modal"
+            >
+              <X size={22} />
             </button>
           </div>
         </div>
@@ -343,6 +356,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
         <InvoiceModal
           invoice={selectedInvoice}
           member={member}
+          isAdmin={true}
           onClose={() => setSelectedInvoice(null)}
         />
       )}

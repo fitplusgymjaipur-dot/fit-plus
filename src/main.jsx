@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 
@@ -44,7 +44,6 @@ function determineInitialView() {
     return 'dashboard';
   }
   if (path.includes('login')) {
-    // If user is already authenticated, redirect immediately away from login
     const session = AuthService.getSession();
     if (session) {
       return session.role === 'admin' ? 'admin' : 'dashboard';
@@ -55,22 +54,42 @@ function determineInitialView() {
 }
 
 function App() {
+  const [session, setSession] = useState(() => AuthService.getSession());
   const [currentView, setCurrentView] = useState(determineInitialView);
   const [showIntro, setShowIntro] = useState(() => {
-    const seen = sessionStorage.getItem('fitplus_intro_shown');
-    const path = window.location.pathname.toLowerCase();
-    const isHome = path === '/' || path === '';
-    return isHome && !seen;
+    try {
+      const seen = sessionStorage.getItem('fitplus_intro_shown');
+      const path = window.location.pathname.toLowerCase();
+      const isHome = path === '/' || path === '';
+      return isHome && !seen;
+    } catch {
+      return false;
+    }
   });
 
-  const navigate = (view, replace = false) => {
+  // Subscribe reactively to AuthService changes across the app
+  useEffect(() => {
+    const unsubscribe = AuthService.subscribe((newSession) => {
+      setSession(newSession);
+    });
+    return unsubscribe;
+  }, []);
+
+  const navigate = useCallback((view, replace = false) => {
     let targetView = view;
+    const activeSession = AuthService.getSession();
 
     // Route guard: Prevent authenticated users from visiting login
-    if (targetView === 'login') {
-      const session = AuthService.getSession();
-      if (session) {
-        targetView = session.role === 'admin' ? 'admin' : 'dashboard';
+    if (targetView === 'login' && activeSession) {
+      targetView = activeSession.role === 'admin' ? 'admin' : 'dashboard';
+    }
+
+    // Route guard: Prevent unauthenticated users from seeing dashboard directly
+    if (targetView === 'dashboard' && (!activeSession || activeSession.role !== 'member')) {
+      if (activeSession && activeSession.role === 'admin') {
+        targetView = 'admin';
+      } else {
+        targetView = 'login';
       }
     }
 
@@ -82,20 +101,24 @@ function App() {
       window.history.pushState({ view: targetView }, '', targetUrl);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
   useEffect(() => {
     const handlePopState = (e) => {
       let targetView = e.state && e.state.view ? e.state.view : determineInitialView();
+      const activeSession = AuthService.getSession();
 
-      // Route guard on browser back/forward buttons: protect login
-      if (targetView === 'login') {
-        const session = AuthService.getSession();
-        if (session) {
-          targetView = session.role === 'admin' ? 'admin' : 'dashboard';
-          window.history.replaceState({ view: targetView }, '', `/${targetView}`);
-        }
+      // Route guard on browser back/forward buttons
+      if (targetView === 'login' && activeSession) {
+        targetView = activeSession.role === 'admin' ? 'admin' : 'dashboard';
+        window.history.replaceState({ view: targetView }, '', `/${targetView}`);
       }
+
+      if (targetView === 'dashboard' && (!activeSession || activeSession.role !== 'member')) {
+        targetView = activeSession && activeSession.role === 'admin' ? 'admin' : 'login';
+        window.history.replaceState({ view: targetView }, '', `/${targetView}`);
+      }
+
       setCurrentView(targetView);
     };
 
@@ -120,40 +143,61 @@ function App() {
 
   // 3. Admin Route Protection
   if (currentView === 'admin') {
-    const session = AuthService.getSession();
     if (session && session.role === 'admin') {
       return <AdminLayout navigate={navigate} />;
     }
     return (
       <AdminLogin
-        onLoginSuccess={() => navigate('admin', true)}
+        onLoginSuccess={(newSession) => {
+          setSession(newSession);
+          navigate('admin', true);
+        }}
         navigate={navigate}
       />
     );
   }
 
-  // 4. Member Login Route Protection: redirect away if already authenticated
+  // 4. Member Login Route Protection: zero flash of login page for authenticated users
   if (currentView === 'login') {
-    const session = AuthService.getSession();
     if (session) {
-      if (session.role === 'admin') {
-        return <AdminLayout navigate={navigate} />;
-      }
-      return <MemberDashboard navigate={navigate} />;
+      // Prevent flash of login screen: immediate redirect
+      const target = session.role === 'admin' ? 'admin' : 'dashboard';
+      setTimeout(() => navigate(target, true), 0);
+      return (
+        <div className="auth-checking-screen">
+          <div className="loading-spinner" />
+          <p>Checking session...</p>
+        </div>
+      );
     }
-    return <MemberLogin navigate={navigate} />;
+    return (
+      <MemberLogin
+        onLoginSuccess={(newSession) => {
+          setSession(newSession);
+          navigate('dashboard', true);
+        }}
+        navigate={navigate}
+      />
+    );
   }
 
   // 5. Member Dashboard Route Protection
   if (currentView === 'dashboard') {
-    const session = AuthService.getSession();
     if (session && session.role === 'member') {
       return <MemberDashboard navigate={navigate} />;
     }
     if (session && session.role === 'admin') {
       return <AdminLayout navigate={navigate} />;
     }
-    return <MemberLogin navigate={navigate} />;
+    return (
+      <MemberLogin
+        onLoginSuccess={(newSession) => {
+          setSession(newSession);
+          navigate('dashboard', true);
+        }}
+        navigate={navigate}
+      />
+    );
   }
 
   // 6. Default: Public Website Experience
@@ -174,8 +218,99 @@ function App() {
   );
 }
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('Fit Plus Uncaught Component Error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{
+          minHeight: '100vh',
+          backgroundColor: '#050706',
+          color: '#f6fbf4',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '2rem',
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          textAlign: 'center'
+        }}>
+          <div style={{
+            maxWidth: '500px',
+            backgroundColor: '#0c130e',
+            border: '1px solid #1a2a1c',
+            borderRadius: '16px',
+            padding: '2.5rem',
+            boxShadow: '0 20px 40px rgba(0,0,0,0.8)'
+          }}>
+            <div style={{ color: '#a6ff43', fontWeight: 800, fontSize: '0.85rem', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '0.75rem' }}>
+              FIT PLUS GYM
+            </div>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: '0 0 1rem', color: '#ffffff' }}>
+              Something went wrong
+            </h1>
+            <p style={{ color: '#8b9f8d', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1.75rem' }}>
+              An unexpected error occurred in this view. Your data and memberships are completely safe.
+            </p>
+            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+              <button
+                onClick={() => {
+                  this.setState({ hasError: false, error: null });
+                  window.location.href = '/';
+                }}
+                style={{
+                  backgroundColor: '#a6ff43',
+                  color: '#050706',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '0.75rem 1.5rem',
+                  fontWeight: 700,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Return to Home
+              </button>
+              <button
+                onClick={() => window.location.reload()}
+                style={{
+                  backgroundColor: 'transparent',
+                  color: '#f6fbf4',
+                  border: '1px solid #273b2b',
+                  borderRadius: '8px',
+                  padding: '0.75rem 1.5rem',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Reload
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>
 );

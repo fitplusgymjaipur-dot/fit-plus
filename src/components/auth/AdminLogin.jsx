@@ -12,25 +12,31 @@ export default function AdminLogin({ onLoginSuccess, navigate }) {
   useEffect(() => {
     const session = AuthService.getSession();
     if (session && session.role === 'admin') {
-      onLoginSuccess();
+      if (onLoginSuccess) {
+        onLoginSuccess(session);
+      } else {
+        navigate('admin', true);
+      }
     }
-  }, [onLoginSuccess]);
+  }, [onLoginSuccess, navigate]);
 
   const handleAdminSubmit = (e) => {
     e.preventDefault();
+    if (loading) return; // Prevent duplicate clicks
     setError('');
     setLoading(true);
 
-    // Provide immediate feedback
-    setTimeout(() => {
-      try {
-        AuthService.loginAdmin(identifier, password);
-        onLoginSuccess();
-      } catch (err) {
-        setError(err.message || 'Invalid administrator credentials.');
-        setLoading(false);
+    try {
+      const session = AuthService.loginAdmin(identifier, password);
+      if (onLoginSuccess) {
+        onLoginSuccess(session);
+      } else {
+        navigate('admin', true);
       }
-    }, 150);
+    } catch (err) {
+      setError(err.message || 'Invalid administrator credentials.');
+      setLoading(false);
+    }
   };
 
   return (

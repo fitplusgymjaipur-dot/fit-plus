@@ -4,7 +4,7 @@ import { formatDate } from '../../lib/dates.js';
 import { formatCurrency, printInvoice, downloadInvoiceHtml } from '../../lib/invoice.js';
 import { buildInvoiceWhatsAppUrl, getInvoiceWebUrl } from '../../lib/whatsapp.js';
 
-export default function InvoiceModal({ invoice, member, onClose }) {
+export default function InvoiceModal({ invoice, member, isAdmin = false, onClose }) {
   const [copied, setCopied] = useState(false);
 
   if (!invoice) return null;
@@ -62,9 +62,11 @@ export default function InvoiceModal({ invoice, member, onClose }) {
             >
               <ExternalLink size={15} /> Web View
             </a>
-            <button className="btn-ghost-sm" onClick={handleWhatsApp}>
-              <MessageCircle size={15} /> WhatsApp
-            </button>
+            {isAdmin && (
+              <button className="btn-primary-sm" onClick={handleWhatsApp}>
+                <MessageCircle size={15} /> SEND TO WHATSAPP
+              </button>
+            )}
           </div>
           <button className="modal-close-btn" onClick={onClose}>
             <X size={20} />

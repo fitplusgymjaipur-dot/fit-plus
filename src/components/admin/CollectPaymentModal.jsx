@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { X, CheckCircle, CreditCard, MessageCircle } from 'lucide-react';
+import { X, CheckCircle, CreditCard, MessageCircle, Loader2 } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { formatCurrency } from '../../lib/invoice.js';
-import { buildPaymentReminderWhatsAppUrl } from '../../lib/whatsapp.js';
 import { toISODateString } from '../../lib/dates.js';
+import { buildPaymentReceiptWhatsAppUrl } from '../../lib/whatsapp.js';
 
 export default function CollectPaymentModal({ pendingItem, onSuccess, onClose }) {
   const { membership, invoice, member } = pendingItem;
@@ -16,10 +16,12 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
   const [paymentDate, setPaymentDate] = useState(toISODateString(new Date()));
   const [notes, setNotes] = useState('Payment settlement towards outstanding balance');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (submitting) return; // Prevent double submission
     setError('');
 
     const amt = Number(collectAmount);
@@ -31,6 +33,8 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
       setError(`Payment cannot exceed current balance of ${formatCurrency(currentBalance)}.`);
       return;
     }
+
+    setSubmitting(true);
 
     try {
       const res = GymStore.collectPayment({
@@ -45,13 +49,16 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
       if (onSuccess) onSuccess(res);
     } catch (err) {
       setError(err.message || 'Payment collection failed.');
+      setSubmitting(false);
     }
   };
 
+  const remainingBalance = result ? Number(result.membership?.balance_amount || 0) : currentBalance;
+
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={!submitting ? onClose : undefined}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close-btn" onClick={onClose}>
+        <button className="modal-close-btn" onClick={onClose} disabled={submitting}>
           <X size={20} />
         </button>
 
@@ -66,7 +73,7 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
               </p>
             </div>
 
-            {error && <div className="form-error-alert">{error}</div>}
+            {error && <div className="form-error-alert mb-3">{error}</div>}
 
             <form onSubmit={handleSubmit} className="admin-form-grid">
               <div className="form-group">
@@ -78,12 +85,17 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
                   value={collectAmount}
                   onChange={(e) => setCollectAmount(e.target.value)}
                   required
+                  disabled={submitting}
                 />
               </div>
 
               <div className="form-group">
                 <label>Payment Method *</label>
-                <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  disabled={submitting}
+                >
                   <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
                   <option value="Cash">Cash</option>
                   <option value="Card">Credit / Debit Card</option>
@@ -98,6 +110,7 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
                   placeholder="e.g. UPI-12345678"
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
+                  disabled={submitting}
                 />
               </div>
 
@@ -108,6 +121,7 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
                   value={paymentDate}
                   onChange={(e) => setPaymentDate(e.target.value)}
                   required
+                  disabled={submitting}
                 />
               </div>
 
@@ -117,15 +131,26 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
+                  disabled={submitting}
                 />
               </div>
 
               <div className="modal-actions-row full-width mt-3">
-                <button type="button" className="btn-ghost" onClick={onClose}>
+                <button type="button" className="btn-ghost" onClick={onClose} disabled={submitting}>
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary">
-                  <CreditCard size={16} /> Record Payment
+                <button type="submit" className="btn-primary" disabled={submitting}>
+                  {submitting ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin mr-2" />
+                      <span>Recording Payment...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard size={16} />
+                      <span>Record Payment</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -145,15 +170,35 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
               </div>
               <div className="summary-item">
                 <span>Remaining Balance:</span>
-                <strong className={result.newBalance > 0 ? 'text-orange' : 'text-green'}>
-                  {result.newBalance > 0 ? formatCurrency(result.newBalance) : '₹0 (Fully Settled)'}
+                <strong className={remainingBalance > 0 ? 'text-orange' : 'text-green'}>
+                  {remainingBalance > 0 ? formatCurrency(remainingBalance) : '₹0 (Fully Settled)'}
                 </strong>
               </div>
             </div>
 
-            <button className="btn-primary w-full mt-3" onClick={onClose}>
-              Done
-            </button>
+            <div className="success-actions-grid mt-3">
+              <a
+                href={buildPaymentReceiptWhatsAppUrl({
+                  memberName: member.full_name,
+                  memberMobile: member.mobile,
+                  planName: membership.plan_name_snapshot,
+                  amountCollected: result.payment.amount,
+                  totalPaid: result.membership.paid_amount,
+                  balanceAmount: remainingBalance,
+                  paymentMethod: result.payment.payment_method,
+                  receiptDate: result.payment.paid_at,
+                  invoiceIdOrToken: invoice?.secure_token || invoice?.id
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary"
+              >
+                <MessageCircle size={16} /> SEND TO WHATSAPP
+              </a>
+              <button className="btn-ghost" onClick={onClose}>
+                Done
+              </button>
+            </div>
           </div>
         )}
       </div>

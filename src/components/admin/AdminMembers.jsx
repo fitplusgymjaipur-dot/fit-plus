@@ -5,12 +5,14 @@ import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dat
 import { formatCurrency } from '../../lib/invoice';
 import { calculateStreak } from '../../lib/streak';
 import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
+import AdminMessageModal from './AdminMessageModal';
 
 export default function AdminMembers({ onSelectMember, onRenewMember }) {
   const members = GymStore.getMembers();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, ACTIVE, EXPIRING, EXPIRED
   const [sortBy, setSortBy] = useState('name'); // name, expiry, days
+  const [messagingMember, setMessagingMember] = useState(null);
 
   // Filter & Search
   const filteredMembers = members.filter((m) => {
@@ -163,15 +165,13 @@ export default function AdminMembers({ onSelectMember, onRenewMember }) {
                           >
                             <RefreshCw size={14} />
                           </button>
-                          <a
-                            href={`https://wa.me/${m.mobile.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${m.full_name}, this is Fit Plus Gym.`)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-table-action"
-                            title="WhatsApp Member"
+                          <button
+                            className="btn-table-action text-green"
+                            onClick={() => setMessagingMember(m)}
+                            title="MESSAGE"
                           >
                             <MessageCircle size={14} />
-                          </a>
+                          </button>
                           <a
                             href={`tel:${m.mobile}`}
                             className="btn-table-action"
@@ -193,6 +193,14 @@ export default function AdminMembers({ onSelectMember, onRenewMember }) {
           </div>
         )}
       </div>
+
+      {/* Member Direct Communication Modal */}
+      {messagingMember && (
+        <AdminMessageModal
+          member={messagingMember}
+          onClose={() => setMessagingMember(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Dumbbell, Printer, Download, MessageCircle, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react';
+import { Dumbbell, Printer, Download, MessageCircle, CheckCircle2, AlertCircle, ShieldAlert, ArrowLeft } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
+import { AuthService } from '../../lib/auth.js';
 import { formatDate } from '../../lib/dates.js';
 import { formatCurrency, printInvoice, downloadInvoiceHtml } from '../../lib/invoice.js';
 import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
@@ -9,6 +10,7 @@ export default function PublicInvoicePage({ navigate }) {
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [unauthorized, setUnauthorized] = useState(false);
 
   useEffect(() => {
     // Extract invoice id or secure token from URL search params or path
@@ -29,12 +31,29 @@ export default function PublicInvoicePage({ navigate }) {
       return;
     }
 
+    const curSession = AuthService.getSession();
     const found = GymStore.getInvoiceById(invoiceIdOrToken);
+
     if (!found) {
       setNotFound(true);
-    } else {
-      setInvoice(found);
+      setLoading(false);
+      return;
     }
+
+    // Security check:
+    // If user is logged in as a member, they can ONLY view their own invoice unless accessed via the exact unguessable secure_token!
+    // If a member guesses another member's invoice ID or number, deny access.
+    if (curSession && curSession.role === 'member') {
+      const isOwner = found.user_id === curSession.userId;
+      const isTokenAccess = found.secure_token && found.secure_token === invoiceIdOrToken;
+      if (!isOwner && !isTokenAccess) {
+        setUnauthorized(true);
+        setLoading(false);
+        return;
+      }
+    }
+
+    setInvoice(found);
     setLoading(false);
   }, []);
 
@@ -43,6 +62,23 @@ export default function PublicInvoicePage({ navigate }) {
       <div className="invoice-standalone-page">
         <div className="loading-spinner" />
         <p className="mt-3 text-muted">Retrieving verified invoice...</p>
+      </div>
+    );
+  }
+
+  if (unauthorized) {
+    return (
+      <div className="invoice-standalone-page">
+        <div className="auth-card text-center max-w-md">
+          <ShieldAlert className="text-red mx-auto mb-2" size={44} />
+          <h2 className="modal-title">Access Denied</h2>
+          <p className="text-muted text-sm mt-2">
+            You do not have authorization to view another member's financial documents.
+          </p>
+          <button className="btn-primary mt-4" onClick={() => navigate('dashboard')}>
+            <ArrowLeft size={16} /> Return to My Dashboard
+          </button>
+        </div>
       </div>
     );
   }

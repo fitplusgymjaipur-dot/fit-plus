@@ -2,9 +2,17 @@ import { supabase, isSupabaseConfigured } from './supabase.js';
 import { getDaysRemaining, toISODateString, addMonths, formatDate, suggestEarlyRenewalStart } from './dates.js';
 import { normalizePhone } from './phone.js';
 import { normalizeUsername } from './username.js';
-import { generateInvoiceNumber } from './invoice.js';
+import { generateInvoiceNumber, formatCurrency } from './invoice.js';
 
 const STORAGE_KEY = 'fitplus_db_v1';
+
+// Shared consistent benefits across all Fit Plus membership plans
+export const STANDARD_PLAN_BENEFITS = [
+  'Full Gym Access',
+  'Strength & Cardio Equipment',
+  'Flexible Training Access',
+  'Fitness Support'
+];
 
 // Initial baseline seed state
 const INITIAL_DATA = {
@@ -18,6 +26,16 @@ const INITIAL_DATA = {
       role: 'admin',
       is_active: true,
       created_at: new Date().toISOString()
+    },
+    {
+      id: 'user-001',
+      full_name: 'Rohit Kumar',
+      mobile: '+919876543210',
+      username: 'rohit',
+      password: 'fitplus123',
+      role: 'member',
+      is_active: true,
+      created_at: new Date().toISOString()
     }
   ],
   plans: [
@@ -28,9 +46,11 @@ const INITIAL_DATA = {
       amount: 1000,
       discount_amount: 200,
       duration_months: 1,
-      tag: 'QUICK START',
-      features: ['Full gym floor access', 'Locker access', 'Trainer floor support', 'Streak & attendance tracking'],
-      active: true
+      tag: 'STANDARD',
+      description: 'Ideal for establishing routine with complete gym privileges for 30 days.',
+      features: [...STANDARD_PLAN_BENEFITS],
+      active: true,
+      featured: false
     },
     {
       id: 'plan-2',
@@ -40,25 +60,105 @@ const INITIAL_DATA = {
       discount_amount: 500,
       duration_months: 3,
       tag: 'MOST POPULAR',
-      features: ['Full gym floor access', 'Personal fitness journey', 'Locker access', 'Streak & attendance tracking', 'Fitness consultation'],
-      active: true
+      description: 'Our most popular quarterly commitment for real conditioning and lasting momentum.',
+      features: [...STANDARD_PLAN_BENEFITS],
+      active: true,
+      featured: true
     },
     {
       id: 'plan-3',
+      name: '6 MONTHS',
+      original_amount: 5500,
+      amount: 4500,
+      discount_amount: 1000,
+      duration_months: 6,
+      tag: 'BEST VALUE',
+      description: 'Half-year dedicated transformation with comprehensive training access.',
+      features: [...STANDARD_PLAN_BENEFITS],
+      active: true,
+      featured: false
+    },
+    {
+      id: 'plan-4',
       name: 'CUSTOM PLAN',
       original_amount: 0,
       amount: 0,
       discount_amount: 0,
       duration_months: 0,
       tag: 'TAILORED',
-      features: ['Personalized duration', 'Tailored workout coaching', 'Priority facility access', 'Flexible timing'],
-      active: true
+      description: 'Tailored specifically around your timeline, conditioning targets, and schedule.',
+      features: [...STANDARD_PLAN_BENEFITS],
+      active: true,
+      featured: false
     }
   ],
-  memberships: [],
-  attendance: [],
-  invoices: [],
-  payments: [],
+  memberships: [
+    {
+      id: 'mem-001',
+      user_id: 'user-001',
+      plan_name_snapshot: '3 MONTHS',
+      original_amount: 3000,
+      discount_amount: 500,
+      final_amount: 2500,
+      paid_amount: 2500,
+      balance_amount: 0,
+      duration_months: 3,
+      start_date: '2026-09-01',
+      end_date: '2026-12-01',
+      payment_status: 'paid',
+      status: 'active',
+      notes: 'Initial registered member',
+      created_at: '2026-09-01T00:00:00.000Z'
+    }
+  ],
+  attendance: [
+    {
+      id: 'att-001',
+      user_id: 'user-001',
+      day_number: 1,
+      check_in_date: '2026-09-02',
+      check_in_time: '2026-09-02T08:30:00.000Z',
+      created_at: '2026-09-02T08:30:00.000Z'
+    }
+  ],
+  invoices: [
+    {
+      id: 'inv-001',
+      secure_token: 'inv_rohit_seed',
+      invoice_number: 'FP-2026-000001',
+      membership_id: 'mem-001',
+      user_id: 'user-001',
+      plan_name_snapshot: '3 MONTHS',
+      original_amount: 3000,
+      discount_amount: 500,
+      final_amount: 2500,
+      amount: 2500,
+      paid_amount: 2500,
+      balance_amount: 0,
+      duration_months: 3,
+      start_date_snapshot: '2026-09-01',
+      end_date_snapshot: '2026-12-01',
+      payment_status: 'paid',
+      payment_method: 'UPI',
+      generated_at: '2026-09-01T00:00:00.000Z',
+      notes: 'Welcome package invoice'
+    }
+  ],
+  payments: [
+    {
+      id: 'pay-001',
+      membership_id: 'mem-001',
+      invoice_id: 'inv-001',
+      user_id: 'user-001',
+      amount: 2500,
+      status: 'paid',
+      paid_at: '2026-09-01T00:00:00.000Z',
+      payment_method: 'UPI',
+      reference: 'UPI-SEED-01',
+      notes: 'Initial subscription payment',
+      created_at: '2026-09-01T00:00:00.000Z'
+    }
+  ],
   enquiries: [],
   milestones_celebrated: {}, // { [userId]: ['bronze', 'silver'] }
   settings: {
@@ -69,10 +169,27 @@ const INITIAL_DATA = {
     address: 'Fit Plus Gym · Elite Sports District',
     opening_hours: '5:30 AM – 10:30 PM',
     reminder_days_threshold: 7,
-    pending_payment_reminder_days: 5
+    pending_payment_reminder_days: 5,
+    member_announcement: 'Welcome to Fit Plus! Training floor is active. Check in daily to build your streak and reach Champion!',
+    announcement_active: true
   },
+  notifications: [],
+  member_splashes: [],
   invoice_counter: 1
 };
+
+// Global reactive subscribers
+const storageSubscribers = new Set();
+
+function notifyStorageSubscribers() {
+  storageSubscribers.forEach((fn) => {
+    try {
+      fn();
+    } catch (err) {
+      console.error('Storage subscriber error', err);
+    }
+  });
+}
 
 function getLocalData() {
   try {
@@ -88,6 +205,31 @@ function getLocalData() {
       return INITIAL_DATA;
     }
     const parsed = JSON.parse(raw);
+    
+    // Ensure profiles contain seed profiles if missing
+    if (!parsed.profiles) parsed.profiles = [];
+    INITIAL_DATA.profiles.forEach(seedProfile => {
+      if (!parsed.profiles.some(p => p.id === seedProfile.id || p.username.toLowerCase() === seedProfile.username.toLowerCase())) {
+        parsed.profiles.push(seedProfile);
+      }
+    });
+
+    // Ensure seed memberships exist if missing
+    if (!parsed.memberships) parsed.memberships = [];
+    INITIAL_DATA.memberships.forEach(seedMem => {
+      if (!parsed.memberships.some(m => m.id === seedMem.id)) {
+        parsed.memberships.push(seedMem);
+      }
+    });
+
+    // Ensure plans don't carry obsolete "Locker access"
+    if (parsed.plans) {
+      parsed.plans = parsed.plans.map(p => ({
+        ...p,
+        features: (p.features || STANDARD_PLAN_BENEFITS).filter(f => !f.toLowerCase().includes('locker'))
+      }));
+    }
+
     return { ...INITIAL_DATA, ...parsed };
   } catch {
     return INITIAL_DATA;
@@ -98,9 +240,11 @@ function saveLocalData(data) {
   try {
     if (typeof localStorage === 'undefined') {
       globalThis.__fitplus_mem_data = data;
+      notifyStorageSubscribers();
       return;
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    notifyStorageSubscribers();
   } catch (err) {
     console.error('Failed to persist Fit Plus data', err);
   }
@@ -112,6 +256,18 @@ function generateSecureToken() {
 }
 
 export const GymStore = {
+  // Reactive subscription
+  subscribe(callback) {
+    storageSubscribers.add(callback);
+    return () => {
+      storageSubscribers.delete(callback);
+    };
+  },
+
+  getLocalData() {
+    return getLocalData();
+  },
+
   // 1. Settings
   getSettings() {
     return getLocalData().settings;
@@ -126,7 +282,7 @@ export const GymStore = {
 
   // 2. Plans
   getPlans() {
-    return getLocalData().plans.filter(p => p.active);
+    return getLocalData().plans.filter(p => p.active !== false);
   },
 
   getAllPlans() {
@@ -135,17 +291,46 @@ export const GymStore = {
 
   updatePlan(id, updates) {
     const data = getLocalData();
-    data.plans = data.plans.map(p => p.id === id ? { ...p, ...updates } : p);
+    data.plans = data.plans.map(p => {
+      if (p.id === id) {
+        return {
+          ...p,
+          ...updates,
+          features: updates.features ? updates.features.filter(f => !f.toLowerCase().includes('locker')) : p.features
+        };
+      }
+      return p;
+    });
     saveLocalData(data);
     return data.plans;
   },
 
   addPlan(plan) {
     const data = getLocalData();
-    const newPlan = { ...plan, id: `plan-${Date.now()}`, active: true };
+    const cleanFeatures = (plan.features || STANDARD_PLAN_BENEFITS).filter(f => !f.toLowerCase().includes('locker'));
+    const newPlan = {
+      id: `plan-${Date.now()}`,
+      name: (plan.name || 'NEW PLAN').trim().toUpperCase(),
+      original_amount: Number(plan.original_amount || plan.amount || 0),
+      amount: Number(plan.amount || 0),
+      discount_amount: Number(plan.discount_amount || 0),
+      duration_months: Number(plan.duration_months || 1),
+      tag: (plan.tag || 'STANDARD').trim().toUpperCase(),
+      description: (plan.description || 'Full training floor privileges.').trim(),
+      features: cleanFeatures.length > 0 ? cleanFeatures : [...STANDARD_PLAN_BENEFITS],
+      active: plan.active !== false,
+      featured: Boolean(plan.featured)
+    };
     data.plans.push(newPlan);
     saveLocalData(data);
     return newPlan;
+  },
+
+  deletePlan(id) {
+    const data = getLocalData();
+    data.plans = data.plans.filter(p => p.id !== id);
+    saveLocalData(data);
+    return data.plans;
   },
 
   // 3. Enquiries (Public Website)
@@ -219,12 +404,8 @@ export const GymStore = {
     return data.profiles.filter(p => p.role === 'member');
   },
 
-  getCurrentMembershipForUser(userId) {
-    const data = getLocalData();
-    const userMemberships = data.memberships
-      .filter(m => m.user_id === userId)
-      .sort((a, b) => new Date(b.end_date) - new Date(a.end_date));
-    return userMemberships[0] || null;
+  getMemberships() {
+    return getLocalData().memberships;
   },
 
   getUserMemberships(userId) {
@@ -234,66 +415,127 @@ export const GymStore = {
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
+  getCurrentMembershipForUser(userId) {
+    const mems = this.getUserMemberships(userId);
+    if (!mems.length) return null;
+    const activeOne = mems.find(m => m.status === 'active');
+    return activeOne || mems[0];
+  },
+
   getUserInvoices(userId) {
     const data = getLocalData();
     return data.invoices
-      .filter(inv => inv.user_id === userId)
+      .filter(i => i.user_id === userId)
       .sort((a, b) => new Date(b.generated_at) - new Date(a.generated_at));
-  },
-
-  getUserAttendance(userId) {
-    const data = getLocalData();
-    return data.attendance
-      .filter(a => a.user_id === userId)
-      .sort((a, b) => b.check_in_date.localeCompare(a.check_in_date));
   },
 
   getUserPayments(userId) {
     const data = getLocalData();
     return data.payments
       .filter(p => p.user_id === userId)
-      .sort((a, b) => new Date(b.paid_at || b.created_at) - new Date(a.paid_at || a.created_at));
+      .sort((a, b) => new Date(b.created_at || b.paid_at) - new Date(a.created_at || a.paid_at));
+  },
+
+  getAllMembershipsWithDetails() {
+    const data = getLocalData();
+    return data.memberships.map(mem => {
+      const profile = data.profiles.find(p => p.id === mem.user_id);
+      return {
+        ...mem,
+        member_name: profile?.full_name || 'Unknown Member',
+        member_username: profile?.username || 'unknown',
+        member_mobile: profile?.mobile || '—'
+      };
+    }).sort((a, b) => new Date(b.created_at || b.start_date) - new Date(a.created_at || a.start_date));
+  },
+
+  getAllInvoices() {
+    const data = getLocalData();
+    return data.invoices.sort((a, b) => new Date(b.generated_at) - new Date(a.generated_at));
+  },
+
+  getAllInvoicesWithDetails() {
+    const data = getLocalData();
+    return data.invoices.map(inv => {
+      const profile = data.profiles.find(p => p.id === inv.user_id);
+      return {
+        ...inv,
+        member_name: profile?.full_name || 'Unknown Member',
+        member_username: profile?.username || 'unknown',
+        member_mobile: profile?.mobile || '—'
+      };
+    }).sort((a, b) => new Date(b.generated_at) - new Date(a.generated_at));
   },
 
   getInvoiceById(idOrToken) {
     const data = getLocalData();
-    if (!idOrToken) return null;
-    const inv = data.invoices.find(
-      i => i.id === idOrToken || i.secure_token === idOrToken || i.invoice_number === idOrToken
-    );
-    if (!inv) return null;
-
-    const profile = data.profiles.find(p => p.id === inv.user_id);
-    const membership = data.memberships.find(m => m.id === inv.membership_id);
-    const payments = data.payments.filter(p => p.membership_id === inv.membership_id || p.invoice_id === inv.id);
-
-    return {
-      ...inv,
-      member: profile || null,
-      membership: membership || null,
-      payments,
-      settings: data.settings
-    };
+    return data.invoices.find(i => i.id === idOrToken || i.secure_token === idOrToken || i.invoice_number === idOrToken);
   },
 
-  // Milestone Celebration Tracking (Prevents repetitive popups)
+  getUserAttendance(userId) {
+    const data = getLocalData();
+    return data.attendance
+      .filter(a => a.user_id === userId)
+      .sort((a, b) => new Date(b.check_in_date) - new Date(a.check_in_date));
+  },
+
+  getAllAttendance() {
+    const data = getLocalData();
+    return data.attendance.sort((a, b) => new Date(b.check_in_time) - new Date(a.check_in_time));
+  },
+
+  getAllAttendanceWithDetails() {
+    const data = getLocalData();
+    return data.attendance.map(att => {
+      const profile = data.profiles.find(p => p.id === att.user_id);
+      return {
+        ...att,
+        member_name: profile?.full_name || 'Unknown Member',
+        member_username: profile?.username || 'unknown'
+      };
+    }).sort((a, b) => new Date(b.check_in_time || b.created_at) - new Date(a.check_in_time || a.created_at));
+  },
+
   getCelebratedMilestones(userId) {
     const data = getLocalData();
-    return data.milestones_celebrated[userId] || [];
+    return (data.milestones_celebrated && data.milestones_celebrated[userId]) || [];
   },
 
-  recordMilestoneCelebrated(userId, milestoneId) {
+  recordMilestoneCelebrated(userId, milestoneKey) {
     const data = getLocalData();
-    if (!data.milestones_celebrated[userId]) {
-      data.milestones_celebrated[userId] = [];
-    }
-    if (!data.milestones_celebrated[userId].includes(milestoneId)) {
-      data.milestones_celebrated[userId].push(milestoneId);
+    if (!data.milestones_celebrated) data.milestones_celebrated = {};
+    if (!data.milestones_celebrated[userId]) data.milestones_celebrated[userId] = [];
+    if (!data.milestones_celebrated[userId].includes(milestoneKey)) {
+      data.milestones_celebrated[userId].push(milestoneKey);
       saveLocalData(data);
     }
   },
 
-  // Atomic Member Creation (Admin only)
+  getPendingPayments() {
+    const data = getLocalData();
+    const members = data.profiles.filter(p => p.role === 'member');
+    const pendingList = [];
+
+    members.forEach(member => {
+      const activeMem = this.getCurrentMembershipForUser(member.id);
+      if (activeMem && Number(activeMem.balance_amount || 0) > 0) {
+        const inv = data.invoices.find(i => i.membership_id === activeMem.id) || null;
+        const payments = data.payments.filter(p => p.membership_id === activeMem.id);
+        const lastPayment = payments.length > 0 ? payments[payments.length - 1] : null;
+
+        pendingList.push({
+          member,
+          membership: activeMem,
+          invoice: inv,
+          payments,
+          lastPayment
+        });
+      }
+    });
+
+    return pendingList;
+  },
+
   addMember({
     fullName,
     mobile,
@@ -302,54 +544,51 @@ export const GymStore = {
     planName,
     originalAmount,
     discountAmount = 0,
-    finalAmount,
     durationMonths,
     startDate,
-    paymentStatus = 'paid', // 'paid', 'partially_paid', 'pending'
+    paymentStatus = 'paid',
     paidAmount = null,
-    paymentMethod = 'Direct Gym Payment',
+    paymentMethod = 'UPI',
     reference = '',
     notes = ''
   }) {
     const data = getLocalData();
-    const normPhone = normalizePhone(mobile);
-    const normUsername = normalizeUsername(username);
 
-    // 1. Validation checks
-    if (data.profiles.some(p => p.mobile === normPhone)) {
-      throw new Error(`A member with mobile number ${normPhone} already exists.`);
+    // Validations
+    const cleanPhone = normalizePhone(mobile);
+    const cleanUser = normalizeUsername(username);
+
+    if (data.profiles.some(p => p.mobile === cleanPhone)) {
+      throw new Error('A member with this mobile number already exists.');
     }
-    if (data.profiles.some(p => p.username.toLowerCase() === normUsername.toLowerCase())) {
-      throw new Error(`The username '${normUsername}' is already taken.`);
+    if (data.profiles.some(p => p.username.toLowerCase() === cleanUser.toLowerCase())) {
+      throw new Error('This username is already taken. Please choose another.');
     }
 
     const orig = Number(originalAmount) || 0;
-    const disc = Math.max(0, Number(discountAmount) || 0);
-
-    if (disc > orig) {
-      throw new Error('Discount amount cannot be greater than the original price.');
-    }
+    const disc = Number(discountAmount) || 0;
+    if (disc < 0) throw new Error('Discount amount cannot be negative.');
+    if (orig < 0) throw new Error('Original amount cannot be negative.');
+    if (disc > orig) throw new Error('Discount cannot exceed the original plan price.');
 
     const computedFinal = orig - disc;
-    let actualPaid = 0;
 
+    let actualPaid = 0;
     if (paymentStatus === 'paid') {
       actualPaid = computedFinal;
     } else if (paymentStatus === 'pending') {
       actualPaid = 0;
     } else {
-      // partially_paid
-      actualPaid = Math.max(0, Number(paidAmount) || 0);
-      if (actualPaid > computedFinal) {
-        throw new Error('Paid amount cannot exceed final membership price.');
-      }
+      actualPaid = Number(paidAmount) || 0;
     }
 
-    const actualBalance = Math.max(0, computedFinal - actualPaid);
+    if (actualPaid < 0) throw new Error('Paid amount cannot be negative.');
+    if (actualPaid > computedFinal) throw new Error('Paid amount cannot exceed the agreed final price.');
 
-    // Re-verify canonical payment status
-    let finalPaymentStatus = 'pending';
-    if (actualBalance <= 0 && computedFinal > 0) {
+    const actualBalance = computedFinal - actualPaid;
+
+    let finalPaymentStatus = 'paid';
+    if (actualBalance <= 0) {
       finalPaymentStatus = 'paid';
     } else if (actualPaid > 0) {
       finalPaymentStatus = 'partially_paid';
@@ -357,26 +596,25 @@ export const GymStore = {
       finalPaymentStatus = 'pending';
     }
 
-    const userId = `usr-${Date.now()}`;
-    const profile = {
+    const userId = `user-${Date.now()}`;
+    const newProfile = {
       id: userId,
       full_name: fullName.trim(),
-      mobile: normPhone,
-      username: normUsername,
+      mobile: cleanPhone,
+      username: cleanUser,
       password: password || 'fitplus123',
       role: 'member',
       is_active: true,
       created_at: new Date().toISOString()
     };
-    data.profiles.push(profile);
+    data.profiles.push(newProfile);
 
-    // 2. Calculate Expiry Date
-    const start = startDate ? new Date(startDate) : new Date();
+    // Membership creation
     const duration = Number(durationMonths) || 1;
+    const start = startDate ? new Date(startDate) : new Date();
     const end = addMonths(start, duration);
-
-    // 3. Create Membership
     const membershipId = `mem-${Date.now()}`;
+
     const membership = {
       id: membershipId,
       user_id: userId,
@@ -384,213 +622,6 @@ export const GymStore = {
       original_amount: orig,
       discount_amount: disc,
       final_amount: computedFinal,
-      amount_snapshot: computedFinal, // Alias for backward compatibility
-      paid_amount: actualPaid,
-      balance_amount: actualBalance,
-      duration_months: duration,
-      start_date: toISODateString(start),
-      end_date: toISODateString(end),
-      payment_status: finalPaymentStatus,
-      status: 'active',
-      notes: notes.trim(),
-      created_at: new Date().toISOString()
-    };
-    data.memberships.push(membership);
-
-    // 4. Create Invoice
-    const invoiceNumber = generateInvoiceNumber(data.invoice_counter++);
-    const invoiceId = `inv-${Date.now()}`;
-    const secureToken = generateSecureToken();
-
-    const invoice = {
-      id: invoiceId,
-      secure_token: secureToken,
-      invoice_number: invoiceNumber,
-      membership_id: membershipId,
-      user_id: userId,
-      plan_name_snapshot: planName,
-      original_amount: orig,
-      discount_amount: disc,
-      final_amount: computedFinal,
-      amount: computedFinal, // Alias for backward compatibility
-      paid_amount: actualPaid,
-      balance_amount: actualBalance,
-      duration_months: duration,
-      start_date_snapshot: toISODateString(start),
-      end_date_snapshot: toISODateString(end),
-      payment_status: finalPaymentStatus,
-      payment_method: paymentMethod,
-      generated_at: new Date().toISOString(),
-      notes: notes.trim()
-    };
-    data.invoices.push(invoice);
-
-    // 5. Create Payment record if any amount paid
-    if (actualPaid > 0) {
-      const payment = {
-        id: `pay-${Date.now()}`,
-        membership_id: membershipId,
-        invoice_id: invoiceId,
-        user_id: userId,
-        amount: actualPaid,
-        status: 'paid',
-        paid_at: new Date().toISOString(),
-        payment_method: paymentMethod,
-        reference: reference || '',
-        notes: notes.trim(),
-        created_at: new Date().toISOString()
-      };
-      data.payments.push(payment);
-    }
-
-    saveLocalData(data);
-
-    return {
-      profile,
-      membership,
-      invoice
-    };
-  },
-
-  // Collect Payment (Full or Partial)
-  collectPayment({ membershipId, amount, paymentMethod = 'Cash', reference = '', notes = '', paidAt = null }) {
-    const data = getLocalData();
-    const membership = data.memberships.find(m => m.id === membershipId);
-    if (!membership) throw new Error('Membership record not found.');
-
-    const paymentAmount = Number(amount);
-    if (paymentAmount <= 0) {
-      throw new Error('Payment amount must be greater than zero.');
-    }
-
-    const currentBalance = Number(membership.balance_amount || 0);
-    if (paymentAmount > currentBalance) {
-      throw new Error(`Collected amount (₹${paymentAmount}) cannot exceed outstanding balance (₹${currentBalance}).`);
-    }
-
-    const invoice = data.invoices.find(i => i.membership_id === membershipId);
-    const newPaidTotal = Number(membership.paid_amount || 0) + paymentAmount;
-    const newBalance = Math.max(0, Number(membership.final_amount) - newPaidTotal);
-    const newStatus = newBalance <= 0 ? 'paid' : 'partially_paid';
-
-    // 1. Update Membership
-    membership.paid_amount = newPaidTotal;
-    membership.balance_amount = newBalance;
-    membership.payment_status = newStatus;
-
-    // 2. Update Invoice
-    if (invoice) {
-      invoice.paid_amount = newPaidTotal;
-      invoice.balance_amount = newBalance;
-      invoice.payment_status = newStatus;
-    }
-
-    // 3. Record Payment
-    const payment = {
-      id: `pay-${Date.now()}`,
-      membership_id: membership.id,
-      invoice_id: invoice?.id || null,
-      user_id: membership.user_id,
-      amount: paymentAmount,
-      status: 'paid',
-      paid_at: paidAt || new Date().toISOString(),
-      payment_method: paymentMethod,
-      reference: reference || '',
-      notes: notes || 'Balance payment collected',
-      created_at: new Date().toISOString()
-    };
-    data.payments.push(payment);
-
-    saveLocalData(data);
-
-    return {
-      membership,
-      invoice,
-      payment,
-      newBalance,
-      isFullyPaid: newBalance <= 0
-    };
-  },
-
-  // Pending Payments Query
-  getPendingPayments() {
-    const data = getLocalData();
-    const pendingList = [];
-
-    data.memberships.forEach(m => {
-      const balance = Number(m.balance_amount || 0);
-      if (balance > 0) {
-        const profile = data.profiles.find(p => p.id === m.user_id);
-        const invoice = data.invoices.find(i => i.membership_id === m.id);
-        const userPayments = data.payments.filter(p => p.membership_id === m.id);
-        const lastPayment = userPayments.sort((a, b) => new Date(b.paid_at) - new Date(a.paid_at))[0];
-
-        pendingList.push({
-          membership: m,
-          invoice,
-          member: profile || { full_name: 'Unknown', mobile: '—', username: '—' },
-          lastPayment,
-          daysRemaining: getDaysRemaining(m.end_date)
-        });
-      }
-    });
-
-    return pendingList.sort((a, b) => (b.membership.balance_amount || 0) - (a.membership.balance_amount || 0));
-  },
-
-  // Renew Membership
-  renewMembership({
-    userId,
-    planName,
-    originalAmount,
-    discountAmount = 0,
-    finalAmount,
-    durationMonths,
-    startDate,
-    paymentStatus = 'paid',
-    paidAmount = null,
-    paymentMethod = 'Direct Payment',
-    reference = '',
-    notes = ''
-  }) {
-    const data = getLocalData();
-    const profile = data.profiles.find(p => p.id === userId);
-    if (!profile) throw new Error('Member not found');
-
-    const duration = Number(durationMonths) || 1;
-    const start = startDate ? new Date(startDate) : new Date();
-    const end = addMonths(start, duration);
-
-    const orig = Number(originalAmount) || 0;
-    const disc = Math.max(0, Number(discountAmount) || 0);
-    if (disc > orig) throw new Error('Discount cannot exceed original amount.');
-
-    const computedFinal = orig - disc;
-    let actualPaid = 0;
-
-    if (paymentStatus === 'paid') {
-      actualPaid = computedFinal;
-    } else if (paymentStatus === 'pending') {
-      actualPaid = 0;
-    } else {
-      actualPaid = Math.max(0, Number(paidAmount) || 0);
-      if (actualPaid > computedFinal) throw new Error('Paid amount cannot exceed final amount.');
-    }
-
-    const actualBalance = Math.max(0, computedFinal - actualPaid);
-    let finalPaymentStatus = 'pending';
-    if (actualBalance <= 0 && computedFinal > 0) finalPaymentStatus = 'paid';
-    else if (actualPaid > 0) finalPaymentStatus = 'partially_paid';
-
-    const membershipId = `mem-${Date.now()}`;
-    const membership = {
-      id: membershipId,
-      user_id: userId,
-      plan_name_snapshot: planName,
-      original_amount: orig,
-      discount_amount: disc,
-      final_amount: computedFinal,
-      amount_snapshot: computedFinal,
       paid_amount: actualPaid,
       balance_amount: actualBalance,
       duration_months: duration,
@@ -647,11 +678,230 @@ export const GymStore = {
       });
     }
 
+    data.notifications = data.notifications || [];
+    data.notifications.unshift({
+      id: `notif-${Date.now()}-welcome`,
+      user_id: userId,
+      type: 'welcome',
+      title: 'Welcome to Fit Plus!',
+      message: `Your ${planName} membership has been activated. Start building your athletic streak today!`,
+      created_at: new Date().toISOString(),
+      read: false
+    });
+
+    saveLocalData(data);
+    return { member: newProfile, profile: newProfile, membership, invoice };
+  },
+
+  collectPayment({
+    membershipId,
+    amount,
+    paymentMethod = 'UPI',
+    reference = '',
+    notes = ''
+  }) {
+    const data = getLocalData();
+    const mem = data.memberships.find(m => m.id === membershipId);
+    if (!mem) throw new Error('Membership record not found.');
+
+    const paymentAmount = Number(amount);
+    if (isNaN(paymentAmount) || paymentAmount <= 0) {
+      throw new Error('Please enter a valid payment amount greater than zero.');
+    }
+
+    const currentBalance = Number(mem.balance_amount || 0);
+    if (paymentAmount > currentBalance) {
+      throw new Error(`Payment amount (₹${paymentAmount.toLocaleString()}) cannot exceed the current balance (₹${currentBalance.toLocaleString()}).`);
+    }
+
+    const newPaidTotal = Number(mem.paid_amount || 0) + paymentAmount;
+    const newBalance = currentBalance - paymentAmount;
+    const newStatus = newBalance <= 0 ? 'paid' : 'partially_paid';
+
+    mem.paid_amount = newPaidTotal;
+    mem.balance_amount = newBalance;
+    mem.payment_status = newStatus;
+
+    const inv = data.invoices.find(i => i.membership_id === membershipId);
+    if (inv) {
+      inv.paid_amount = newPaidTotal;
+      inv.balance_amount = newBalance;
+      inv.payment_status = newStatus;
+    }
+
+    const paymentRecord = {
+      id: `pay-${Date.now()}`,
+      membership_id: membershipId,
+      invoice_id: inv ? inv.id : null,
+      user_id: mem.user_id,
+      amount: paymentAmount,
+      status: 'paid',
+      paid_at: new Date().toISOString(),
+      payment_method: paymentMethod,
+      reference: reference.trim(),
+      notes: notes.trim(),
+      created_at: new Date().toISOString()
+    };
+    data.payments.push(paymentRecord);
+
+    data.notifications = data.notifications || [];
+    data.notifications.unshift({
+      id: `notif-${Date.now()}-pay`,
+      user_id: mem.user_id,
+      type: 'payment',
+      title: 'Payment Received',
+      message: `Payment of ${formatCurrency(paymentAmount)} received via ${paymentMethod}. Remaining balance: ${formatCurrency(newBalance)}.`,
+      created_at: new Date().toISOString(),
+      read: false
+    });
+
+    saveLocalData(data);
+    return {
+      membership: mem,
+      invoice: inv,
+      payment: paymentRecord,
+      isFullyPaid: newBalance <= 0
+    };
+  },
+
+  renewMembership({
+    userId,
+    planName,
+    originalAmount,
+    discountAmount = 0,
+    durationMonths,
+    startDate,
+    paymentStatus = 'paid',
+    paidAmount = null,
+    paymentMethod = 'UPI',
+    reference = '',
+    notes = ''
+  }) {
+    const data = getLocalData();
+    const profile = data.profiles.find(p => p.id === userId);
+    if (!profile) throw new Error('Member not found');
+
+    const orig = Number(originalAmount) || 0;
+    const disc = Number(discountAmount) || 0;
+    if (disc < 0) throw new Error('Discount cannot be negative.');
+    if (disc > orig) throw new Error('Discount cannot exceed original amount.');
+
+    const computedFinal = orig - disc;
+
+    let actualPaid = 0;
+    if (paymentStatus === 'paid') {
+      actualPaid = computedFinal;
+    } else if (paymentStatus === 'pending') {
+      actualPaid = 0;
+    } else {
+      actualPaid = Number(paidAmount) || 0;
+    }
+
+    if (actualPaid < 0) throw new Error('Paid amount cannot be negative.');
+    if (actualPaid > computedFinal) throw new Error('Paid amount cannot exceed final price.');
+
+    const actualBalance = computedFinal - actualPaid;
+
+    let finalPaymentStatus = 'paid';
+    if (actualBalance <= 0) {
+      finalPaymentStatus = 'paid';
+    } else if (actualPaid > 0) {
+      finalPaymentStatus = 'partially_paid';
+    } else {
+      finalPaymentStatus = 'pending';
+    }
+
+    const duration = Number(durationMonths) || 1;
+    const start = startDate ? new Date(startDate) : new Date();
+    const end = addMonths(start, duration);
+    const membershipId = `mem-${Date.now()}`;
+
+    // Preserve previous membership history by transitioning status to 'renewed'
+    data.memberships.forEach(m => {
+      if (m.user_id === userId && m.status === 'active') {
+        m.status = 'renewed';
+      }
+    });
+
+    const membership = {
+      id: membershipId,
+      user_id: userId,
+      plan_name_snapshot: planName,
+      original_amount: orig,
+      discount_amount: disc,
+      final_amount: computedFinal,
+      paid_amount: actualPaid,
+      balance_amount: actualBalance,
+      duration_months: duration,
+      start_date: toISODateString(start),
+      end_date: toISODateString(end),
+      payment_status: finalPaymentStatus,
+      status: 'active',
+      notes: notes.trim(),
+      created_at: new Date().toISOString()
+    };
+    data.memberships.push(membership);
+
+    // Invoice
+    const invoiceNumber = generateInvoiceNumber(data.invoice_counter++);
+    const invoiceId = `inv-${Date.now()}`;
+    const secureToken = generateSecureToken();
+
+    const invoice = {
+      id: invoiceId,
+      secure_token: secureToken,
+      invoice_number: invoiceNumber,
+      membership_id: membershipId,
+      user_id: userId,
+      plan_name_snapshot: planName,
+      original_amount: orig,
+      discount_amount: disc,
+      final_amount: computedFinal,
+      amount: computedFinal,
+      paid_amount: actualPaid,
+      balance_amount: actualBalance,
+      duration_months: duration,
+      start_date_snapshot: toISODateString(start),
+      end_date_snapshot: toISODateString(end),
+      payment_status: finalPaymentStatus,
+      payment_method: paymentMethod,
+      generated_at: new Date().toISOString(),
+      notes: notes.trim()
+    };
+    data.invoices.push(invoice);
+
+    if (actualPaid > 0) {
+      data.payments.push({
+        id: `pay-${Date.now()}`,
+        membership_id: membershipId,
+        invoice_id: invoiceId,
+        user_id: userId,
+        amount: actualPaid,
+        status: 'paid',
+        paid_at: new Date().toISOString(),
+        payment_method: paymentMethod,
+        reference: reference || '',
+        notes: notes.trim(),
+        created_at: new Date().toISOString()
+      });
+    }
+
+    data.notifications = data.notifications || [];
+    data.notifications.unshift({
+      id: `notif-${Date.now()}-renew`,
+      user_id: userId,
+      type: 'renewal_confirmation',
+      title: 'Membership Renewed!',
+      message: `Your membership has been renewed for ${planName} until ${formatDate(end)}. Thank you for continuing your journey!`,
+      created_at: new Date().toISOString(),
+      read: false
+    });
+
     saveLocalData(data);
     return { membership, invoice };
   },
 
-  // 5. Attendance Check-in
+  // 5. Attendance Check-in with Day Number & Active Membership Validation
   checkInUser(userId, confirmedUsername) {
     const data = getLocalData();
     const profile = data.profiles.find(p => p.id === userId);
@@ -661,15 +911,30 @@ export const GymStore = {
       throw new Error('Username confirmation did not match your account.');
     }
 
+    // Membership eligibility validation
+    const currentMembership = this.getCurrentMembershipForUser(userId);
+    if (!currentMembership) {
+      throw new Error('Active membership required to check in. Please contact front desk.');
+    }
+    const daysRemaining = getDaysRemaining(currentMembership.end_date);
+    if (daysRemaining < 0) {
+      throw new Error('Your membership has expired. Please renew your membership to continue tracking attendance.');
+    }
+
     const todayStr = toISODateString(new Date());
     const alreadyCheckedIn = data.attendance.some(a => a.user_id === userId && a.check_in_date === todayStr);
     if (alreadyCheckedIn) {
       throw new Error('You have already checked in today! See you tomorrow.');
     }
 
+    // Determine attendance sequence day number
+    const userPastAttendance = data.attendance.filter(a => a.user_id === userId);
+    const dayNumber = userPastAttendance.length + 1;
+
     const newAttendance = {
       id: `att-${Date.now()}`,
       user_id: userId,
+      day_number: dayNumber,
       check_in_date: todayStr,
       check_in_time: new Date().toISOString(),
       created_at: new Date().toISOString()
@@ -677,10 +942,13 @@ export const GymStore = {
     data.attendance.push(newAttendance);
     saveLocalData(data);
 
-    return newAttendance;
+    return {
+      attendance: newAttendance,
+      dayNumber
+    };
   },
 
-  // 6. Real-Time Admin Statistics Calculation (Zero fake numbers!)
+  // 6. Real-Time Admin Statistics Calculation
   getAdminStats() {
     const data = getLocalData();
     const members = data.profiles.filter(p => p.role === 'member');
@@ -704,76 +972,122 @@ export const GymStore = {
           activeCount++;
         }
 
-        const bal = Number(mem.balance_amount || 0);
-        if (bal > 0) {
+        if (Number(mem.balance_amount || 0) > 0) {
           pendingPaymentsCount++;
-          totalBalanceDue += bal;
+          totalBalanceDue += Number(mem.balance_amount);
         }
       }
     });
 
-    // Revenue strictly from confirmed 'paid' payments
-    const paidRevenue = data.payments
-      .filter(p => p.status === 'paid')
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-
-    // Today's attendance
+    const totalCollected = data.payments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
     const todayStr = toISODateString(new Date());
-    const todayAttendanceCount = data.attendance.filter(a => a.check_in_date === todayStr).length;
+    const todayCheckIns = data.attendance.filter(a => a.check_in_date === todayStr).length;
+    const recentMembers = [...members].reverse().slice(0, 5);
 
     return {
       totalMembers: members.length,
       activeMembers: activeCount,
       expiringSoon: expiringSoonCount,
       expiredMembers: expiredCount,
-      paidRevenue,
-      todayAttendanceCount,
       pendingPaymentsCount,
       totalBalanceDue,
-      recentMembers: members.slice(-5).reverse(),
-      recentMemberships: [...data.memberships].slice(-5).reverse(),
-      recentInvoices: [...data.invoices].slice(-5).reverse()
+      totalCollected,
+      paidRevenue: totalCollected,
+      todayCheckIns,
+      todayAttendanceCount: todayCheckIns,
+      recentMembers,
+      enquiriesCount: data.enquiries.length
     };
   },
 
-  // All memberships with member details attached
-  getAllMembershipsWithDetails() {
+  // 7. Member Notifications System
+  addNotification({ userId, type = 'general', title, message }) {
     const data = getLocalData();
-    return data.memberships.map(m => {
-      const profile = data.profiles.find(p => p.id === m.user_id);
-      return {
-        ...m,
-        member_name: profile?.full_name || 'Unknown',
-        member_mobile: profile?.mobile || '—',
-        member_username: profile?.username || '—'
-      };
-    }).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    data.notifications = data.notifications || [];
+    const notif = {
+      id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      user_id: userId,
+      type,
+      title: title || 'Notice from Fit Plus Gym',
+      message: message || '',
+      created_at: new Date().toISOString(),
+      read: false
+    };
+    data.notifications.unshift(notif);
+    saveLocalData(data);
+    return notif;
   },
 
-  // All invoices with member details
-  getAllInvoicesWithDetails() {
+  getUserNotifications(userId) {
     const data = getLocalData();
-    return data.invoices.map(inv => {
-      const profile = data.profiles.find(p => p.id === inv.user_id);
-      return {
-        ...inv,
-        member_name: profile?.full_name || 'Unknown',
-        member_mobile: profile?.mobile || '—',
-        member_username: profile?.username || '—'
-      };
-    }).sort((a, b) => new Date(b.generated_at) - new Date(a.generated_at));
+    return (data.notifications || []).filter(n => n.user_id === userId);
   },
 
-  // All attendance records with member details
-  getAllAttendanceWithDetails() {
+  dismissNotification(notificationId) {
     const data = getLocalData();
-    return data.attendance.map(att => {
-      const profile = data.profiles.find(p => p.id === att.user_id);
-      return {
-        ...att,
-        member_name: profile?.full_name || 'Unknown',
-        member_username: profile?.username || '—'
-      };
-    }).sort((a, b) => b.check_in_date.localeCompare(a.check_in_date));
+    data.notifications = (data.notifications || []).filter(n => n.id !== notificationId);
+    saveLocalData(data);
+  },
+
+  markNotificationRead(notificationId) {
+    const data = getLocalData();
+    const notif = (data.notifications || []).find(n => n.id === notificationId);
+    if (notif) {
+      notif.read = true;
+      saveLocalData(data);
+    }
+  },
+
+  // 8. Member Splash Announcement System (Owner Triggered)
+  sendMemberSplashMessage({
+    userId,
+    type = 'owner_message',
+    title = 'Message from Fit Plus Gym',
+    message
+  }) {
+    const data = getLocalData();
+    data.member_splashes = data.member_splashes || [];
+    const splash = {
+      id: `splash-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      user_id: userId,
+      type,
+      title: title || 'Message from Fit Plus Gym',
+      message: message || '',
+      created_at: new Date().toISOString(),
+      dismissed: false
+    };
+    data.member_splashes.unshift(splash);
+
+    // Also register in member notifications feed
+    data.notifications = data.notifications || [];
+    data.notifications.unshift({
+      id: `notif-${Date.now()}-msg`,
+      user_id: userId,
+      type,
+      title,
+      message,
+      created_at: splash.created_at,
+      read: false
+    });
+
+    saveLocalData(data);
+    return splash;
+  },
+
+  getActiveMemberSplash(userId) {
+    if (!userId) return null;
+    const data = getLocalData();
+    // Strict user isolation: only return splashes intended for this specific user
+    const userSplashes = (data.member_splashes || []).filter(s => s.user_id === userId && !s.dismissed);
+    return userSplashes[0] || null;
+  },
+
+  dismissMemberSplash(splashId, userId) {
+    const data = getLocalData();
+    const splash = (data.member_splashes || []).find(s => s.id === splashId && (!userId || s.user_id === userId));
+    if (splash) {
+      splash.dismissed = true;
+      saveLocalData(data);
+    }
   }
 };

@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ArrowRight, Calendar, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
-import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp.js';
+import { buildMemberRenewalRequestWhatsAppUrl } from '../../lib/whatsapp.js';
 
 export default function MembershipCard({ membership, profile }) {
   const cardRef = useRef(null);
@@ -62,12 +62,8 @@ export default function MembershipCard({ membership, profile }) {
 
   const handleRenewClick = (e) => {
     e.stopPropagation();
-    const url = buildRenewalWhatsAppUrl({
-      memberName: profile?.full_name || 'Member',
-      memberMobile: profile?.mobile || '',
-      planName: membership.plan_name_snapshot,
-      finalAmount: membership.final_amount || membership.amount_snapshot,
-      expiryDate: membership.end_date
+    const url = buildMemberRenewalRequestWhatsAppUrl({
+      username: profile?.username || 'member'
     });
     window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -83,7 +79,7 @@ export default function MembershipCard({ membership, profile }) {
     >
       <div className="card-top-row">
         <span className="eyebrow">
-          {isExpired ? 'MEMBERSHIP LAPSED' : isExpiringSoon ? 'MEMBERSHIP EXPIRING SOON' : 'ACTIVE MEMBERSHIP'}
+          MEMBERSHIP
         </span>
         <div className="flex items-center gap-1.5">
           <div className={`status-pill pill-${status}`}>

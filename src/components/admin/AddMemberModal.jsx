@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, CheckCircle, Phone, MessageCircle, UserPlus, ArrowRight } from 'lucide-react';
+import { X, CheckCircle, Phone, MessageCircle, UserPlus, ArrowRight, Loader2, Eye } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { toISODateString } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
@@ -13,7 +13,7 @@ const PLAN_PRESETS = [
   { name: 'CUSTOM PLAN', months: 1, original: 0, discount: 0, defaultFinal: 0 }
 ];
 
-export default function AddMemberModal({ initialData = null, onSuccess, onClose }) {
+export default function AddMemberModal({ initialData = null, onSuccess, onSelectMember, onClose }) {
   const [fullName, setFullName] = useState(initialData?.name || '');
   const [mobile, setMobile] = useState(initialData?.mobile || '');
   const [username, setUsername] = useState('');
@@ -33,6 +33,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onClose 
   const [notes, setNotes] = useState(initialData ? `Converted from enquiry #${initialData.id}` : '');
 
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [createdResult, setCreatedResult] = useState(null);
 
   // Derived financial numbers
@@ -71,10 +72,13 @@ export default function AddMemberModal({ initialData = null, onSuccess, onClose 
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (submitting) return; // Prevent duplicate clicks
     setError('');
+    setSubmitting(true);
 
     if (disc > orig) {
       setError(`Discount (${formatCurrency(disc)}) cannot be greater than the original price (${formatCurrency(orig)}).`);
+      setSubmitting(false);
       return;
     }
 
@@ -120,6 +124,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onClose 
       if (onSuccess) onSuccess(result);
     } catch (err) {
       setError(err.message || 'Failed to create member account.');
+      setSubmitting(false);
     }
   };
 
@@ -356,99 +361,135 @@ export default function AddMemberModal({ initialData = null, onSuccess, onClose 
               </div>
 
               <div className="modal-actions-row full-width mt-4">
-                <button type="button" className="btn-ghost" onClick={onClose}>
+                <button type="button" className="btn-ghost" onClick={onClose} disabled={submitting}>
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary">
-                  <UserPlus size={16} /> Create Member Account
+                <button type="submit" className="btn-primary" disabled={submitting}>
+                  {submitting ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin mr-2" />
+                      <span>Creating Member Account...</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus size={16} />
+                      <span>Create Member Account</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>
           </>
         ) : (
           /* Post-Creation Success Screen */
-          <div className="add-member-success-view">
-            <CheckCircle className="text-green mx-auto mb-2" size={54} />
-            <span className="eyebrow">SUCCESSFULLY REGISTERED</span>
-            <h2 className="modal-title">{createdResult.profile.full_name}</h2>
-            <p className="modal-subtitle">
-              Account created with username <strong>@{createdResult.profile.username}</strong> and verified invoice <strong>{createdResult.invoice.invoice_number}</strong>.
-            </p>
+          (() => {
+            const memberProfile = createdResult.member || createdResult.profile || {};
+            const membership = createdResult.membership || {};
+            const invoice = createdResult.invoice || {};
 
-            <div className="success-summary-box">
-              <div className="summary-item">
-                <span>Plan</span>
-                <strong>{createdResult.membership.plan_name_snapshot}</strong>
-              </div>
-              <div className="summary-item">
-                <span>Original Price</span>
-                <strong className="font-mono">{formatCurrency(createdResult.membership.original_amount)}</strong>
-              </div>
-              <div className="summary-item">
-                <span>Discount</span>
-                <strong className="font-mono text-green">- {formatCurrency(createdResult.membership.discount_amount)}</strong>
-              </div>
-              <div className="summary-item">
-                <span>Final Amount</span>
-                <strong className="font-mono">{formatCurrency(createdResult.membership.final_amount)}</strong>
-              </div>
-              <div className="summary-item">
-                <span>Paid to Date</span>
-                <strong className="font-mono text-green">{formatCurrency(createdResult.membership.paid_amount)}</strong>
-              </div>
-              <div className="summary-item">
-                <span>Balance Due</span>
-                <strong className={`font-mono ${createdResult.membership.balance_amount > 0 ? 'text-orange' : 'text-green'}`}>
-                  {formatCurrency(createdResult.membership.balance_amount)}
-                </strong>
-              </div>
-              <div className="summary-item">
-                <span>Payment Status</span>
-                <span className={`status-pill pill-${createdResult.membership.payment_status}`}>
-                  {createdResult.membership.payment_status.toUpperCase()}
-                </span>
-              </div>
-              <div className="summary-item">
-                <span>Validity</span>
-                <strong>{createdResult.membership.start_date} to {createdResult.membership.end_date}</strong>
-              </div>
-            </div>
+            return (
+              <div className="add-member-success-view">
+                <CheckCircle className="text-green mx-auto mb-2" size={54} />
+                <h2 className="modal-title">{memberProfile.full_name}</h2>
+                <p className="modal-subtitle">
+                  Account created with username <strong>@{memberProfile.username}</strong> and verified invoice <strong>{invoice.invoice_number}</strong>.
+                </p>
 
-            <div className="success-actions-grid">
-              <a
-                href={buildWelcomeWhatsAppUrl({
-                  memberName: createdResult.profile.full_name,
-                  memberMobile: createdResult.profile.mobile,
-                  planName: createdResult.membership.plan_name_snapshot,
-                  durationMonths: createdResult.membership.duration_months,
-                  startDate: createdResult.membership.start_date,
-                  endDate: createdResult.membership.end_date,
-                  originalAmount: createdResult.membership.original_amount,
-                  discountAmount: createdResult.membership.discount_amount,
-                  finalAmount: createdResult.membership.final_amount,
-                  paidAmount: createdResult.membership.paid_amount,
-                  balanceAmount: createdResult.membership.balance_amount,
-                  invoiceIdOrToken: createdResult.invoice.secure_token || createdResult.invoice.id
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-primary"
-              >
-                <MessageCircle size={16} /> Send WhatsApp Welcome
-              </a>
+                {/* Explicitly displays: MEMBER CREATED · MEMBERSHIP CREATED · INVOICE CREATED */}
+                <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+                  <span className="status-pill pill-active font-mono font-bold text-xs">✓ MEMBER CREATED</span>
+                  <span className="status-pill pill-active font-mono font-bold text-xs">✓ MEMBERSHIP CREATED</span>
+                  <span className="status-pill pill-active font-mono font-bold text-xs">✓ INVOICE CREATED</span>
+                </div>
 
-              <a
-                href={`tel:${createdResult.profile.mobile}`}
-                className="btn-ghost"
-              >
-                <Phone size={16} /> Call Member
-              </a>
+                <div className="success-summary-box">
+                  <div className="summary-item">
+                    <span>Plan</span>
+                    <strong>{membership.plan_name_snapshot}</strong>
+                  </div>
+                  <div className="summary-item">
+                    <span>Original Price</span>
+                    <strong className="font-mono">{formatCurrency(membership.original_amount)}</strong>
+                  </div>
+                  <div className="summary-item">
+                    <span>Discount</span>
+                    <strong className="font-mono text-green">- {formatCurrency(membership.discount_amount)}</strong>
+                  </div>
+                  <div className="summary-item">
+                    <span>Final Amount</span>
+                    <strong className="font-mono">{formatCurrency(membership.final_amount)}</strong>
+                  </div>
+                  <div className="summary-item">
+                    <span>Paid to Date</span>
+                    <strong className="font-mono text-green">{formatCurrency(membership.paid_amount)}</strong>
+                  </div>
+                  <div className="summary-item">
+                    <span>Balance Due</span>
+                    <strong className={`font-mono ${membership.balance_amount > 0 ? 'text-orange' : 'text-green'}`}>
+                      {formatCurrency(membership.balance_amount)}
+                    </strong>
+                  </div>
+                  <div className="summary-item">
+                    <span>Payment Status</span>
+                    <span className={`status-pill pill-${membership.payment_status}`}>
+                      {membership.payment_status?.toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="summary-item">
+                    <span>Validity</span>
+                    <strong>{membership.start_date} to {membership.end_date}</strong>
+                  </div>
+                </div>
 
-              <button className="btn-ghost" onClick={onClose}>
-                Done
-              </button>
-            </div>
-          </div>
+                {/* Success Actions: SEND TO WHATSAPP · CALL MEMBER · VIEW MEMBER · CLOSE */}
+                <div className="success-actions-grid mt-4">
+                  <a
+                    href={buildWelcomeWhatsAppUrl({
+                      memberName: memberProfile.full_name,
+                      memberMobile: memberProfile.mobile,
+                      planName: membership.plan_name_snapshot,
+                      durationMonths: membership.duration_months,
+                      startDate: membership.start_date,
+                      endDate: membership.end_date,
+                      originalAmount: membership.original_amount,
+                      discountAmount: membership.discount_amount,
+                      finalAmount: membership.final_amount,
+                      paidAmount: membership.paid_amount,
+                      balanceAmount: membership.balance_amount,
+                      invoiceIdOrToken: invoice.secure_token || invoice.id
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary"
+                  >
+                    <MessageCircle size={16} /> SEND TO WHATSAPP
+                  </a>
+
+                  <a
+                    href={`tel:${memberProfile.mobile}`}
+                    className="btn-ghost"
+                  >
+                    <Phone size={16} /> CALL MEMBER
+                  </a>
+
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => {
+                      onClose();
+                      if (onSelectMember) onSelectMember(memberProfile);
+                    }}
+                  >
+                    <Eye size={16} /> VIEW MEMBER
+                  </button>
+
+                  <button type="button" className="btn-ghost" onClick={onClose}>
+                    CLOSE
+                  </button>
+                </div>
+              </div>
+            );
+          })()
         )}
       </div>
     </div>

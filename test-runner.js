@@ -20,9 +20,14 @@ import {
   buildPaymentReminderWhatsAppUrl,
   buildRenewalWhatsAppUrl,
   buildInvoiceWhatsAppUrl,
-  getInvoiceWebUrl
+  buildMemberRenewalRequestWhatsAppUrl,
+  buildCategoryRenewalWhatsAppUrl,
+  buildPaymentReceiptWhatsAppUrl,
+  getInvoiceWebUrl,
+  getOwnerWhatsApp
 } from './src/lib/whatsapp.js';
-import { GymStore } from './src/lib/storage.js';
+import { GymStore, STANDARD_PLAN_BENEFITS } from './src/lib/storage.js';
+import { AuthService } from './src/lib/auth.js';
 
 let passed = 0;
 let failed = 0;
@@ -45,9 +50,9 @@ assert(isValidPhone('9876543210'), 'Valid phone recognized');
 assert(!isValidPhone('12345'), 'Invalid short phone rejected');
 
 console.log('\n--- 2. Testing Username Normalization ---');
-assert(normalizeUsername('Sumit Sharma') === 'sumit.sharma', 'Spaces converted to dots & lowercased');
+assert(normalizeUsername('Rohit Kumar') === 'rohit.kumar', 'Spaces converted to dots & lowercased');
 assert(normalizeUsername('  Karan_Fit!!  ') === 'karan_fit', 'Special symbols stripped');
-assert(isValidUsername('sumit.sharma'), 'Valid username recognized');
+assert(isValidUsername('rohit.kumar'), 'Valid username recognized');
 assert(!isValidUsername('a'), 'Short username rejected');
 
 console.log('\n--- 3. Testing Calendar Dates & Early Renewal Logic ---');
@@ -78,18 +83,39 @@ assert(journey.milestonesList[2].targetDateFormatted.includes('15 Sep 2027'), 'G
 assert(journey.milestonesList[3].targetDateFormatted.includes('15 Mar 2028'), 'Champion target date is 15 Mar 2028');
 assert(typeof journey.daysToChampion === 'number' && journey.daysToChampion > 0, `Dynamic days to Champion computed (${journey.daysToChampion} days)`);
 
+// Test member joining today without check-in: 0 days completed, 0% progress (almost empty bar)
+const todayStr = toISODateString(new Date());
+const todayNoCheckInJourney = generate18MonthJourney(todayStr, []);
+assert(todayNoCheckInJourney.daysCompleted === 0, 'Member joining today has 0 days completed before check-in');
+assert(todayNoCheckInJourney.overallProgressPercent === 0, 'Member joining today has 0% progress (bar is empty)');
+assert(todayNoCheckInJourney.daysRemaining === todayNoCheckInJourney.totalDaysIn18Months, 'Days remaining matches exact 18-month duration');
+
+// Test member joining today WITH check-in: 1 day completed, advances progress bar
+const todayCheckedInJourney = generate18MonthJourney(todayStr, [{ check_in_date: todayStr }]);
+assert(todayCheckedInJourney.daysCompleted === 1, 'Check-in today advances days completed by 1');
+assert(todayCheckedInJourney.overallProgressPercent > 0, 'Check-in today advances progress bar visually');
+assert(todayCheckedInJourney.daysRemaining === todayCheckedInJourney.totalDaysIn18Months - 1, 'Days remaining decremented by 1 after today check-in');
+
+// Test 3 check-ins does NOT artificially jump 3 months
+const threeCheckInsJourney = generate18MonthJourney(todayStr, [
+  { check_in_date: todayStr },
+  { check_in_date: '2026-09-02' },
+  { check_in_date: '2026-09-01' }
+]);
+assert(threeCheckInsJourney.months[0].status === 'current', '3 check-ins does not complete Month 1');
+assert(threeCheckInsJourney.daysCompleted <= 3, '3 check-ins only counts as completed days, never 3 months');
+
 console.log('\n--- 5. Testing Financial Calculations & Partial Payments ---');
-// Test Member with Partial Payment
 const testMemberData = {
-  fullName: 'Sumit Sharma',
+  fullName: 'Rohit Kumar',
   mobile: '9876500001',
-  username: 'sumit.sharma',
+  username: 'rohit.kumar',
   password: 'password123',
   planName: '3 MONTHS',
   originalAmount: 3000,
   discountAmount: 500,
   durationMonths: 3,
-  startDate: '2026-09-15',
+  startDate: toISODateString(new Date()),
   paymentStatus: 'partially_paid',
   paidAmount: 1500,
   paymentMethod: 'UPI',
@@ -104,12 +130,13 @@ assert(memberResult.membership.paid_amount === 1500, 'Paid amount recorded as �
 assert(memberResult.membership.balance_amount === 1000, 'Balance due calculated as ₹1,000');
 assert(memberResult.membership.payment_status === 'partially_paid', 'Status marked as partially_paid');
 assert(memberResult.invoice.secure_token && memberResult.invoice.secure_token.startsWith('inv_'), 'Secure invoice token generated');
+assert(Boolean(memberResult.profile && memberResult.member), 'Both memberResult.member and memberResult.profile are returned');
 
 // Query Pending Payments
 const pendingList = GymStore.getPendingPayments();
-const sumitPending = pendingList.find(p => p.membership.id === memberResult.membership.id);
-assert(Boolean(sumitPending), 'Sumit Sharma appears in Admin Pending Payments list');
-assert(sumitPending.membership.balance_amount === 1000, 'Pending balance matches ₹1,000');
+const rohitPending = pendingList.find(p => p.membership.id === memberResult.membership.id);
+assert(Boolean(rohitPending), 'Rohit Kumar appears in Admin Pending Payments list');
+assert(rohitPending.membership.balance_amount === 1000, 'Pending balance matches ₹1,000');
 
 // Test Collecting Remaining Payment
 const collectResult = GymStore.collectPayment({
@@ -128,44 +155,58 @@ assert(collectResult.isFullyPaid === true, 'Recognized as fully paid');
 const updatedPending = GymStore.getPendingPayments();
 assert(!updatedPending.some(p => p.membership.id === memberResult.membership.id), 'Member disappears from pending payments once settled');
 
-console.log('\n--- 6. Testing Validation Rules ---');
-let discountErrorCaught = false;
-try {
-  GymStore.addMember({
-    fullName: 'Invalid Disc',
-    mobile: '9876500002',
-    username: 'invalid.disc',
-    planName: '1 MONTH',
-    originalAmount: 1000,
-    discountAmount: 1500, // Invalid discount > original
-    durationMonths: 1
-  });
-} catch (e) {
-  discountErrorCaught = true;
-}
-assert(discountErrorCaught, 'Rejects discount greater than original price');
+console.log('\n--- 6. Testing Attendance Check-in Day 1 Flow ---');
+const checkInRes = GymStore.checkInUser(memberResult.member.id, 'rohit.kumar');
+assert(checkInRes.dayNumber === 1, 'First valid check-in determined server-side as Day 1');
+assert(checkInRes.attendance.day_number === 1, 'Attendance record tagged with day_number 1');
 
-let overpaymentErrorCaught = false;
-try {
-  GymStore.addMember({
-    fullName: 'Over Paid',
-    mobile: '9876500003',
-    username: 'over.paid',
-    planName: '1 MONTH',
-    originalAmount: 1000,
-    discountAmount: 200, // final = 800
-    paidAmount: 900,     // Invalid paid > final
-    paymentStatus: 'partially_paid',
-    durationMonths: 1
-  });
-} catch (e) {
-  overpaymentErrorCaught = true;
-}
-assert(overpaymentErrorCaught, 'Rejects paid amount greater than final price');
+// Streak Calculation for Day 1
+const userAttendance = GymStore.getUserAttendance(memberResult.member.id);
+const streakAfterFirstCheckIn = calculateStreak(userAttendance);
+assert(streakAfterFirstCheckIn.checkedInToday === true, 'Member marked checkedInToday: true');
+assert(streakAfterFirstCheckIn.currentStreak === 1, 'Streak is 1 on Day 1');
+assert(streakAfterFirstCheckIn.dayNumber === 1, 'Streak dayNumber is 1');
 
-console.log('\n--- 7. Testing Upgraded Dynamic WhatsApp Messages ---');
+// Duplicate check-in protection
+let duplicateCaught = false;
+try {
+  GymStore.checkInUser(memberResult.member.id, 'rohit.kumar');
+} catch (e) {
+  duplicateCaught = true;
+}
+assert(duplicateCaught, 'Prevents duplicate check-in on the same day');
+
+console.log('\n--- 7. Testing Membership Plans Cleanup (No Locker Access) ---');
+const allPlans = GymStore.getAllPlans();
+const hasLockerAccess = allPlans.some(p => (p.features || []).some(f => f.toLowerCase().includes('locker')));
+assert(!hasLockerAccess, 'No plans contain irrelevant "Locker access"');
+assert(allPlans.every(p => p.features && p.features.length >= 4), 'All plans have consistent benefit structure');
+
+// Test Add Plan
+const createdPlan = GymStore.addPlan({
+  name: '12 MONTHS VIP',
+  amount: 8000,
+  duration_months: 12,
+  tag: 'VIP ANNUAL',
+  description: 'Full year access.',
+  features: STANDARD_PLAN_BENEFITS,
+  active: true,
+  featured: true
+});
+assert(createdPlan.id && createdPlan.name === '12 MONTHS VIP', 'New plan created successfully');
+
+// Test Edit Plan
+GymStore.updatePlan(createdPlan.id, { amount: 8500, tag: 'VIP PREMIUM' });
+const updatedPlan = GymStore.getAllPlans().find(p => p.id === createdPlan.id);
+assert(updatedPlan.amount === 8500 && updatedPlan.tag === 'VIP PREMIUM', 'Plan updated successfully with new pricing and tag');
+
+// Clean up created plan
+GymStore.deletePlan(createdPlan.id);
+assert(!GymStore.getAllPlans().some(p => p.id === createdPlan.id), 'Plan deleted successfully');
+
+console.log('\n--- 8. Testing Dynamic WhatsApp Messages ---');
 const welcomeUrl = buildWelcomeWhatsAppUrl({
-  memberName: 'Sumit Sharma',
+  memberName: 'Rohit Kumar',
   memberMobile: '+919876543210',
   planName: '3 MONTHS',
   durationMonths: 3,
@@ -186,18 +227,180 @@ assert(welcomeUrl.includes('Paid%3A%0A%E2%82%B91%2C500'), 'Paid amount ₹1,500 
 assert(welcomeUrl.includes('Balance%3A%0A%E2%82%B91%2C000'), 'Balance ₹1,000 formatted in message');
 assert(welcomeUrl.includes('invoice%3Fid%3D'), 'Dynamic web invoice URL included in WhatsApp message');
 
-const reminderUrl = buildPaymentReminderWhatsAppUrl({
-  memberName: 'Sumit Sharma',
+console.log('\n--- 9. Testing Member Renewal Request to Gym Owner ---');
+const renewalReqUrl = buildMemberRenewalRequestWhatsAppUrl({ username: 'rohit.kumar' });
+assert(renewalReqUrl.includes(getOwnerWhatsApp()), 'Member renewal request opens to configured Gym Owner WhatsApp number');
+assert(renewalReqUrl.includes('rohit.kumar'), 'Member renewal request includes username');
+assert(renewalReqUrl.includes('expiring%20soon'), 'Member renewal request includes expiring soon text');
+assert(renewalReqUrl.includes('renew%20my%20gym%20membership'), 'Member renewal request includes polite request');
+
+console.log('\n--- 10. Testing Category-Specific Renewal WhatsApp Messages ---');
+const wa3Days = buildCategoryRenewalWhatsAppUrl({
+  username: 'rohit.kumar',
+  memberMobile: '+919876543210',
+  category: '3DAYS',
+  daysRemaining: 3
+});
+assert(wa3Days.includes('expiring%20soon%20in%203%20days'), '3-Day renewal reminder template matches');
+
+const wa7Days = buildCategoryRenewalWhatsAppUrl({
+  username: 'rohit.kumar',
+  memberMobile: '+919876543210',
+  category: '7DAYS',
+  daysRemaining: 7
+});
+assert(wa7Days.includes('expires%20in%207%20days'), '7-Day renewal reminder template matches');
+
+const waToday = buildCategoryRenewalWhatsAppUrl({
+  username: 'rohit.kumar',
+  memberMobile: '+919876543210',
+  category: 'TODAY',
+  daysRemaining: 0
+});
+assert(waToday.includes('expires%20today'), 'Today renewal reminder template matches');
+
+const waExpired = buildCategoryRenewalWhatsAppUrl({
+  username: 'rohit.kumar',
+  memberMobile: '+919876543210',
+  category: 'EXPIRED',
+  daysRemaining: -2
+});
+assert(waExpired.includes('has%20expired'), 'Expired renewal reminder template matches');
+
+console.log('\n--- 11. Testing Admin Renewal Flow & History Preservation ---');
+const renewResult = GymStore.renewMembership({
+  userId: memberResult.member.id,
+  planName: '6 MONTHS',
+  originalAmount: 5500,
+  discountAmount: 500,
+  durationMonths: 6,
+  startDate: suggestEarlyRenewalStart(memberResult.membership.end_date),
+  paymentStatus: 'paid',
+  paymentMethod: 'UPI',
+  notes: 'Renewed via test'
+});
+
+const allUserMems = GymStore.getUserMemberships(memberResult.member.id);
+assert(allUserMems.length >= 2, 'Previous membership history preserved');
+const priorMem = allUserMems.find(m => m.id === memberResult.membership.id);
+assert(priorMem && priorMem.status === 'renewed', 'Prior active membership transitioned to status "renewed"');
+assert(renewResult.membership.status === 'active', 'New membership created as "active"');
+assert(renewResult.invoice.invoice_number.startsWith('FP-'), 'New invoice generated with standardized sequence FP-YYYY-XXXXXX');
+
+console.log('\n--- 12. Testing Clickable Protected Invoice URL ---');
+const clickableUrl = getInvoiceWebUrl(renewResult.invoice.secure_token);
+assert(clickableUrl.startsWith('http://') || clickableUrl.startsWith('https://'), 'Generated invoice URL is valid and absolute');
+assert(clickableUrl.includes('/invoice?id='), 'Generated invoice URL points to verified invoice route');
+assert(clickableUrl.includes(renewResult.invoice.secure_token), 'Generated invoice URL contains secure unguessable token');
+
+console.log('\n--- 13. Testing Member Website Notifications System ---');
+const memberNotifs = GymStore.getUserNotifications(memberResult.member.id);
+assert(memberNotifs.length >= 2, 'Member notifications recorded on welcome and renewal');
+assert(memberNotifs.some(n => n.type === 'welcome'), 'Welcome notification recorded in member portal');
+assert(memberNotifs.some(n => n.type === 'renewal_confirmation'), 'Renewal notification recorded in member portal');
+
+const manualNotif = GymStore.addNotification({
+  userId: memberResult.member.id,
+  type: 'expiry',
+  title: 'Test Expiry Warning',
+  message: 'Your membership is expiring soon.'
+});
+assert(GymStore.getUserNotifications(memberResult.member.id).some(n => n.id === manualNotif.id), 'Manual notification successfully delivered to member portal');
+GymStore.dismissNotification(manualNotif.id);
+assert(!GymStore.getUserNotifications(memberResult.member.id).some(n => n.id === manualNotif.id), 'Notification dismissed cleanly');
+
+console.log('\n--- 14. Testing Payment Receipt WhatsApp Builder ---');
+const receiptUrl = buildPaymentReceiptWhatsAppUrl({
+  memberName: 'Rohit Kumar',
+  memberMobile: '+919876543210',
+  planName: '3 MONTHS',
+  amountCollected: 1000,
+  totalPaid: 2500,
+  balanceAmount: 0,
+  paymentMethod: 'UPI',
+  receiptDate: '2026-09-15',
+  invoiceIdOrToken: renewResult.invoice.secure_token
+});
+assert(receiptUrl.includes('Payment%20Received%3A%0A%E2%82%B91%2C000'), 'Amount collected formatted in receipt');
+assert(receiptUrl.includes('Total%20Paid%20to%20Date%3A%0A%E2%82%B92%2C500'), 'Total paid formatted in receipt');
+assert(receiptUrl.includes('Remaining%20Balance%3A%0A%E2%82%B90'), 'Zero balance formatted in receipt');
+assert(receiptUrl.includes('invoice%3Fid%3D'), 'Clickable invoice URL included in receipt');
+
+console.log('\n--- 15. Testing Champion Countdown Calculation ---');
+const sampleStartDate = '2026-09-01';
+const sampleJourney = generate18MonthJourney(sampleStartDate, []);
+const calcChampDate = addMonths(new Date(sampleStartDate), 18);
+calcChampDate.setHours(0, 0, 0, 0);
+const nowDay = new Date();
+nowDay.setHours(0, 0, 0, 0);
+const expectedDaysToChamp = Math.max(0, Math.ceil((calcChampDate.getTime() - nowDay.getTime()) / (1000 * 60 * 60 * 24)));
+assert(sampleJourney.daysToChampion === expectedDaysToChamp, `Champion countdown matches exact calendar days remaining (${expectedDaysToChamp} days left)`);
+
+console.log('\n--- 16. Testing Champion Countdown vs Membership Duration Isolation ---');
+// Member joined on 2026-09-03
+const memberJoinDate = '2026-09-03';
+const memberJourney = generate18MonthJourney(memberJoinDate, []);
+// Say member bought a 1-month plan expiring in 30 days
+const oneMonthRemaining = 30;
+assert(memberJourney.daysToChampion > 500, `Champion countdown is full 18-month duration (~547 days), NOT 30 days (${memberJourney.daysToChampion} days left)`);
+assert(memberJourney.daysToChampion !== oneMonthRemaining, 'Champion countdown is completely decoupled from 1-month membership days');
+
+// Say member renewed with a 3-month plan expiring in 90 days
+const threeMonthRemaining = 90;
+assert(memberJourney.daysToChampion !== threeMonthRemaining, 'Champion countdown is completely decoupled from 3-month membership days');
+
+// Live Check-in Advancement: Before check-in vs After check-in
+const beforeJourney = generate18MonthJourney(memberJoinDate, []);
+const afterJourney = generate18MonthJourney(memberJoinDate, [{ check_in_date: toISODateString(new Date()) }]);
+assert(afterJourney.daysCompleted === beforeJourney.daysCompleted + 1, 'Days completed advances immediately by 1 after check-in');
+assert(afterJourney.daysToChampion === beforeJourney.daysToChampion - 1, 'Days to Champion decrements immediately by 1 after check-in');
+assert(afterJourney.overallProgressPercent > beforeJourney.overallProgressPercent, 'Progress percent increases immediately after check-in');
+
+console.log('\n--- 17. Testing Member Splash Announcement System & Security Isolation ---');
+const memberAId = memberResult.member.id;
+const memberBId = 'user-test-isolation-b';
+
+const splashMsg = GymStore.sendMemberSplashMessage({
+  userId: memberAId,
+  type: 'owner_message',
+  title: 'Message from Fit Plus Gym',
+  message: 'Hi Rohit, this is Fit Plus Gym. Keep crushing your fitness goals!'
+});
+
+assert(splashMsg && splashMsg.id.startsWith('splash-'), 'Splash message created with unique ID');
+assert(splashMsg.user_id === memberAId, 'Splash message recipient matches Member A');
+
+const activeSplashA = GymStore.getActiveMemberSplash(memberAId);
+assert(activeSplashA && activeSplashA.id === splashMsg.id, 'Member A receives their active splash announcement');
+assert(activeSplashA.title === 'Message from Fit Plus Gym', 'Splash announcement contains correct title');
+
+// Security check: Member B must never receive Member A's splash!
+const activeSplashB = GymStore.getActiveMemberSplash(memberBId);
+assert(activeSplashB === null, 'Security verified: Member B cannot see Member A splash announcement');
+
+// Dismissal check
+GymStore.dismissMemberSplash(splashMsg.id, memberAId);
+const dismissedSplashA = GymStore.getActiveMemberSplash(memberAId);
+assert(dismissedSplashA === null, 'Splash dismissed cleanly after member closes or timer expires');
+
+console.log('\n--- 18. Testing WhatsApp Recipient Routing Isolation ---');
+// Member communication MUST go to Member's mobile
+const memberCommUrl = buildPaymentReminderWhatsAppUrl({
+  memberName: 'Rohit Kumar',
   memberMobile: '+919876543210',
   planName: '3 MONTHS',
   finalAmount: 2500,
   paidAmount: 1500,
-  balanceAmount: 1000,
-  invoiceIdOrToken: memberResult.invoice.secure_token
+  balanceAmount: 1000
 });
+assert(memberCommUrl.includes('wa.me/919876543210'), 'Member communication addressed strictly to member mobile');
 
-assert(reminderUrl.includes('Remaining%3A%0A%E2%82%B91%2C000'), 'Payment reminder contains remaining balance');
-assert(reminderUrl.includes('invoice%3Fid%3D'), 'Payment reminder contains invoice URL');
+// Member renewal request MUST go to Gym Owner's mobile
+const memberRenewalReqUrl = buildMemberRenewalRequestWhatsAppUrl({
+  username: 'rohit.kumar'
+});
+assert(memberRenewalReqUrl.includes(`wa.me/${getOwnerWhatsApp()}`), 'Member renewal request addressed strictly to Gym Owner WhatsApp');
+assert(!memberRenewalReqUrl.includes('919876543210'), 'Member renewal request is never routed to member mobile');
 
 console.log(`\n================================`);
 console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);

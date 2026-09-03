@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { ReceiptText, Eye, Download, MessageCircle } from 'lucide-react';
+import { ReceiptText, Eye, Download } from 'lucide-react';
 import { formatDate } from '../../lib/dates';
 import { formatCurrency, downloadInvoiceHtml } from '../../lib/invoice';
-import { buildInvoiceWhatsAppUrl } from '../../lib/whatsapp';
 import InvoiceModal from '../modals/InvoiceModal';
 
 export default function MemberInvoices({ invoices = [], member }) {
@@ -19,19 +18,6 @@ export default function MemberInvoices({ invoices = [], member }) {
   }
 
   const latestInvoice = invoices[0];
-
-  const handleShareWhatsApp = (inv) => {
-    const url = buildInvoiceWhatsAppUrl({
-      memberName: member?.full_name || 'Member',
-      memberMobile: member?.mobile || '',
-      planName: inv.plan_name_snapshot,
-      amount: inv.amount,
-      startDate: inv.start_date_snapshot,
-      endDate: inv.end_date_snapshot,
-      invoiceNumber: inv.invoice_number
-    });
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
 
   return (
     <article className="member-card invoices-card">
@@ -64,14 +50,7 @@ export default function MemberInvoices({ invoices = [], member }) {
             onClick={() => downloadInvoiceHtml(latestInvoice, member)}
             title="Download Invoice"
           >
-            <Download size={14} />
-          </button>
-          <button
-            className="btn-ghost-sm"
-            onClick={() => handleShareWhatsApp(latestInvoice)}
-            title="Share on WhatsApp"
-          >
-            <MessageCircle size={14} />
+            <Download size={14} /> Download
           </button>
         </div>
       </div>
@@ -100,6 +79,7 @@ export default function MemberInvoices({ invoices = [], member }) {
         <InvoiceModal
           invoice={selectedInvoice}
           member={member}
+          isAdmin={false}
           onClose={() => setSelectedInvoice(null)}
         />
       )}

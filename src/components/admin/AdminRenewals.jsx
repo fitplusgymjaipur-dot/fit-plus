@@ -3,7 +3,7 @@ import { Clock, RefreshCw, MessageCircle, Phone, AlertCircle } from 'lucide-reac
 import { GymStore } from '../../lib/storage';
 import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates';
 import { formatCurrency } from '../../lib/invoice';
-import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
+import { buildCategoryRenewalWhatsAppUrl } from '../../lib/whatsapp';
 
 export default function AdminRenewals({ onRenewMember }) {
   const members = GymStore.getMembers();
@@ -28,6 +28,24 @@ export default function AdminRenewals({ onRenewMember }) {
   if (activeGroup === '7DAYS') currentList = expiring7Days;
   if (activeGroup === 'EXPIRED') currentList = expired;
 
+  const handleSendWhatsAppNotice = (member, membership, rowCategory, daysRemaining) => {
+    let title = 'Membership Renewal Notice';
+    let message = `Your Fit Plus membership expires in ${daysRemaining} days. Renew your membership to continue your progress without interruption.`;
+    if (rowCategory === 'TODAY') {
+      title = 'Membership Expires Today';
+      message = 'Your Fit Plus membership expires today. Please renew to continue your fitness journey.';
+    } else if (rowCategory === 'EXPIRED') {
+      title = 'Membership Expired';
+      message = 'Your Fit Plus membership has expired. Renew your membership to continue your Fit Plus journey.';
+    }
+    GymStore.sendMemberSplashMessage({
+      userId: member.id,
+      type: rowCategory === 'EXPIRED' ? 'expired' : 'expiry',
+      title,
+      message
+    });
+  };
+
   const renderRenewalsTable = (list, title) => (
     <div className="admin-panel-card mb-6">
       <div className="card-header-bar">
@@ -48,64 +66,72 @@ export default function AdminRenewals({ onRenewMember }) {
               </tr>
             </thead>
             <tbody>
-              {list.map(({ member, membership, daysRemaining, status }) => (
-                <tr key={member.id}>
-                  <td>
-                    <strong>{member.full_name}</strong>
-                    <small className="text-muted block">@{member.username} · {member.mobile}</small>
-                  </td>
-                  <td>{membership?.plan_name_snapshot || 'None'}</td>
-                  <td>{membership ? formatDate(membership.end_date) : '—'}</td>
-                  <td>
-                    {daysRemaining < 0 ? (
-                      <span className="text-red font-bold">Expired</span>
-                    ) : daysRemaining === 0 ? (
-                      <span className="text-orange font-bold">Expires Today</span>
-                    ) : (
-                      <strong className={daysRemaining <= 3 ? 'text-orange' : 'text-green'}>
-                        {daysRemaining} Days
-                      </strong>
-                    )}
-                  </td>
-                  <td>
-                    <span className={`status-pill pill-${status}`}>{status.toUpperCase()}</span>
-                  </td>
-                  <td>
-                    <div className="table-actions-cell">
-                      <button
-                        className="btn-primary-sm"
-                        onClick={() => onRenewMember(member)}
-                      >
-                        <RefreshCw size={13} /> Renew
-                      </button>
-                      {membership && (
+              {list.map(({ member, membership, daysRemaining, status }) => {
+                let rowCategory = 'EXPIRED';
+                if (daysRemaining === 0) rowCategory = 'TODAY';
+                else if (daysRemaining > 0 && daysRemaining <= 3) rowCategory = '3DAYS';
+                else if (daysRemaining > 3 && daysRemaining <= 7) rowCategory = '7DAYS';
+
+                const waUrl = buildCategoryRenewalWhatsAppUrl({
+                  username: member.username,
+                  memberMobile: member.mobile,
+                  category: rowCategory,
+                  daysRemaining
+                });
+
+                return (
+                  <tr key={member.id}>
+                    <td>
+                      <strong>{member.full_name}</strong>
+                      <small className="text-muted block">@{member.username} · {member.mobile}</small>
+                    </td>
+                    <td>{membership?.plan_name_snapshot || 'None'}</td>
+                    <td>{membership ? formatDate(membership.end_date) : '—'}</td>
+                    <td>
+                      {daysRemaining < 0 ? (
+                        <span className="text-red font-bold">Expired</span>
+                      ) : daysRemaining === 0 ? (
+                        <span className="text-orange font-bold">Expires Today</span>
+                      ) : (
+                        <strong className={daysRemaining <= 3 ? 'text-orange' : 'text-green'}>
+                          {daysRemaining} Days
+                        </strong>
+                      )}
+                    </td>
+                    <td>
+                      <span className={`status-pill pill-${status}`}>{status.toUpperCase()}</span>
+                    </td>
+                    <td>
+                      <div className="table-actions-cell">
+                        <button
+                          className="btn-primary-sm"
+                          onClick={() => onRenewMember(member)}
+                        >
+                          <RefreshCw size={13} /> Renew
+                        </button>
                         <a
-                          href={buildRenewalWhatsAppUrl({
-                            memberName: member.full_name,
-                            memberMobile: member.mobile,
-                            planName: membership.plan_name_snapshot,
-                            amount: membership.amount_snapshot,
-                            expiryDate: membership.end_date
-                          })}
+                          href={waUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn-table-action"
-                          title="Send Renewal WhatsApp"
+                          className="btn-ghost-sm text-green flex items-center gap-1"
+                          onClick={() => handleSendWhatsAppNotice(member, membership, rowCategory, daysRemaining)}
+                          title="SEND TO WHATSAPP"
                         >
-                          <MessageCircle size={14} />
+                          <MessageCircle size={13} />
+                          <span>SEND TO WHATSAPP</span>
                         </a>
-                      )}
-                      <a
-                        href={`tel:${member.mobile}`}
-                        className="btn-table-action"
-                        title="Call Member"
-                      >
-                        <Phone size={14} />
-                      </a>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        <a
+                          href={`tel:${member.mobile}`}
+                          className="btn-table-action"
+                          title="Call Member"
+                        >
+                          <Phone size={14} />
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

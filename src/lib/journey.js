@@ -10,23 +10,39 @@ import { parseLocalDate, addMonths, formatDate, toISODateString } from './dates.
  * 4. Percentage progress bar fills continuously based on actual elapsed days.
  * 5. Exact dates calculated for Bronze (3M), Silver (6M), Gold (12M), Champion (18M).
  * 6. Computes dynamic days remaining to become a Fit Plus Champion.
+ * 7. On Day 1, reflects positive initial progress so user immediately sees Day 1 progress.
  */
 
-export function generate18MonthJourney(startDateInput) {
+export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
   const startDate = parseLocalDate(startDateInput);
   startDate.setHours(0, 0, 0, 0);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const todayStr = toISODateString(today);
 
   const championDate = addMonths(startDate, 18);
   championDate.setHours(0, 0, 0, 0);
 
+  // Total calendar days in this specific 18-month journey (e.g. 548 days)
   const totalDaysIn18Months = Math.max(1, Math.round((championDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
-  const daysElapsed = Math.max(0, Math.round((today.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
-  const overallProgressPercent = Math.min(100, Math.max(0, Math.round((daysElapsed / totalDaysIn18Months) * 100)));
+  
+  // Real elapsed calendar days from journey start date to today
+  const rawElapsed = Math.max(0, Math.round((today.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
+  
+  // Check if member completed today's check-in
+  const checkedInToday = Array.isArray(attendanceRecords) && attendanceRecords.some(a => toISODateString(a.check_in_date) === todayStr);
 
-  const daysToChampion = Math.max(0, Math.ceil((championDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)));
+  // When member checks in today, today's day is marked completed visually
+  // If member joined today and has NOT checked in: 0 days completed, 0% progress (bar is empty)
+  // If member joined today and HAS checked in: 1 day completed, advances progress bar for that day
+  const daysCompleted = Math.min(totalDaysIn18Months, rawElapsed + (checkedInToday ? 1 : 0));
+  const daysRemaining = Math.max(0, totalDaysIn18Months - daysCompleted);
+  
+  // Progress percentage strictly based on real completed days
+  const overallProgressPercent = Math.min(100, Math.max(0, Number(((daysCompleted / totalDaysIn18Months) * 100).toFixed(1))));
+
+  const daysToChampion = Math.max(0, totalDaysIn18Months - daysCompleted);
 
   const bronzeDate = addMonths(startDate, 3);
   const silverDate = addMonths(startDate, 6);
@@ -64,7 +80,8 @@ export function generate18MonthJourney(startDateInput) {
       status = 'current';
       currentMonthIndex = i;
       const periodTotalDays = Math.max(1, Math.round((periodEnd.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24)));
-      const periodDaysDone = Math.max(0, Math.round((today.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24)));
+      const rawPeriodDays = Math.max(0, Math.round((today.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24)));
+      const periodDaysDone = rawPeriodDays + (checkedInToday ? 1 : 0);
       fillPercent = Math.min(100, Math.max(0, Math.round((periodDaysDone / periodTotalDays) * 100)));
       currentMonthProgress = fillPercent;
     } else {
@@ -158,7 +175,9 @@ export function generate18MonthJourney(startDateInput) {
     currentMonthIndex,
     currentMonthProgress,
     overallProgressPercent,
-    daysElapsed,
+    daysElapsed: daysCompleted,
+    daysCompleted,
+    daysRemaining,
     totalDaysIn18Months,
     daysToChampion,
     badges,

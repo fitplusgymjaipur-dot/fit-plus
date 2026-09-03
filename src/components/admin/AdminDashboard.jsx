@@ -203,7 +203,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
                           memberName: m.full_name,
                           memberMobile: m.mobile,
                           planName: mem.plan_name_snapshot,
-                          amount: mem.amount_snapshot,
+                          finalAmount: mem.final_amount || mem.amount_snapshot,
                           expiryDate: mem.end_date
                         })}
                         target="_blank"

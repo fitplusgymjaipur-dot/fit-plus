@@ -22,6 +22,13 @@ export default function AdminInvoices() {
   });
 
   const handleShareWhatsApp = (inv) => {
+    GymStore.addNotification({
+      userId: inv.user_id,
+      type: 'invoice',
+      title: 'Invoice Issued',
+      message: `Invoice ${inv.invoice_number} for ${inv.plan_name_snapshot} (${formatCurrency(inv.final_amount || inv.amount)}) is ready in your transaction history.`
+    });
+
     const url = buildInvoiceWhatsAppUrl({
       memberName: inv.member_name,
       memberMobile: inv.member_mobile,
@@ -152,7 +159,7 @@ export default function AdminInvoices() {
                           <button
                             className="btn-table-action"
                             onClick={() => handleShareWhatsApp(inv)}
-                            title="Share on WhatsApp"
+                            title="SEND TO WHATSAPP"
                           >
                             <MessageCircle size={14} />
                           </button>
@@ -179,6 +186,7 @@ export default function AdminInvoices() {
             mobile: selectedInvoice.member_mobile,
             username: selectedInvoice.member_username
           }}
+          isAdmin={true}
           onClose={() => setSelectedInvoice(null)}
         />
       )}

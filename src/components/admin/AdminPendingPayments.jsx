@@ -138,14 +138,25 @@ export default function AdminPendingPayments({ onSelectMember }) {
                               finalAmount: membership.final_amount,
                               paidAmount: membership.paid_amount || 0,
                               balanceAmount: bal,
+                              startDate: membership.start_date,
+                              endDate: membership.end_date,
                               invoiceIdOrToken: invoice?.secure_token || invoice?.id || membership.id
                             })}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="btn-table-action"
-                            title="Send WhatsApp Payment Reminder"
+                            className="btn-ghost-sm text-green flex items-center gap-1"
+                            onClick={() => {
+                              GymStore.sendMemberSplashMessage({
+                                userId: member.id,
+                                type: 'payment_reminder',
+                                title: 'Payment Reminder',
+                                message: `You have a remaining balance of ${formatCurrency(bal)} on your ${membership.plan_name_snapshot} membership. Please complete the payment at the front desk.`
+                              });
+                            }}
+                            title="SEND TO WHATSAPP"
                           >
-                            <MessageCircle size={14} />
+                            <MessageCircle size={13} />
+                            <span>SEND TO WHATSAPP</span>
                           </a>
                           <a
                             href={`tel:${member.mobile}`}

@@ -1,63 +1,90 @@
-import React, { useState, useEffect } from 'react';
-import { Dumbbell, LogOut, Phone, MessageCircle, AlertCircle, Clock, RefreshCw, X } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Dumbbell, LogOut, Phone, MessageCircle, AlertCircle, Clock, RefreshCw, Megaphone, X, Loader2 } from 'lucide-react';
 import { AuthService } from '../../lib/auth.js';
 import { GymStore } from '../../lib/storage.js';
 import { calculateStreak } from '../../lib/streak.js';
 import { getMembershipStatus, getDaysRemaining } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { generate18MonthJourney } from '../../lib/journey.js';
-import { buildRenewalWhatsAppUrl, buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
+import { buildMemberRenewalRequestWhatsAppUrl, buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
 
 import MembershipCard from './MembershipCard.jsx';
 import DailyStreak from './DailyStreak.jsx';
 import FitnessJourney from './FitnessJourney.jsx';
 import BadgesGrid from './BadgesGrid.jsx';
 import MemberInvoices from './MemberInvoices.jsx';
+import MemberNotifications from './MemberNotifications.jsx';
 import MissedDayModal from './MissedDayModal.jsx';
 import CheckInSuccessModal from '../modals/CheckInSuccessModal.jsx';
 import MilestoneCelebrationModal from '../modals/MilestoneCelebrationModal.jsx';
+import MemberSplashModal from '../modals/MemberSplashModal.jsx';
 
 export default function MemberDashboard({ navigate }) {
   const session = AuthService.getSession();
-  const [profile, setProfile] = useState(null);
-  const [membership, setMembership] = useState(null);
-  const [invoices, setInvoices] = useState([]);
-  const [streakData, setStreakData] = useState(null);
+  const initialProfile = session?.role === 'member' ? GymStore.findProfileById(session.userId) : null;
+  const initialMem = initialProfile ? GymStore.getCurrentMembershipForUser(initialProfile.id) : null;
+  const initialInvs = initialProfile ? GymStore.getUserInvoices(initialProfile.id) : [];
+  const initialAttendance = initialProfile ? GymStore.getUserAttendance(initialProfile.id) : [];
+  const initialStreak = calculateStreak(initialAttendance);
+  const initialNotifs = initialProfile ? GymStore.getUserNotifications(initialProfile.id) : [];
+  const initialSplash = initialProfile ? GymStore.getActiveMemberSplash(initialProfile.id) : null;
+
+  const [profile, setProfile] = useState(initialProfile);
+  const [membership, setMembership] = useState(initialMem);
+  const [invoices, setInvoices] = useState(initialInvs);
+  const [attendance, setAttendance] = useState(initialAttendance);
+  const [notifications, setNotifications] = useState(initialNotifs);
+  const [activeSplash, setActiveSplash] = useState(initialSplash);
+  const [streakData, setStreakData] = useState(initialStreak);
+  const [settings, setSettings] = useState(() => GymStore.getSettings());
   const [missedDayAlert, setMissedDayAlert] = useState(null);
   const [checkInCelebration, setCheckInCelebration] = useState(null);
   const [milestoneCelebration, setMilestoneCelebration] = useState(null);
   const [showExpiryModal, setShowExpiryModal] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [showAnnouncement, setShowAnnouncement] = useState(() => {
+    return !sessionStorage.getItem('fitplus_announcement_dismissed');
+  });
+  const [loading, setLoading] = useState(!initialProfile);
+  const [loggingOut, setLoggingOut] = useState(false);
 
-  const loadMemberData = () => {
-    if (!session || session.role !== 'member') {
-      navigate('login');
+  const loadMemberData = useCallback(() => {
+    const curSession = AuthService.getSession();
+    if (!curSession || curSession.role !== 'member') {
+      navigate('login', true);
       return;
     }
 
-    const p = GymStore.findProfileById(session.userId);
+    const p = GymStore.findProfileById(curSession.userId);
     if (!p) {
       AuthService.logout();
-      navigate('login');
+      navigate('login', true);
       return;
     }
 
     const curMem = GymStore.getCurrentMembershipForUser(p.id);
     const userInvs = GymStore.getUserInvoices(p.id);
     const attendanceLogs = GymStore.getUserAttendance(p.id);
+    const userNotifs = GymStore.getUserNotifications(p.id);
+    const splash = GymStore.getActiveMemberSplash(p.id);
     const streak = calculateStreak(attendanceLogs);
+    const gymSettings = GymStore.getSettings();
 
     setProfile(p);
     setMembership(curMem);
     setInvoices(userInvs);
+    setAttendance(attendanceLogs);
+    setNotifications(userNotifs);
+    setActiveSplash(splash);
     setStreakData(streak);
+    setSettings(gymSettings);
 
     if (streak.missedDay) {
       setMissedDayAlert(streak.missedDay);
     }
 
     // Check for newly unlocked milestones that haven't been celebrated yet
-    const journey = generate18MonthJourney(curMem?.start_date || p.created_at);
+    // Journey start is strictly anchored to member join date, independent of renewals
+    const journey = generate18MonthJourney(p.journey_start_date || p.created_at, attendanceLogs);
     const alreadyCelebrated = GymStore.getCelebratedMilestones(p.id);
 
     const milestoneKeys = ['bronze', 'silver', 'gold', 'champion'];
@@ -73,33 +100,43 @@ export default function MemberDashboard({ navigate }) {
     if (curMem) {
       const days = getDaysRemaining(curMem.end_date);
       const hasWarned = sessionStorage.getItem('fitplus_expiry_warned');
-      if (days >= 0 && days <= 7 && !hasWarned) {
+      if (days >= 0 && days <= (gymSettings.reminder_days_threshold || 7) && !hasWarned) {
         setShowExpiryModal(true);
         sessionStorage.setItem('fitplus_expiry_warned', 'true');
       }
     }
 
     setLoading(false);
-  };
+  }, [navigate]);
 
   useEffect(() => {
     loadMemberData();
-  }, []);
 
-  const handleCheckIn = (confirmedUsername) => {
+    // Subscribe to GymStore for live updates without refreshing
+    const unsubscribe = GymStore.subscribe(() => {
+      loadMemberData();
+    });
+    return unsubscribe;
+  }, [loadMemberData]);
+
+  const handleCheckIn = async (confirmedUsername) => {
     if (!profile) return;
     try {
-      GymStore.checkInUser(profile.id, confirmedUsername);
+      const result = GymStore.checkInUser(profile.id, confirmedUsername);
 
-      // Re-read attendance to get updated streak count
+      // Re-read attendance immediately
       const updatedLogs = GymStore.getUserAttendance(profile.id);
       const updatedStreak = calculateStreak(updatedLogs);
+
+      setAttendance([...updatedLogs]);
+      setStreakData(updatedStreak);
 
       // Launch Large Celebratory Popup
       setCheckInCelebration({
         member: profile,
         streakCount: updatedStreak.currentStreak,
-        startDate: membership?.start_date || profile.created_at
+        dayNumber: result.dayNumber,
+        startDate: journeyStartDate
       });
 
       loadMemberData();
@@ -108,9 +145,22 @@ export default function MemberDashboard({ navigate }) {
     }
   };
 
+  const handleDismissNotification = (notifId) => {
+    GymStore.dismissNotification(notifId);
+    if (profile) {
+      setNotifications(GymStore.getUserNotifications(profile.id));
+    }
+  };
+
   const handleLogout = () => {
+    setLoggingOut(true);
     AuthService.logout();
-    navigate('public');
+    navigate('public', true);
+  };
+
+  const dismissAnnouncement = () => {
+    setShowAnnouncement(false);
+    sessionStorage.setItem('fitplus_announcement_dismissed', 'true');
   };
 
   if (loading || !profile) {
@@ -123,7 +173,15 @@ export default function MemberDashboard({ navigate }) {
   }
 
   const daysRemaining = membership ? getDaysRemaining(membership.end_date) : 0;
-  const isExpiringSoon = daysRemaining >= 0 && daysRemaining <= 7;
+  const journeyStartDate = profile?.journey_start_date || profile?.created_at || new Date().toISOString();
+
+  const handleCloseSplash = () => {
+    if (activeSplash && profile) {
+      GymStore.dismissMemberSplash(activeSplash.id, profile.id);
+      setActiveSplash(null);
+    }
+  };
+
   const hasPendingBalance = Number(membership?.balance_amount || 0) > 0;
 
   return (
@@ -150,15 +208,42 @@ export default function MemberDashboard({ navigate }) {
         </div>
 
         <div className="app-bar-right">
-          <button className="btn-app-logout" onClick={handleLogout} title="Sign Out">
-            <LogOut size={16} />
-            <span className="logout-text">Logout</span>
+          <button
+            className="btn-app-logout"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            title="Sign Out"
+          >
+            {loggingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
+            <span className="logout-text">{loggingOut ? 'Signing out...' : 'Logout'}</span>
           </button>
         </div>
       </header>
 
       {/* Main Dashboard Container */}
       <main className="app-main-content">
+        {/* Gym Announcement Banner (Owner Configurable) */}
+        {settings?.announcement_active && settings?.member_announcement && showAnnouncement && (
+          <div className="gym-announcement-banner mb-4 animate-rise-1">
+            <div className="flex items-center gap-3 flex-1">
+              <div className="announcement-icon-disc">
+                <Megaphone size={16} className="text-green" />
+              </div>
+              <div className="announcement-text-block">
+                <span className="announcement-tag">GYM ANNOUNCEMENT</span>
+                <p className="announcement-message">{settings.member_announcement}</p>
+              </div>
+            </div>
+            <button
+              className="announcement-dismiss-btn"
+              onClick={dismissAnnouncement}
+              title="Dismiss announcement"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
         <div className="app-welcome-banner">
           <span className="eyebrow">ATHLETE ECOSYSTEM</span>
           <h1 className="app-greeting">
@@ -166,7 +251,66 @@ export default function MemberDashboard({ navigate }) {
           </h1>
         </div>
 
-        {/* 1. Pending Balance Alert Card (If member has outstanding dues) */}
+        {/* 1A. Expiring Soon Alert Banner */}
+        {membership && daysRemaining >= 0 && daysRemaining <= 7 && (
+          <div className="pending-payment-member-card mb-4 animate-rise-1">
+            <div className="flex items-start gap-3">
+              <Clock size={22} className="text-orange flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs uppercase font-mono tracking-wider text-orange font-bold block">
+                    MEMBERSHIP EXPIRING SOON
+                  </span>
+                  <span className="status-pill pill-expiring_soon font-mono font-bold text-xs">
+                    [{daysRemaining === 0 ? 'EXPIRES TODAY' : `${daysRemaining} DAY${daysRemaining === 1 ? '' : 'S'} LEFT`}]
+                  </span>
+                </div>
+                <p className="text-sm mt-1">
+                  Your Fit Plus membership expires on <strong>{formatDate(membership.end_date)}</strong>. Renew your membership to continue your fitness journey.
+                </p>
+                <div className="flex gap-2 mt-2">
+                  <a
+                    href={buildMemberRenewalRequestWhatsAppUrl({ username: profile.username })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary-xs"
+                  >
+                    <RefreshCw size={13} /> RENEW MEMBERSHIP
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 1B. Expired Membership Alert Banner */}
+        {membership && daysRemaining < 0 && (
+          <div className="membership-expired-alert-banner mb-4 animate-rise-1">
+            <div className="flex items-start gap-3">
+              <AlertCircle size={22} className="text-red flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <span className="text-xs uppercase font-mono tracking-wider text-red font-bold block">
+                  MEMBERSHIP EXPIRED
+                </span>
+                <p className="text-sm mt-0.5">
+                  Your Fit Plus membership expired on <strong>{formatDate(membership.end_date)}</strong>. Renew your membership to continue training and keep building your fitness streak.
+                </p>
+                <div className="flex gap-2 mt-2">
+                  <a
+                    href={buildMemberRenewalRequestWhatsAppUrl({ username: profile.username })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary-xs"
+                  >
+                    <RefreshCw size={13} /> RENEW MEMBERSHIP
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 2. Pending Balance Alert Card (If member has outstanding dues) */}
         {hasPendingBalance && (
           <div className="pending-payment-member-card mb-4 animate-rise-1">
             <div className="flex items-start gap-3">
@@ -189,7 +333,7 @@ export default function MemberDashboard({ navigate }) {
                     <MessageCircle size={13} /> WhatsApp Fit Plus
                   </a>
                   <a
-                    href="tel:+919999999999"
+                    href={`tel:${settings?.phone || '+919999999999'}`}
                     className="btn-ghost-xs"
                   >
                     <Phone size={13} /> Call Fit Plus
@@ -199,6 +343,12 @@ export default function MemberDashboard({ navigate }) {
             </div>
           </div>
         )}
+
+        {/* 3. Official Gym Owner Notifications Feed */}
+        <MemberNotifications
+          notifications={notifications}
+          onDismiss={handleDismissNotification}
+        />
 
         {/* Primary Row: Membership Card & Daily Streak */}
         <div className="dashboard-top-grid">
@@ -214,17 +364,19 @@ export default function MemberDashboard({ navigate }) {
           />
         </div>
 
-        {/* 18-Month Journey Row */}
+        {/* 18-Month Journey Row (Always anchored to member's original account journey start) */}
         <div className="dashboard-middle-row">
           <FitnessJourney
-            startDate={membership?.start_date || profile.created_at}
+            key={`journey-${attendance.length}-${attendance.map(a => a.check_in_date).join('_')}`}
+            startDate={journeyStartDate}
+            attendanceRecords={attendance}
           />
         </div>
 
         {/* Lower Row: Badges & Invoices */}
         <div className="dashboard-bottom-grid">
           <BadgesGrid
-            startDate={membership?.start_date || profile.created_at}
+            startDate={journeyStartDate}
           />
 
           <MemberInvoices
@@ -234,12 +386,21 @@ export default function MemberDashboard({ navigate }) {
         </div>
       </main>
 
+      {/* Official In-App Member Splash Announcement (Auto-fades after ~10s with large X close) */}
+      {activeSplash && (
+        <MemberSplashModal
+          splash={activeSplash}
+          onClose={handleCloseSplash}
+        />
+      )}
+
       {/* Celebratory Check-In Modal (5-second auto fade out) */}
       {checkInCelebration && (
         <CheckInSuccessModal
           member={checkInCelebration.member}
           streakCount={checkInCelebration.streakCount}
           startDate={checkInCelebration.startDate}
+          attendanceRecords={attendance}
           onClose={() => setCheckInCelebration(null)}
         />
       )}
@@ -274,13 +435,7 @@ export default function MemberDashboard({ navigate }) {
 
             <div className="flex flex-col gap-2 mt-4">
               <a
-                href={buildRenewalWhatsAppUrl({
-                  memberName: profile.full_name,
-                  memberMobile: profile.mobile,
-                  planName: membership?.plan_name_snapshot,
-                  finalAmount: membership?.final_amount,
-                  expiryDate: membership?.end_date
-                })}
+                href={buildMemberRenewalRequestWhatsAppUrl({ username: profile.username })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-primary w-full"

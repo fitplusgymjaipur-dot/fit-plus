@@ -3,8 +3,8 @@ import confetti from 'canvas-confetti';
 import { Award, Check, Sparkles, Clock, Target } from 'lucide-react';
 import { generate18MonthJourney } from '../../lib/journey.js';
 
-export default function FitnessJourney({ startDate }) {
-  const journey = generate18MonthJourney(startDate);
+export default function FitnessJourney({ startDate, attendanceRecords = [] }) {
+  const journey = generate18MonthJourney(startDate, attendanceRecords);
 
   useEffect(() => {
     if (journey.isChampion) {
@@ -25,7 +25,7 @@ export default function FitnessJourney({ startDate }) {
     <article className="member-card fitness-journey-card">
       <div className="journey-head-row">
         <div>
-          <span className="eyebrow">DATE-BASED ATHLETIC JOURNEY</span>
+          <span className="eyebrow">FITNESS JOURNEY</span>
           <h2 className="journey-title">
             18 months of <i className="text-green">becoming.</i>
           </h2>
@@ -42,18 +42,21 @@ export default function FitnessJourney({ startDate }) {
         ) : (
           <div className="champion-countdown-ribbon">
             <Clock size={15} className="text-orange" />
-            <span><strong>{journey.daysToChampion} Days</strong> to Champion</span>
+            <span><strong>{journey.daysToChampion} DAYS LEFT TO BECOME CHAMPION</strong></span>
           </div>
         )}
       </div>
 
       {/* Continuous Overall Progress Bar */}
       <div className="journey-continuous-progress">
-        <div className="flex justify-between items-center text-xs mb-1.5">
-          <span className="text-muted">
-            Progress: <strong>{journey.daysElapsed}</strong> of {journey.totalDaysIn18Months} days elapsed
+        <div className="flex justify-between items-center text-xs mb-1.5 font-mono">
+          <span className="text-white font-bold tracking-wider">
+            DAY {journey.daysCompleted} COMPLETED
           </span>
-          <strong className="text-green font-mono">{journey.overallProgressPercent}% Complete</strong>
+          <span className="text-orange font-bold font-mono tracking-wider">
+            {journey.daysToChampion} DAYS LEFT TO CHAMPION
+          </span>
+          <strong className="text-green font-mono font-bold">{journey.overallProgressPercent}% COMPLETE</strong>
         </div>
         <div className="journey-track-outer">
           <div

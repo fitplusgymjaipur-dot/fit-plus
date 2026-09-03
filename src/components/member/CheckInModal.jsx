@@ -1,23 +1,36 @@
 import React, { useState } from 'react';
-import { X, Flame, AlertTriangle } from 'lucide-react';
+import { X, Flame, AlertTriangle, Loader2 } from 'lucide-react';
 
 export default function CheckInModal({ currentUsername, onConfirm, onClose }) {
   const [inputUsername, setInputUsername] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return; // Prevent duplicate clicks
+
     if (inputUsername.trim().toLowerCase() !== currentUsername.toLowerCase()) {
-      setError('Entered username does not match your active account.');
+      setError(`Entered username does not match. Please enter '${currentUsername}'.`);
       return;
     }
-    onConfirm(inputUsername.trim());
+
+    setError('');
+    setLoading(true);
+
+    try {
+      await onConfirm(inputUsername.trim());
+      // onClose is handled after success animation triggers
+    } catch (err) {
+      setError(err.message || 'Check-in verification failed.');
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={!loading ? onClose : undefined}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close-btn" onClick={onClose}>
+        <button className="modal-close-btn" onClick={onClose} disabled={loading}>
           <X size={20} />
         </button>
 
@@ -32,11 +45,11 @@ export default function CheckInModal({ currentUsername, onConfirm, onClose }) {
         <div className="checkin-warning-box">
           <AlertTriangle size={18} className="text-orange flex-shrink-0" />
           <p>
-            Please make sure your information is correct. Incorrect information may affect your streak.
+            Confirm your username to record today's session. Attendance builds your continuous streak towards Fit Plus Champion.
           </p>
         </div>
 
-        {error && <div className="form-error-alert">{error}</div>}
+        {error && <div className="form-error-alert mb-3">{error}</div>}
 
         <form onSubmit={handleSubmit} className="checkin-form">
           <div className="form-group">
@@ -48,15 +61,26 @@ export default function CheckInModal({ currentUsername, onConfirm, onClose }) {
               onChange={(e) => setInputUsername(e.target.value)}
               required
               autoFocus
+              disabled={loading}
             />
           </div>
 
-          <div className="modal-actions-row">
-            <button type="button" className="btn-ghost" onClick={onClose}>
+          <div className="modal-actions-row mt-4">
+            <button type="button" className="btn-ghost" onClick={onClose} disabled={loading}>
               Cancel
             </button>
-            <button type="submit" className="btn-primary">
-              Confirm Check-In
+            <button type="submit" className="btn-primary" disabled={loading}>
+              {loading ? (
+                <>
+                  <Loader2 size={16} className="animate-spin mr-2" />
+                  <span>Verifying & Checking In...</span>
+                </>
+              ) : (
+                <>
+                  <Flame size={16} />
+                  <span>Confirm Check-In</span>
+                </>
+              )}
             </button>
           </div>
         </form>

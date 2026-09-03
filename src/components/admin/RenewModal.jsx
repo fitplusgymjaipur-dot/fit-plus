@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { X, RefreshCw, AlertCircle, MessageCircle } from 'lucide-react';
+import { X, RefreshCw, AlertCircle, MessageCircle, Loader2, Phone, Eye } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { suggestEarlyRenewalStart, formatDate } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { buildWelcomeWhatsAppUrl } from '../../lib/whatsapp.js';
 
-export default function RenewModal({ member, onSuccess, onClose }) {
+export default function RenewModal({ member, onSuccess, onSelectMember, onClose }) {
   const currentMem = GymStore.getCurrentMembershipForUser(member.id);
   const suggestedStart = suggestEarlyRenewalStart(currentMem?.end_date);
 
@@ -18,6 +18,7 @@ export default function RenewModal({ member, onSuccess, onClose }) {
   const [startDate, setStartDate] = useState(suggestedStart);
   const [notes, setNotes] = useState(`Renewal following expiry on ${currentMem ? formatDate(currentMem.end_date) : 'N/A'}`);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [renewalSuccess, setRenewalSuccess] = useState(null);
 
   const orig = Math.max(0, Number(originalAmount) || 0);
@@ -58,6 +59,7 @@ export default function RenewModal({ member, onSuccess, onClose }) {
 
   const handleRenewSubmit = (e) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
 
     if (disc > orig) {
@@ -68,6 +70,8 @@ export default function RenewModal({ member, onSuccess, onClose }) {
       setError('Paid amount cannot exceed final agreed amount.');
       return;
     }
+
+    setSubmitting(true);
 
     let canonicalPaymentStatus = 'paid';
     if (balanceAmount <= 0 && finalPrice > 0) canonicalPaymentStatus = 'paid';
@@ -92,6 +96,7 @@ export default function RenewModal({ member, onSuccess, onClose }) {
       if (onSuccess) onSuccess(result);
     } catch (err) {
       setError(err.message || 'Renewal failed.');
+      setSubmitting(false);
     }
   };
 
@@ -238,11 +243,20 @@ export default function RenewModal({ member, onSuccess, onClose }) {
               </div>
 
               <div className="modal-actions-row full-width mt-3">
-                <button type="button" className="btn-ghost" onClick={onClose}>
+                <button type="button" className="btn-ghost" onClick={onClose} disabled={submitting}>
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary">
-                  <RefreshCw size={16} /> Process Renewal
+                <button type="submit" className="btn-primary" disabled={submitting}>
+                  {submitting ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin mr-2" />
+                      <span>Processing Renewal...</span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw size={16} /> Process Renewal
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -250,13 +264,23 @@ export default function RenewModal({ member, onSuccess, onClose }) {
         ) : (
           <div className="add-member-success-view">
             <RefreshCw className="text-green mx-auto mb-2" size={48} />
-            <h2 className="modal-title">Membership Renewed!</h2>
+            <h2 className="modal-title">Renewal Successful!</h2>
             <p className="modal-subtitle">
               Valid until <strong>{formatDate(renewalSuccess.membership.end_date)}</strong>.<br />
               Generated Invoice: <strong>{renewalSuccess.invoice.invoice_number}</strong>.
             </p>
 
+            {/* Explicitly displays: RENEWAL SUCCESSFUL · INVOICE CREATED */}
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+              <span className="status-pill pill-active font-mono font-bold text-xs">✓ RENEWAL SUCCESSFUL</span>
+              <span className="status-pill pill-active font-mono font-bold text-xs">✓ INVOICE CREATED</span>
+            </div>
+
             <div className="success-summary-box">
+              <div className="summary-item">
+                <span>Plan:</span>
+                <strong>{renewalSuccess.membership.plan_name_snapshot}</strong>
+              </div>
               <div className="summary-item">
                 <span>Final Price:</span>
                 <strong className="font-mono">{formatCurrency(renewalSuccess.membership.final_amount)}</strong>
@@ -271,9 +295,14 @@ export default function RenewModal({ member, onSuccess, onClose }) {
                   {formatCurrency(renewalSuccess.membership.balance_amount)}
                 </strong>
               </div>
+              <div className="summary-item">
+                <span>Validity:</span>
+                <strong>{renewalSuccess.membership.start_date} to {renewalSuccess.membership.end_date}</strong>
+              </div>
             </div>
 
-            <div className="success-actions-grid mt-3">
+            {/* Success Actions: SEND TO WHATSAPP · CALL MEMBER · VIEW MEMBER · CLOSE */}
+            <div className="success-actions-grid mt-4">
               <a
                 href={buildWelcomeWhatsAppUrl({
                   memberName: member.full_name,
@@ -293,11 +322,29 @@ export default function RenewModal({ member, onSuccess, onClose }) {
                 rel="noopener noreferrer"
                 className="btn-primary"
               >
-                <MessageCircle size={16} /> WhatsApp Renewal Notice
+                <MessageCircle size={16} /> SEND TO WHATSAPP
               </a>
 
-              <button className="btn-ghost" onClick={onClose}>
-                Close
+              <a
+                href={`tel:${member.mobile}`}
+                className="btn-ghost"
+              >
+                <Phone size={16} /> CALL MEMBER
+              </a>
+
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  onClose();
+                  if (onSelectMember) onSelectMember(member);
+                }}
+              >
+                <Eye size={16} /> VIEW MEMBER
+              </button>
+
+              <button type="button" className="btn-ghost" onClick={onClose}>
+                CLOSE
               </button>
             </div>
           </div>

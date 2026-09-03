@@ -1,12 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
-import { GymStore } from '../../lib/storage';
-import Card3D from '../common/Card3D';
-import EnquiryModal from './EnquiryModal';
+import { GymStore } from '../../lib/storage.js';
+import Card3D from '../common/Card3D.jsx';
+import EnquiryModal from './EnquiryModal.jsx';
 
 export default function Pricing() {
-  const plans = GymStore.getPlans();
+  const [plans, setPlans] = useState(() => GymStore.getPlans());
   const [selectedPlan, setSelectedPlan] = useState(null);
+
+  useEffect(() => {
+    const unsubscribe = GymStore.subscribe(() => {
+      setPlans(GymStore.getPlans());
+    });
+    return unsubscribe;
+  }, []);
 
   return (
     <section className="pricing-section" id="memberships">
@@ -22,7 +29,7 @@ export default function Pricing() {
 
       <div className="pricing-grid">
         {plans.map((plan, idx) => {
-          const isFeatured = plan.duration_months === 3 || plan.name.includes('3 MONTH');
+          const isFeatured = Boolean(plan.featured) || plan.duration_months === 3 || plan.name.includes('3 MONTH');
           return (
             <Card3D key={plan.id || idx} maxTilt={8} className="pricing-card-3d">
               <article className={`pricing-card ${isFeatured ? 'pricing-card-featured' : ''}`}>
@@ -45,9 +52,9 @@ export default function Pricing() {
                 </div>
 
                 <p className="plan-description">
-                  {plan.amount > 0
+                  {plan.description || (plan.amount > 0
                     ? `Ideal for consistent momentum over ${plan.duration_months * 30} days.`
-                    : 'Tailored specifically around your timeline, conditioning targets, and schedule.'}
+                    : 'Tailored specifically around your timeline, conditioning targets, and schedule.')}
                 </p>
 
                 <hr className="plan-divider" />

@@ -8,6 +8,7 @@ import { isSunday, toISODateString, parseLocalDate } from './dates.js';
  * 2. Sunday is a rest day. Missing Sunday does NOT break the streak.
  * 3. If a non-Sunday day is missed, streak resets.
  * 4. Shows missed-day motivational notification if a required day was missed.
+ * 5. Returns current attendance day number (Day 1 for first check-in, Day 2 for next, etc.).
  */
 
 // Format date to YYYY-MM-DD
@@ -33,7 +34,10 @@ export function calculateStreak(attendanceRecords = []) {
       longestStreak: 0,
       checkedInToday: false,
       missedDay: null,
-      lastCheckInDate: null
+      lastCheckInDate: null,
+      dayNumber: 1, // Ready for Day 1
+      totalCheckIns: 0,
+      nextRequiredDay: 1
     };
   }
 
@@ -148,11 +152,21 @@ export function calculateStreak(attendanceRecords = []) {
     longestStreak = currentStreak;
   }
 
+  // Determine current day number
+  // If user is checked in today: dayNumber is current active streak
+  // If user is not checked in today: dayNumber is the target day they will achieve upon checking in
+  const totalCheckIns = sortedDates.length;
+  const dayNumber = checkedInToday ? Math.max(1, currentStreak) : (currentStreak + 1);
+  const nextRequiredDay = checkedInToday ? (currentStreak + 1) : Math.max(1, currentStreak + 1);
+
   return {
     currentStreak,
     longestStreak,
     checkedInToday,
     missedDay: missedDayFound,
-    lastCheckInDate
+    lastCheckInDate,
+    dayNumber,
+    totalCheckIns,
+    nextRequiredDay
   };
 }

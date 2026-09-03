@@ -1,5 +1,6 @@
 import { formatDate } from './dates.js';
 import { cleanPhoneForWhatsApp } from './phone.js';
+export { cleanPhoneForWhatsApp };
 import { formatCurrency } from './invoice.js';
 
 const DEFAULT_OWNER_WHATSAPP = '919999999999';
@@ -112,35 +113,42 @@ export function buildPaymentReminderWhatsAppUrl({
   finalAmount,
   paidAmount,
   balanceAmount,
+  startDate,
+  endDate,
   invoiceIdOrToken
 }) {
   const cleanPhone = cleanPhoneForWhatsApp(memberMobile);
-  const invoiceUrl = getInvoiceWebUrl(invoiceIdOrToken);
+  const invoiceUrl = invoiceIdOrToken ? getInvoiceWebUrl(invoiceIdOrToken) : null;
 
   const finalFormatted = formatCurrency(finalAmount);
   const paidFormatted = formatCurrency(paidAmount);
   const balFormatted = formatCurrency(balanceAmount);
 
-  const text = `Hi ${memberName},
+  let text = `Hi ${memberName},
 
 This is a reminder regarding your Fit Plus membership.
 
 Membership:
-${planName}
+${planName}`;
 
-Total Amount:
+  if (startDate && endDate) {
+    text += `\nValid Period:\n${formatDate(startDate)} to ${formatDate(endDate)}`;
+  }
+
+  text += `\n\nTotal Amount:
 ${finalFormatted}
 
 Paid:
 ${paidFormatted}
 
-Remaining:
-${balFormatted}
+Remaining Balance:
+${balFormatted}`;
 
-Please find your invoice here:
-${invoiceUrl}
+  if (invoiceUrl) {
+    text += `\n\nPlease find your invoice here:\n${invoiceUrl}`;
+  }
 
-Please complete the remaining payment when convenient.
+  text += `\n\nPlease complete the remaining payment when convenient.
 
 Thank you,
 FIT Plus Gym`;
@@ -240,7 +248,97 @@ Thank you for training with Fit Plus Gym.`;
 }
 
 /**
- * 6. General Fit Plus Message
+ * 6. Member Renewal Request (Sent by Member TO Gym Owner WhatsApp)
+ * When member clicks "RENEW MEMBERSHIP", opens WhatsApp addressed to the GYM OWNER only.
+ */
+export function buildMemberRenewalRequestWhatsAppUrl({ username, customMessage }) {
+  const defaultText = `Hello Fit Plus Gym,
+
+My username is ${username}.
+My membership is expiring soon.
+
+I would like to renew my gym membership. Please let me know the steps to complete the renewal.
+
+Thank you.`;
+
+  const text = customMessage || defaultText;
+  return `https://wa.me/${getOwnerWhatsApp()}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * 7. Category-Specific Renewal Reminders (Sent by Admin TO Member)
+ * Distinct messages for TODAY, 3 DAYS, 7 DAYS, and EXPIRED.
+ */
+export function buildCategoryRenewalWhatsAppUrl({
+  username,
+  memberMobile,
+  category,
+  daysRemaining
+}) {
+  const cleanPhone = cleanPhoneForWhatsApp(memberMobile);
+  const cat = (category || '').toUpperCase();
+  let msg = '';
+
+  if (cat === 'TODAY' || daysRemaining === 0) {
+    msg = `Hey ${username}, your Fit Plus membership expires today. Please renew to continue your fitness journey.`;
+  } else if (cat === '3DAYS' || (daysRemaining > 0 && daysRemaining <= 3)) {
+    msg = `Hey ${username}, your Fit Plus membership is expiring soon in 3 days. Renew it to continue your fitness journey and progress.`;
+  } else if (cat === '7DAYS' || (daysRemaining > 3 && daysRemaining <= 7)) {
+    msg = `Hey ${username}, your Fit Plus membership expires in 7 days. Renew it to continue your Fit Plus journey.`;
+  } else {
+    msg = `Hey ${username}, your Fit Plus membership has expired. Renew your membership to continue your Fit Plus journey.`;
+  }
+
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+}
+
+/**
+ * 8. Payment Receipt WhatsApp (Sent to Member after payment collected)
+ */
+export function buildPaymentReceiptWhatsAppUrl({
+  memberName,
+  memberMobile,
+  planName,
+  amountCollected,
+  totalPaid,
+  balanceAmount,
+  paymentMethod,
+  receiptDate,
+  invoiceIdOrToken
+}) {
+  const cleanPhone = cleanPhoneForWhatsApp(memberMobile);
+  const invoiceUrl = invoiceIdOrToken ? getInvoiceWebUrl(invoiceIdOrToken) : null;
+
+  let text = `Hello ${memberName},
+
+Thank you for your payment at Fit Plus Gym.
+
+Payment Received:
+${formatCurrency(amountCollected)} (${paymentMethod})
+
+Membership:
+${planName}
+
+Total Paid to Date:
+${formatCurrency(totalPaid)}
+
+Remaining Balance:
+${formatCurrency(balanceAmount || 0)}
+
+Date:
+${formatDate(receiptDate || new Date())}`;
+
+  if (invoiceUrl) {
+    text += `\n\nPlease find your updated invoice here:\n${invoiceUrl}`;
+  }
+
+  text += `\n\nThank you for training with Fit Plus Gym.`;
+
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * 9. General Fit Plus Message
  */
 export function buildGeneralWhatsAppUrl(message = 'Hi Fit Plus!') {
   return `https://wa.me/${getOwnerWhatsApp()}?text=${encodeURIComponent(message)}`;

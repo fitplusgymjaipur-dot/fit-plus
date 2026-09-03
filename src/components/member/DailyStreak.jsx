@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Flame, Check, ShieldCheck, Calendar } from 'lucide-react';
-import { isSunday, formatDate } from '../../lib/dates';
-import CheckInModal from './CheckInModal';
+import { Flame, Check, ShieldCheck, Calendar, Zap } from 'lucide-react';
+import { isSunday, formatDate } from '../../lib/dates.js';
+import CheckInModal from './CheckInModal.jsx';
 
 export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
   const [showCheckInModal, setShowCheckInModal] = useState(false);
@@ -11,11 +11,13 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
     currentStreak = 0,
     longestStreak = 0,
     checkedInToday = false,
-    lastCheckInDate = null
+    lastCheckInDate = null,
+    dayNumber = 1,
+    nextRequiredDay = 1
   } = streakData || {};
 
-  const handleConfirmCheckIn = (username) => {
-    onCheckInSuccess(username);
+  const handleConfirmCheckIn = async (username) => {
+    await onCheckInSuccess(username);
     setShowCheckInModal(false);
   };
 
@@ -29,8 +31,21 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
       </div>
 
       <div className="streak-hero-number">
-        <strong>🔥 {currentStreak}</strong>
-        <span className="streak-label">DAY STREAK</span>
+        {checkedInToday ? (
+          <>
+            <strong>🔥 DAY {dayNumber || Math.max(1, currentStreak)}</strong>
+            <span className="streak-label">
+              {currentStreak > 1 ? `${currentStreak} DAYS STREAK COMPLETED` : 'DAY 1 COMPLETED'}
+            </span>
+          </>
+        ) : (
+          <>
+            <strong>🔥 {currentStreak > 0 ? `${currentStreak} DAYS` : 'DAY 0'}</strong>
+            <span className="streak-label">
+              {currentStreak === 0 ? 'READY FOR DAY 1' : `NEXT: DAY ${nextRequiredDay}`}
+            </span>
+          </>
+        )}
       </div>
 
       <p className="streak-status-text">
@@ -38,6 +53,8 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
           ? 'Great work today — session logged. See you tomorrow!'
           : todayIsSunday
           ? 'Sunday is a rest day. Recovery is part of training.'
+          : currentStreak === 0
+          ? 'Check in to start Day 1 of your athletic journey.'
           : 'Show up today. Your future self is counting on it.'}
       </p>
 

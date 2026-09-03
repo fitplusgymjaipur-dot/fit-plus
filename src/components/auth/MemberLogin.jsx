@@ -3,7 +3,7 @@ import { Dumbbell, ArrowRight, ArrowLeft, MessageCircle, Phone, Lock, User, Load
 import { AuthService } from '../../lib/auth.js';
 import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
 
-export default function MemberLogin({ navigate }) {
+export default function MemberLogin({ onLoginSuccess, navigate }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -16,29 +16,30 @@ export default function MemberLogin({ navigate }) {
     const session = AuthService.getSession();
     if (session) {
       if (session.role === 'admin') {
-        navigate('admin');
+        navigate('admin', true);
       } else if (session.role === 'member') {
-        navigate('dashboard');
+        navigate('dashboard', true);
       }
     }
   }, [navigate]);
 
   const handleLogin = (e) => {
     e.preventDefault();
+    if (loading) return; // Prevent duplicate clicks
     setError('');
     setLoading(true);
 
-    // Provide immediate responsive feedback with loading state
-    setTimeout(() => {
-      try {
-        AuthService.loginMember(identifier, password);
-        // Redirect immediately to dashboard — user should not see login page again
+    try {
+      const session = AuthService.loginMember(identifier, password);
+      if (onLoginSuccess) {
+        onLoginSuccess(session);
+      } else {
         navigate('dashboard', true);
-      } catch (err) {
-        setError(err.message || 'Login failed. Please check your credentials.');
-        setLoading(false);
       }
-    }, 150);
+    } catch (err) {
+      setError(err.message || 'Login failed. Please check your credentials.');
+      setLoading(false);
+    }
   };
 
   return (

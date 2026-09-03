@@ -38,7 +38,30 @@ const removeSessionStorage = (key) => {
   }
 };
 
+// Global reactive subscribers set
+const authSubscribers = new Set();
+
+function notifyAuthSubscribers(session) {
+  authSubscribers.forEach((fn) => {
+    try {
+      fn(session);
+    } catch (err) {
+      console.error('Auth subscriber error', err);
+    }
+  });
+}
+
 export const AuthService = {
+  // Subscribe to auth state changes
+  subscribe(callback) {
+    authSubscribers.add(callback);
+    // Immediately call with current session
+    callback(this.getSession());
+    return () => {
+      authSubscribers.delete(callback);
+    };
+  },
+
   // Login as member
   loginMember(identifier, password) {
     const member = GymStore.findMemberByIdentifier(identifier);
@@ -60,6 +83,7 @@ export const AuthService = {
       mobile: member.mobile
     };
     setSessionStorage(SESSION_KEY, JSON.stringify(session));
+    notifyAuthSubscribers(session);
     return session;
   },
 
@@ -85,6 +109,7 @@ export const AuthService = {
       username: clean
     };
     setSessionStorage(SESSION_KEY, JSON.stringify(session));
+    notifyAuthSubscribers(session);
     return session;
   },
 
@@ -99,6 +124,7 @@ export const AuthService = {
 
   logout() {
     removeSessionStorage(SESSION_KEY);
+    notifyAuthSubscribers(null);
   },
 
   isMember() {

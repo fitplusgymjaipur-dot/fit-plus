@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -14,7 +14,7 @@ import {
   Menu,
   X,
   CreditCard,
-  AlertCircle
+  Loader2
 } from 'lucide-react';
 import { AuthService } from '../../lib/auth.js';
 import { GymStore } from '../../lib/storage.js';
@@ -48,6 +48,8 @@ const NAV_ITEMS = [
 export default function AdminLayout({ navigate }) {
   const [activeTab, setActiveTab] = useState('Dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [dataVersion, setDataVersion] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   // Modals state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -55,11 +57,24 @@ export default function AdminLayout({ navigate }) {
   const [selectedMember, setSelectedMember] = useState(null);
   const [renewingMember, setRenewingMember] = useState(null);
 
+  const triggerRefresh = () => {
+    setDataVersion((v) => v + 1);
+  };
+
+  // Subscribe to GymStore updates so all admin views refresh reactively without browser refresh
+  useEffect(() => {
+    const unsubscribe = GymStore.subscribe(() => {
+      triggerRefresh();
+    });
+    return unsubscribe;
+  }, []);
+
   const pendingPaymentsCount = GymStore.getPendingPayments().length;
 
   const handleLogout = () => {
+    setLoggingOut(true);
     AuthService.logout();
-    navigate('public');
+    navigate('public', true);
   };
 
   const handleConvertToMember = (enquiry) => {
@@ -104,9 +119,9 @@ export default function AdminLayout({ navigate }) {
         </nav>
 
         <div className="sidebar-footer">
-          <button className="sidebar-logout-btn" onClick={handleLogout}>
-            <LogOut size={16} />
-            <span>Sign Out</span>
+          <button className="sidebar-logout-btn" onClick={handleLogout} disabled={loggingOut}>
+            {loggingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
+            <span>{loggingOut ? 'Signing Out...' : 'Sign Out'}</span>
           </button>
         </div>
       </aside>
@@ -139,7 +154,7 @@ export default function AdminLayout({ navigate }) {
         </header>
 
         {/* Dynamic Tab Page */}
-        <main className="admin-view-content">
+        <main className="admin-view-content" key={dataVersion}>
           {activeTab === 'Dashboard' && (
             <AdminDashboard
               onNavigateTo={setActiveTab}
@@ -175,7 +190,15 @@ export default function AdminLayout({ navigate }) {
         <AddMemberModal
           initialData={addModalInitialData}
           onSuccess={() => {
-            // Handled
+            triggerRefresh();
+            setShowAddModal(false);
+            setAddModalInitialData(null);
+          }}
+          onSelectMember={(m) => {
+            triggerRefresh();
+            setShowAddModal(false);
+            setAddModalInitialData(null);
+            setSelectedMember(m);
           }}
           onClose={() => {
             setShowAddModal(false);
@@ -189,7 +212,10 @@ export default function AdminLayout({ navigate }) {
         <MemberDetailModal
           member={selectedMember}
           onRenewClick={setRenewingMember}
-          onClose={() => setSelectedMember(null)}
+          onClose={() => {
+            setSelectedMember(null);
+            triggerRefresh();
+          }}
         />
       )}
 
@@ -198,7 +224,13 @@ export default function AdminLayout({ navigate }) {
         <RenewModal
           member={renewingMember}
           onSuccess={() => {
-            // Handled
+            triggerRefresh();
+            setRenewingMember(null);
+          }}
+          onSelectMember={(m) => {
+            triggerRefresh();
+            setRenewingMember(null);
+            setSelectedMember(m);
           }}
           onClose={() => setRenewingMember(null)}
         />
