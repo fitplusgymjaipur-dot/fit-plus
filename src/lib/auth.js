@@ -87,30 +87,49 @@ export const AuthService = {
     return session;
   },
 
-  // Login as admin with env vars VITE_ADMIN_USERNAME & VITE_ADMIN_PASSWORD
-  loginAdmin(identifier, password) {
-    const envAdminUser = getEnvVar('VITE_ADMIN_USERNAME', 'admin').trim().toLowerCase();
-    const envAdminPass = String(getEnvVar('VITE_ADMIN_PASSWORD', 'admin123'));
-
+  // Login as admin via secure server-side API (secrets never client-exposed)
+  async loginAdmin(identifier, password) {
     const clean = String(identifier || '').trim().toLowerCase();
     const cleanPass = String(password || '');
 
-    const isEnvMatch = clean === envAdminUser && cleanPass === envAdminPass;
-    const storedAdmin = GymStore.findAdmin(clean, cleanPass);
-
-    if (!isEnvMatch && !storedAdmin) {
-      throw new Error('Invalid administrator credentials.');
+    if (!clean || !cleanPass) {
+      throw new Error('Please enter both username and password.');
     }
 
-    const session = {
-      userId: storedAdmin?.id || 'admin-001',
-      role: 'admin',
-      fullName: storedAdmin?.full_name || 'Gym Administrator',
-      username: clean
-    };
-    setSessionStorage(SESSION_KEY, JSON.stringify(session));
-    notifyAuthSubscribers(session);
-    return session;
+    // Authenticate via secure server-side endpoint
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: clean, password: cleanPass })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.user) {
+          const storedAdmin = GymStore.findAdmin(clean);
+          const session = {
+            userId: storedAdmin?.id || data.user.id || 'admin-001',
+            role: 'admin',
+            fullName: storedAdmin?.full_name || data.user.fullName || 'Gym Administrator',
+            username: clean
+          };
+          setSessionStorage(SESSION_KEY, JSON.stringify(session));
+          notifyAuthSubscribers(session);
+          return session;
+        }
+      } else if (res.status === 401) {
+        throw new Error('Invalid administrator credentials.');
+      }
+    } catch (err) {
+      if (err.message === 'Invalid administrator credentials.') {
+        throw err;
+      }
+      console.warn('Server auth endpoint error:', err);
+      throw new Error('Authentication service error. Please try again.');
+    }
+
+    throw new Error('Invalid administrator credentials.');
   },
 
   getSession() {

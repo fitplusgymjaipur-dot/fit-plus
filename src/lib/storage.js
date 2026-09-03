@@ -22,7 +22,6 @@ const INITIAL_DATA = {
       full_name: 'Gym Owner',
       mobile: '+919999999999',
       username: 'admin',
-      password: 'admin123',
       role: 'admin',
       is_active: true,
       created_at: new Date().toISOString()
@@ -389,13 +388,12 @@ export const GymStore = {
     return data.profiles.find(p => p.id === id);
   },
 
-  findAdmin(identifier, password) {
+  findAdmin(identifier) {
     const data = getLocalData();
-    const clean = String(identifier).trim().toLowerCase();
+    const clean = String(identifier || '').trim().toLowerCase();
     return data.profiles.find(p => 
       p.role === 'admin' &&
-      (p.username.toLowerCase() === clean || p.mobile === clean) &&
-      p.password === password
+      (p.username?.toLowerCase() === clean || p.mobile === clean)
     );
   },
 

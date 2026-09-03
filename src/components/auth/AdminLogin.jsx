@@ -20,14 +20,14 @@ export default function AdminLogin({ onLoginSuccess, navigate }) {
     }
   }, [onLoginSuccess, navigate]);
 
-  const handleAdminSubmit = (e) => {
+  const handleAdminSubmit = async (e) => {
     e.preventDefault();
     if (loading) return; // Prevent duplicate clicks
     setError('');
     setLoading(true);
 
     try {
-      const session = AuthService.loginAdmin(identifier, password);
+      const session = await AuthService.loginAdmin(identifier, password);
       if (onLoginSuccess) {
         onLoginSuccess(session);
       } else {
