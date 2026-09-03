@@ -4,6 +4,7 @@ import './style.css';
 
 // Libs
 import { AuthService } from './lib/auth.js';
+import { GymStore } from './lib/storage.js';
 
 // Common Components
 import Intro from './components/common/Intro.jsx';
@@ -67,10 +68,14 @@ function App() {
     }
   });
 
-  // Subscribe reactively to AuthService changes across the app
+  // Subscribe reactively to AuthService changes across the app & initialize backend store
   useEffect(() => {
+    GymStore.init();
     const unsubscribe = AuthService.subscribe((newSession) => {
       setSession(newSession);
+      if (newSession?.userId && newSession.role === 'member') {
+        GymStore.fetchMemberData(newSession.userId);
+      }
     });
     return unsubscribe;
   }, []);

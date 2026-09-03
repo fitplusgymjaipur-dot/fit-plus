@@ -15,6 +15,7 @@ export const STANDARD_PLAN_BENEFITS = [
 ];
 
 // Initial baseline seed state
+// Initial baseline seed state (Strictly NO hardcoded demo members in production)
 const INITIAL_DATA = {
   profiles: [
     {
@@ -23,16 +24,6 @@ const INITIAL_DATA = {
       mobile: '+919999999999',
       username: 'admin',
       role: 'admin',
-      is_active: true,
-      created_at: new Date().toISOString()
-    },
-    {
-      id: 'user-001',
-      full_name: 'Rohit Kumar',
-      mobile: '+919876543210',
-      username: 'rohit',
-      password: 'fitplus123',
-      role: 'member',
       is_active: true,
       created_at: new Date().toISOString()
     }
@@ -91,75 +82,12 @@ const INITIAL_DATA = {
       featured: false
     }
   ],
-  memberships: [
-    {
-      id: 'mem-001',
-      user_id: 'user-001',
-      plan_name_snapshot: '3 MONTHS',
-      original_amount: 3000,
-      discount_amount: 500,
-      final_amount: 2500,
-      paid_amount: 2500,
-      balance_amount: 0,
-      duration_months: 3,
-      start_date: '2026-09-01',
-      end_date: '2026-12-01',
-      payment_status: 'paid',
-      status: 'active',
-      notes: 'Initial registered member',
-      created_at: '2026-09-01T00:00:00.000Z'
-    }
-  ],
-  attendance: [
-    {
-      id: 'att-001',
-      user_id: 'user-001',
-      day_number: 1,
-      check_in_date: '2026-09-02',
-      check_in_time: '2026-09-02T08:30:00.000Z',
-      created_at: '2026-09-02T08:30:00.000Z'
-    }
-  ],
-  invoices: [
-    {
-      id: 'inv-001',
-      secure_token: 'inv_rohit_seed',
-      invoice_number: 'FP-2026-000001',
-      membership_id: 'mem-001',
-      user_id: 'user-001',
-      plan_name_snapshot: '3 MONTHS',
-      original_amount: 3000,
-      discount_amount: 500,
-      final_amount: 2500,
-      amount: 2500,
-      paid_amount: 2500,
-      balance_amount: 0,
-      duration_months: 3,
-      start_date_snapshot: '2026-09-01',
-      end_date_snapshot: '2026-12-01',
-      payment_status: 'paid',
-      payment_method: 'UPI',
-      generated_at: '2026-09-01T00:00:00.000Z',
-      notes: 'Welcome package invoice'
-    }
-  ],
-  payments: [
-    {
-      id: 'pay-001',
-      membership_id: 'mem-001',
-      invoice_id: 'inv-001',
-      user_id: 'user-001',
-      amount: 2500,
-      status: 'paid',
-      paid_at: '2026-09-01T00:00:00.000Z',
-      payment_method: 'UPI',
-      reference: 'UPI-SEED-01',
-      notes: 'Initial subscription payment',
-      created_at: '2026-09-01T00:00:00.000Z'
-    }
-  ],
+  memberships: [],
+  attendance: [],
+  invoices: [],
+  payments: [],
   enquiries: [],
-  milestones_celebrated: {}, // { [userId]: ['bronze', 'silver'] }
+  milestones_celebrated: {},
   settings: {
     gym_name: 'Fit Plus Gym',
     phone: '+91 99999 99999',
@@ -190,69 +118,25 @@ function notifyStorageSubscribers() {
   });
 }
 
+// In-Memory Shared Cache (NO localStorage for persistent business records)
 function getLocalData() {
-  try {
-    if (typeof localStorage === 'undefined') {
-      if (!globalThis.__fitplus_mem_data) {
-        globalThis.__fitplus_mem_data = JSON.parse(JSON.stringify(INITIAL_DATA));
-      }
-      return globalThis.__fitplus_mem_data;
-    }
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_DATA));
-      return INITIAL_DATA;
-    }
-    const parsed = JSON.parse(raw);
-    
-    // Ensure profiles contain seed profiles if missing
-    if (!parsed.profiles) parsed.profiles = [];
-    INITIAL_DATA.profiles.forEach(seedProfile => {
-      if (!parsed.profiles.some(p => p.id === seedProfile.id || p.username.toLowerCase() === seedProfile.username.toLowerCase())) {
-        parsed.profiles.push(seedProfile);
-      }
-    });
-
-    // Ensure seed memberships exist if missing
-    if (!parsed.memberships) parsed.memberships = [];
-    INITIAL_DATA.memberships.forEach(seedMem => {
-      if (!parsed.memberships.some(m => m.id === seedMem.id)) {
-        parsed.memberships.push(seedMem);
-      }
-    });
-
-    // Ensure plans don't carry obsolete "Locker access"
-    if (parsed.plans) {
-      parsed.plans = parsed.plans.map(p => ({
-        ...p,
-        features: (p.features || STANDARD_PLAN_BENEFITS).filter(f => !f.toLowerCase().includes('locker'))
-      }));
-    }
-
-    return { ...INITIAL_DATA, ...parsed };
-  } catch {
-    return INITIAL_DATA;
+  if (!globalThis.__fitplus_mem_data) {
+    globalThis.__fitplus_mem_data = JSON.parse(JSON.stringify(INITIAL_DATA));
   }
+  return globalThis.__fitplus_mem_data;
 }
 
 function saveLocalData(data) {
-  try {
-    if (typeof localStorage === 'undefined') {
-      globalThis.__fitplus_mem_data = data;
-      notifyStorageSubscribers();
-      return;
-    }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    notifyStorageSubscribers();
-  } catch (err) {
-    console.error('Failed to persist Fit Plus data', err);
-  }
+  globalThis.__fitplus_mem_data = data;
+  notifyStorageSubscribers();
 }
 
 // Generates a unique secure token for public invoice links
 function generateSecureToken() {
   return 'inv_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
 }
+
+const isBrowser = typeof window !== 'undefined';
 
 export const GymStore = {
   // Reactive subscription
@@ -261,6 +145,143 @@ export const GymStore = {
     return () => {
       storageSubscribers.delete(callback);
     };
+  },
+
+  // Backend initialization: Load shared production database state
+  async init() {
+    if (!isBrowser || typeof fetch === 'undefined') return getLocalData();
+    try {
+      const res = await fetch('/api/admin/members');
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data) {
+          const data = getLocalData();
+          data.profiles = json.data.profiles || [];
+          data.memberships = json.data.memberships || [];
+          data.invoices = json.data.invoices || [];
+          data.payments = json.data.payments || [];
+          data.attendance = json.data.attendance || [];
+          if (json.data.plans && json.data.plans.length > 0) {
+            data.plans = json.data.plans;
+          }
+          if (json.data.settings) {
+            data.settings = { ...data.settings, ...json.data.settings };
+          }
+          data.notifications = json.data.notifications || [];
+          data.member_splashes = json.data.splashes || [];
+          data.enquiries = json.data.enquiries || [];
+          notifyStorageSubscribers();
+          return data;
+        }
+      }
+    } catch (err) {
+      console.warn('GymStore backend init error:', err);
+    }
+    return getLocalData();
+  },
+
+  // Fetch real-time member data from Supabase for Member Dashboard
+  async fetchMemberData(userId) {
+    if (!isBrowser || typeof fetch === 'undefined' || !userId) return null;
+    try {
+      const curSession = typeof sessionStorage !== 'undefined' ? JSON.parse(sessionStorage.getItem('fitplus_auth_session') || '{}') : null;
+      const headers = {};
+      if (curSession?.token) {
+        headers['Authorization'] = `Bearer ${curSession.token}`;
+      }
+      const res = await fetch(`/api/member/data?userId=${encodeURIComponent(userId)}`, { headers });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data) {
+          const data = getLocalData();
+          const { profile, memberships, invoices, payments, attendance, notifications, activeSplash, settings } = json.data;
+          
+          if (profile) {
+            const idx = data.profiles.findIndex(p => p.id === profile.id);
+            if (idx >= 0) data.profiles[idx] = profile;
+            else data.profiles.push(profile);
+          }
+          if (memberships) {
+            memberships.forEach(m => {
+              const idx = data.memberships.findIndex(x => x.id === m.id);
+              if (idx >= 0) data.memberships[idx] = m;
+              else data.memberships.push(m);
+            });
+          }
+          if (invoices) {
+            invoices.forEach(i => {
+              const idx = data.invoices.findIndex(x => x.id === i.id);
+              if (idx >= 0) data.invoices[idx] = i;
+              else data.invoices.push(i);
+            });
+          }
+          if (payments) {
+            payments.forEach(p => {
+              const idx = data.payments.findIndex(x => x.id === p.id);
+              if (idx >= 0) data.payments[idx] = p;
+              else data.payments.push(p);
+            });
+          }
+          if (attendance) {
+            attendance.forEach(a => {
+              const idx = data.attendance.findIndex(x => x.id === a.id);
+              if (idx >= 0) data.attendance[idx] = a;
+              else data.attendance.push(a);
+            });
+          }
+          if (notifications) {
+            data.notifications = notifications;
+          }
+          if (activeSplash) {
+            const idx = data.member_splashes.findIndex(s => s.id === activeSplash.id);
+            if (idx >= 0) data.member_splashes[idx] = activeSplash;
+            else data.member_splashes.unshift(activeSplash);
+          }
+          if (settings) {
+            data.settings = { ...data.settings, ...settings };
+          }
+          notifyStorageSubscribers();
+          return json.data;
+        }
+      }
+    } catch (err) {
+      console.warn('Error fetching member data from API:', err);
+    }
+    return null;
+  },
+
+  // Cross-device invoice fetcher
+  async fetchInvoiceById(idOrToken) {
+    const data = getLocalData();
+    const existing = data.invoices.find(i => i.id === idOrToken || i.secure_token === idOrToken || i.invoice_number === idOrToken);
+
+    if (isBrowser && typeof fetch !== 'undefined' && idOrToken) {
+      try {
+        const res = await fetch(`/api/invoices?id=${encodeURIComponent(idOrToken)}`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success && json.invoice) {
+            const fetched = json.invoice;
+            const idx = data.invoices.findIndex(i => i.id === fetched.id);
+            if (idx >= 0) data.invoices[idx] = fetched;
+            else data.invoices.push(fetched);
+            if (json.settings) {
+              data.settings = { ...data.settings, ...json.settings };
+            }
+            if (fetched.member) {
+              const pIdx = data.profiles.findIndex(p => p.id === fetched.member.id);
+              if (pIdx >= 0) data.profiles[pIdx] = fetched.member;
+              else data.profiles.push(fetched.member);
+            }
+            notifyStorageSubscribers();
+            return fetched;
+          }
+        }
+      } catch (err) {
+        console.warn('API invoice fetch error:', err);
+      }
+    }
+    return existing || null;
   },
 
   getLocalData() {
@@ -276,6 +297,15 @@ export const GymStore = {
     const data = getLocalData();
     data.settings = { ...data.settings, ...newSettings };
     saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data.settings)
+      }).catch(err => console.warn('updateSettings backend sync error:', err));
+    }
+
     return data.settings;
   },
 
@@ -688,7 +718,41 @@ export const GymStore = {
     });
 
     saveLocalData(data);
-    return { member: newProfile, profile: newProfile, membership, invoice };
+
+    let apiPromise = Promise.resolve();
+    if (isBrowser && typeof fetch !== 'undefined') {
+      apiPromise = fetch('/api/admin/members', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName,
+          mobile: cleanPhone,
+          username: cleanUser,
+          password: password || 'fitplus123',
+          planName,
+          originalAmount: orig,
+          discountAmount: disc,
+          durationMonths: duration,
+          startDate: toISODateString(start),
+          paymentStatus: finalPaymentStatus,
+          paidAmount: actualPaid,
+          paymentMethod,
+          reference,
+          notes
+        })
+      }).then(r => r.json()).catch(err => console.warn('addMember backend sync error:', err));
+    }
+
+    const returnObj = {
+      member: newProfile,
+      profile: newProfile,
+      membership,
+      invoice,
+      then(resolve, reject) {
+        return apiPromise.then(() => resolve(returnObj), reject);
+      }
+    };
+    return returnObj;
   },
 
   collectPayment({
@@ -754,12 +818,32 @@ export const GymStore = {
     });
 
     saveLocalData(data);
-    return {
+
+    let apiPromise = Promise.resolve();
+    if (isBrowser && typeof fetch !== 'undefined') {
+      apiPromise = fetch('/api/admin/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          membershipId,
+          amount: paymentAmount,
+          paymentMethod,
+          reference,
+          notes
+        })
+      }).then(r => r.json()).catch(err => console.warn('collectPayment backend sync error:', err));
+    }
+
+    const returnObj = {
       membership: mem,
       invoice: inv,
       payment: paymentRecord,
-      isFullyPaid: newBalance <= 0
+      isFullyPaid: newBalance <= 0,
+      then(resolve, reject) {
+        return apiPromise.then(() => resolve(returnObj), reject);
+      }
     };
+    return returnObj;
   },
 
   renewMembership({
@@ -896,7 +980,36 @@ export const GymStore = {
     });
 
     saveLocalData(data);
-    return { membership, invoice };
+
+    let apiPromise = Promise.resolve();
+    if (isBrowser && typeof fetch !== 'undefined') {
+      apiPromise = fetch('/api/admin/memberships', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          planName,
+          originalAmount: orig,
+          discountAmount: disc,
+          durationMonths: duration,
+          customStartDate: startDate ? toISODateString(start) : undefined,
+          paymentStatus: finalPaymentStatus,
+          paidAmount: actualPaid,
+          paymentMethod,
+          reference,
+          notes
+        })
+      }).then(r => r.json()).catch(err => console.warn('renewMembership backend sync error:', err));
+    }
+
+    const returnObj = {
+      membership,
+      invoice,
+      then(resolve, reject) {
+        return apiPromise.then(() => resolve(returnObj), reject);
+      }
+    };
+    return returnObj;
   },
 
   // 5. Attendance Check-in with Day Number & Active Membership Validation
@@ -940,10 +1053,23 @@ export const GymStore = {
     data.attendance.push(newAttendance);
     saveLocalData(data);
 
-    return {
+    let apiPromise = Promise.resolve();
+    if (isBrowser && typeof fetch !== 'undefined') {
+      apiPromise = fetch('/api/checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, confirmedUsername })
+      }).then(r => r.json()).catch(err => console.warn('checkInUser backend sync error:', err));
+    }
+
+    const returnObj = {
       attendance: newAttendance,
-      dayNumber
+      dayNumber,
+      then(resolve, reject) {
+        return apiPromise.then(() => resolve(returnObj), reject);
+      }
     };
+    return returnObj;
   },
 
   // 6. Real-Time Admin Statistics Calculation
@@ -1069,6 +1195,20 @@ export const GymStore = {
     });
 
     saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          type,
+          title,
+          message
+        })
+      }).catch(err => console.warn('sendMemberSplashMessage backend sync error:', err));
+    }
+
     return splash;
   },
 
@@ -1086,6 +1226,14 @@ export const GymStore = {
     if (splash) {
       splash.dismissed = true;
       saveLocalData(data);
+    }
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'dismiss', splashId })
+      }).catch(err => console.warn('dismissMemberSplash backend sync error:', err));
     }
   }
 };

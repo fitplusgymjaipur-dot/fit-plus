@@ -23,14 +23,14 @@ export default function MemberLogin({ onLoginSuccess, navigate }) {
     }
   }, [navigate]);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     if (loading) return; // Prevent duplicate clicks
     setError('');
     setLoading(true);
 
     try {
-      const session = AuthService.loginMember(identifier, password);
+      const session = await AuthService.loginMember(identifier, password);
       if (onLoginSuccess) {
         onLoginSuccess(session);
       } else {

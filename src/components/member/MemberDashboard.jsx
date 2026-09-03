@@ -56,8 +56,7 @@ export default function MemberDashboard({ navigate }) {
 
     const p = GymStore.findProfileById(curSession.userId);
     if (!p) {
-      AuthService.logout();
-      navigate('login', true);
+      // Backend fetch in progress; avoid immediate premature logout
       return;
     }
 
@@ -110,14 +109,31 @@ export default function MemberDashboard({ navigate }) {
   }, [navigate]);
 
   useEffect(() => {
+    const curSession = AuthService.getSession();
+    if (!curSession || curSession.role !== 'member') {
+      navigate('login', true);
+      return;
+    }
+
+    // First load what's currently in memory
     loadMemberData();
 
-    // Subscribe to GymStore for live updates without refreshing
+    // Fetch fresh member data from backend Supabase
+    GymStore.fetchMemberData(curSession.userId).then((serverData) => {
+      if (!serverData && !GymStore.findProfileById(curSession.userId)) {
+        AuthService.logout();
+        navigate('login', true);
+      } else {
+        loadMemberData();
+      }
+    });
+
+    // Subscribe to GymStore for live updates
     const unsubscribe = GymStore.subscribe(() => {
       loadMemberData();
     });
     return unsubscribe;
-  }, [loadMemberData]);
+  }, [loadMemberData, navigate]);
 
   const handleCheckIn = async (confirmedUsername) => {
     if (!profile) return;

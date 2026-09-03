@@ -2,58 +2,66 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ mode }) => {
-  // Load environment variables for server-side Node dev middleware (server secrets never exposed to client)
+  // Load environment variables for server-side Node execution
   const env = loadEnv(mode, process.cwd(), '');
+  for (const [k, v] of Object.entries(env)) {
+    if (!process.env[k]) {
+      process.env[k] = v;
+    }
+  }
 
   return {
     plugins: [
       react(),
       {
-        name: 'server-admin-auth-middleware',
+        name: 'api-serverless-middleware',
         configureServer(server) {
-          server.middlewares.use('/api/admin/login', (req, res) => {
-            if (req.method !== 'POST') {
+          server.middlewares.use(async (req, res, next) => {
+            const url = new URL(req.url, 'http://localhost');
+            const pathname = url.pathname;
+
+            if (!pathname.startsWith('/api/')) {
+              return next();
+            }
+
+            try {
+              let handlerModule = null;
+              if (pathname === '/api/auth/login' || pathname === '/api/admin/login') {
+                handlerModule = await import('./api/auth/login.js');
+              } else if (pathname === '/api/admin/members') {
+                handlerModule = await import('./api/admin/members.js');
+              } else if (pathname === '/api/admin/memberships') {
+                handlerModule = await import('./api/admin/memberships.js');
+              } else if (pathname === '/api/admin/payments') {
+                handlerModule = await import('./api/admin/payments.js');
+              } else if (pathname === '/api/admin/settings') {
+                handlerModule = await import('./api/admin/settings.js');
+              } else if (pathname === '/api/admin/notifications') {
+                handlerModule = await import('./api/admin/notifications.js');
+              } else if (pathname === '/api/admin/enquiries') {
+                handlerModule = await import('./api/admin/enquiries.js');
+              } else if (pathname === '/api/checkin') {
+                handlerModule = await import('./api/checkin.js');
+              } else if (pathname === '/api/invoices') {
+                handlerModule = await import('./api/invoices.js');
+              } else if (pathname === '/api/member/data') {
+                handlerModule = await import('./api/member/data.js');
+              }
+
+              if (handlerModule && handlerModule.default) {
+                req.query = Object.fromEntries(url.searchParams.entries());
+                await handlerModule.default(req, res);
+                return;
+              }
+            } catch (err) {
+              console.error(`Dev server API error on ${pathname}:`, err);
               res.setHeader('Content-Type', 'application/json');
-              res.statusCode = 405;
-              res.end(JSON.stringify({ error: 'Method Not Allowed' }));
+              res.statusCode = 500;
+              res.end(JSON.stringify({ error: err.message || 'API error' }));
               return;
             }
 
-            let body = '';
-            req.on('data', chunk => { body += chunk; });
-            req.on('end', () => {
-              try {
-                const { identifier, password } = JSON.parse(body || '{}');
-                const serverAdminUser = (env.ADMIN_USERNAME || process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
-                const serverAdminPass = String(env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'admin123');
-
-                const cleanUser = String(identifier || '').trim().toLowerCase();
-                const cleanPass = String(password || '');
-
-                if (cleanUser === serverAdminUser && cleanPass === serverAdminPass) {
-                  res.setHeader('Content-Type', 'application/json');
-                  res.statusCode = 200;
-                  res.end(JSON.stringify({
-                    success: true,
-                    user: {
-                      id: 'admin-001',
-                      role: 'admin',
-                      fullName: 'Gym Administrator',
-                      username: serverAdminUser
-                    }
-                  }));
-                  return;
-                }
-
-                res.setHeader('Content-Type', 'application/json');
-                res.statusCode = 401;
-                res.end(JSON.stringify({ error: 'Invalid administrator credentials.' }));
-              } catch {
-                res.setHeader('Content-Type', 'application/json');
-                res.statusCode = 400;
-                res.end(JSON.stringify({ error: 'Malformed request payload.' }));
-              }
-            });
+            next();
           });
         }
       }

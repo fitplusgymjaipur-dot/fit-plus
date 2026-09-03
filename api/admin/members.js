@@ -1,0 +1,331 @@
+﻿import { supabaseAdmin } from '../lib/supabaseAdmin.js';
+import { hashPassword, getAuthSession } from '../lib/security.js';
+import { parseBody, sendJson } from '../lib/helpers.js';
+
+function normalizePhone(raw) {
+  if (!raw) return '';
+  const digits = String(raw).replace(/\D/g, '');
+  if (digits.length === 10) return `+91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `+91${digits.slice(1)}`;
+  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
+  return digits ? `+${digits}` : '';
+}
+
+function normalizeUsername(raw) {
+  if (!raw) return '';
+  return String(raw)
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, '.')
+    .replace(/[^a-z0-9._-]/g, '')
+    .slice(0, 30);
+}
+
+function addMonthsToDate(dateStr, months) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const targetMonth = (m - 1) + months;
+  const targetYear = y + Math.floor(targetMonth / 12);
+  const adjustedMonth = ((targetMonth % 12) + 12) % 12;
+  const daysInTargetMonth = new Date(targetYear, adjustedMonth + 1, 0).getDate();
+  const clampedDay = Math.min(d, daysInTargetMonth);
+  const mm = String(adjustedMonth + 1).padStart(2, '0');
+  const dd = String(clampedDay).padStart(2, '0');
+  return `${targetYear}-${mm}-${dd}`;
+}
+
+export default async function handler(req, res) {
+  if (!supabaseAdmin) {
+    return sendJson(res, 500, { error: 'Database service is not configured.' });
+  }
+
+  // GET: Fetch all shared gym data from Supabase
+  if (req.method === 'GET') {
+    try {
+      const [
+        { data: profiles },
+        { data: memberships },
+        { data: invoices },
+        { data: payments },
+        { data: attendance },
+        { data: plans },
+        { data: settings },
+        { data: notifications },
+        { data: splashes },
+        { data: enquiries }
+      ] = await Promise.all([
+        supabaseAdmin.from('profiles').select('id, full_name, mobile, username, role, is_active, journey_start_date, created_at').order('created_at', { ascending: false }),
+        supabaseAdmin.from('memberships').select('*').order('created_at', { ascending: false }),
+        supabaseAdmin.from('invoices').select('*').order('generated_at', { ascending: false }),
+        supabaseAdmin.from('payments').select('*').order('created_at', { ascending: false }),
+        supabaseAdmin.from('attendance').select('*').order('check_in_date', { ascending: false }),
+        supabaseAdmin.from('membership_plans').select('*').order('created_at', { ascending: true }),
+        supabaseAdmin.from('gym_settings').select('*').limit(1),
+        supabaseAdmin.from('notifications').select('*').order('created_at', { ascending: false }),
+        supabaseAdmin.from('member_splashes').select('*').order('created_at', { ascending: false }),
+        supabaseAdmin.from('membership_enquiries').select('*').order('created_at', { ascending: false })
+      ]);
+
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          profiles: profiles || [],
+          memberships: memberships || [],
+          invoices: invoices || [],
+          payments: payments || [],
+          attendance: attendance || [],
+          plans: plans || [],
+          settings: settings && settings.length > 0 ? settings[0] : null,
+          notifications: notifications || [],
+          splashes: splashes || [],
+          enquiries: enquiries || []
+        }
+      });
+    } catch (err) {
+      console.error('Error fetching admin members data:', err);
+      return sendJson(res, 500, { error: 'Failed to fetch gym records from database.' });
+    }
+  }
+
+  // POST: Create New Member Transaction
+  if (req.method === 'POST') {
+    try {
+      const body = await parseBody(req);
+      const {
+        fullName,
+        mobile,
+        username,
+        password,
+        planName,
+        originalAmount = 0,
+        discountAmount = 0,
+        durationMonths = 1,
+        startDate,
+        paymentStatus = 'paid',
+        paidAmount = null,
+        paymentMethod = 'UPI',
+        reference = '',
+        notes = ''
+      } = body;
+
+      // 1. Validations
+      if (!fullName || !String(fullName).trim()) {
+        return sendJson(res, 400, { error: 'Member full name is required.' });
+      }
+      const cleanPhone = normalizePhone(mobile);
+      if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 12) {
+        return sendJson(res, 400, { error: 'Valid 10-digit mobile number is required.' });
+      }
+      const cleanUser = normalizeUsername(username);
+      if (!cleanUser || cleanUser.length < 3) {
+        return sendJson(res, 400, { error: 'Valid username (minimum 3 characters) is required.' });
+      }
+      if (!password || String(password).trim().length < 4) {
+        return sendJson(res, 400, { error: 'Password must be at least 4 characters.' });
+      }
+
+      // 2. Check Uniqueness in Supabase
+      const { data: existingProfiles, error: checkErr } = await supabaseAdmin
+        .from('profiles')
+        .select('id, mobile, username')
+        .or(`mobile.eq.${cleanPhone},username.ilike.${cleanUser}`);
+
+      if (checkErr) {
+        console.error('Uniqueness check error:', checkErr);
+        return sendJson(res, 500, { error: 'Database check failed.' });
+      }
+
+      if (existingProfiles && existingProfiles.length > 0) {
+        const phoneMatch = existingProfiles.find(p => p.mobile === cleanPhone);
+        if (phoneMatch) {
+          return sendJson(res, 400, { error: 'A member with this mobile number already exists.' });
+        }
+        return sendJson(res, 400, { error: 'This username is already taken. Please choose another.' });
+      }
+
+      // 3. Financial calculations
+      const orig = Number(originalAmount) || 0;
+      const disc = Number(discountAmount) || 0;
+      if (disc < 0 || orig < 0) {
+        return sendJson(res, 400, { error: 'Amounts cannot be negative.' });
+      }
+      if (disc > orig) {
+        return sendJson(res, 400, { error: 'Discount cannot exceed original plan price.' });
+      }
+      const computedFinal = Math.max(0, orig - disc);
+      const duration = Math.max(1, Number(durationMonths) || 1);
+
+      let actualPaid = 0;
+      let finalPaymentStatus = paymentStatus;
+
+      if (paidAmount !== null && paidAmount !== undefined && paidAmount !== '') {
+        const parsed = Number(paidAmount);
+        actualPaid = isNaN(parsed) ? 0 : Math.max(0, parsed);
+        if (actualPaid >= computedFinal) {
+          actualPaid = computedFinal;
+          finalPaymentStatus = 'paid';
+        } else if (actualPaid > 0) {
+          finalPaymentStatus = 'partially_paid';
+        } else {
+          finalPaymentStatus = 'pending';
+        }
+      } else {
+        if (paymentStatus === 'paid') {
+          actualPaid = computedFinal;
+        } else {
+          actualPaid = 0;
+        }
+      }
+      const actualBalance = Math.max(0, computedFinal - actualPaid);
+
+      const start = startDate ? String(startDate).slice(0, 10) : new Date().toISOString().slice(0, 10);
+      const end = addMonthsToDate(start, duration);
+
+      // 4. Generate IDs
+      const userId = `user-${Date.now()}`;
+      const membershipId = `mem-${Date.now()}`;
+      const invoiceId = `inv-${Date.now()}`;
+      const secureToken = 'inv_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+
+      // Sequence for Invoice Number
+      const { count: invoiceCount } = await supabaseAdmin
+        .from('invoices')
+        .select('*', { count: 'exact', head: true });
+      const seqNum = (invoiceCount || 0) + 1;
+      const currentYear = new Date().getFullYear();
+      const invoiceNumber = `FP-${currentYear}-${String(seqNum).padStart(6, '0')}`;
+
+      // 5. Create Profile (with hashed password)
+      const passwordHash = hashPassword(password);
+      const profileRow = {
+        id: userId,
+        full_name: String(fullName).trim(),
+        mobile: cleanPhone,
+        username: cleanUser,
+        password_hash: passwordHash,
+        role: 'member',
+        is_active: true,
+        journey_start_date: start,
+        created_at: new Date().toISOString()
+      };
+
+      const { error: profErr } = await supabaseAdmin.from('profiles').insert([profileRow]);
+      if (profErr) {
+        console.error('Profile insert error:', profErr);
+        return sendJson(res, 500, { error: `Failed to create profile: ${profErr.message}` });
+      }
+
+      // 6. Create Membership
+      const membershipRow = {
+        id: membershipId,
+        user_id: userId,
+        plan_name_snapshot: planName || 'STANDARD',
+        original_amount: orig,
+        discount_amount: disc,
+        final_amount: computedFinal,
+        amount_snapshot: computedFinal,
+        paid_amount: actualPaid,
+        balance_amount: actualBalance,
+        duration_months: duration,
+        start_date: start,
+        end_date: end,
+        status: 'active',
+        payment_status: finalPaymentStatus,
+        notes: String(notes || '').trim(),
+        created_at: new Date().toISOString()
+      };
+
+      const { error: memErr } = await supabaseAdmin.from('memberships').insert([membershipRow]);
+      if (memErr) {
+        console.error('Membership insert error:', memErr);
+        return sendJson(res, 500, { error: `Failed to create membership: ${memErr.message}` });
+      }
+
+      // 7. Create Invoice
+      const invoiceRow = {
+        id: invoiceId,
+        secure_token: secureToken,
+        invoice_number: invoiceNumber,
+        membership_id: membershipId,
+        user_id: userId,
+        plan_name_snapshot: planName || 'STANDARD',
+        original_amount: orig,
+        discount_amount: disc,
+        final_amount: computedFinal,
+        amount: computedFinal,
+        paid_amount: actualPaid,
+        balance_amount: actualBalance,
+        duration_months: duration,
+        start_date_snapshot: start,
+        end_date_snapshot: end,
+        payment_status: finalPaymentStatus,
+        payment_method: paymentMethod || 'UPI',
+        notes: String(notes || '').trim(),
+        generated_at: new Date().toISOString()
+      };
+
+      const { error: invErr } = await supabaseAdmin.from('invoices').insert([invoiceRow]);
+      if (invErr) {
+        console.error('Invoice insert error:', invErr);
+        return sendJson(res, 500, { error: `Failed to create invoice: ${invErr.message}` });
+      }
+
+      // 8. Create Payment record if actualPaid > 0
+      let paymentRow = null;
+      if (actualPaid > 0) {
+        paymentRow = {
+          id: `pay-${Date.now()}`,
+          membership_id: membershipId,
+          invoice_id: invoiceId,
+          user_id: userId,
+          amount: actualPaid,
+          status: 'paid',
+          payment_method: paymentMethod || 'UPI',
+          reference: String(reference || '').trim(),
+          notes: String(notes || '').trim(),
+          paid_at: new Date().toISOString(),
+          created_at: new Date().toISOString()
+        };
+        await supabaseAdmin.from('payments').insert([paymentRow]);
+      }
+
+      // 9. Welcome Notification
+      const notifRow = {
+        id: `notif-${Date.now()}-welcome`,
+        user_id: userId,
+        type: 'welcome',
+        title: 'Welcome to Fit Plus!',
+        message: `Your ${planName} membership has been activated. Start building your athletic streak today!`,
+        read: false,
+        created_at: new Date().toISOString()
+      };
+      await supabaseAdmin.from('notifications').insert([notifRow]);
+
+      // Return sanitized member data (no password_hash)
+      const sanitizedProfile = {
+        id: profileRow.id,
+        full_name: profileRow.full_name,
+        mobile: profileRow.mobile,
+        username: profileRow.username,
+        role: profileRow.role,
+        is_active: profileRow.is_active,
+        journey_start_date: profileRow.journey_start_date,
+        created_at: profileRow.created_at
+      };
+
+      return sendJson(res, 201, {
+        success: true,
+        member: sanitizedProfile,
+        profile: sanitizedProfile,
+        membership: membershipRow,
+        invoice: invoiceRow,
+        payment: paymentRow
+      });
+    } catch (err) {
+      console.error('Error in addMember transaction:', err);
+      return sendJson(res, 500, { error: 'Internal server error creating member.' });
+    }
+  }
+
+  res.setHeader('Allow', ['GET', 'POST']);
+  return sendJson(res, 405, { error: 'Method Not Allowed' });
+}

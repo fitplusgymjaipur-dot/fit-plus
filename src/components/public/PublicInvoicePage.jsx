@@ -32,29 +32,32 @@ export default function PublicInvoicePage({ navigate }) {
     }
 
     const curSession = AuthService.getSession();
-    const found = GymStore.getInvoiceById(invoiceIdOrToken);
-
-    if (!found) {
-      setNotFound(true);
-      setLoading(false);
-      return;
-    }
-
-    // Security check:
-    // If user is logged in as a member, they can ONLY view their own invoice unless accessed via the exact unguessable secure_token!
-    // If a member guesses another member's invoice ID or number, deny access.
-    if (curSession && curSession.role === 'member') {
-      const isOwner = found.user_id === curSession.userId;
-      const isTokenAccess = found.secure_token && found.secure_token === invoiceIdOrToken;
-      if (!isOwner && !isTokenAccess) {
-        setUnauthorized(true);
+    GymStore.fetchInvoiceById(invoiceIdOrToken).then((found) => {
+      if (!found) {
+        setNotFound(true);
         setLoading(false);
         return;
       }
-    }
 
-    setInvoice(found);
-    setLoading(false);
+      // Security check:
+      // If user is logged in as a member, they can ONLY view their own invoice unless accessed via the exact unguessable secure_token!
+      // If a member guesses another member's invoice ID or number, deny access.
+      if (curSession && curSession.role === 'member') {
+        const isOwner = found.user_id === curSession.userId;
+        const isTokenAccess = found.secure_token && found.secure_token === invoiceIdOrToken;
+        if (!isOwner && !isTokenAccess) {
+          setUnauthorized(true);
+          setLoading(false);
+          return;
+        }
+      }
+
+      setInvoice(found);
+      setLoading(false);
+    }).catch((err) => {
+      console.error('Invoice load error:', err);
+      setNotFound(true);
+    });
   }, []);
 
   if (loading) {

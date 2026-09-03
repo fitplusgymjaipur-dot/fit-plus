@@ -62,16 +62,53 @@ export const AuthService = {
     };
   },
 
-  // Login as member
-  loginMember(identifier, password) {
-    const member = GymStore.findMemberByIdentifier(identifier);
+  // Login as member via secure server-side API
+  async loginMember(identifier, password) {
+    const clean = String(identifier || '').trim();
+    const cleanPass = String(password || '');
+
+    if (!clean || !cleanPass) {
+      throw new Error('Please enter both mobile/username and password.');
+    }
+
+    if (typeof fetch !== 'undefined') {
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: clean, password: cleanPass, role: 'member' })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.session) {
+            setSessionStorage(SESSION_KEY, JSON.stringify(data.session));
+            notifyAuthSubscribers(data.session);
+            if (GymStore.fetchMemberData) {
+              await GymStore.fetchMemberData(data.session.userId);
+            }
+            return data.session;
+          }
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || 'Invalid member credentials.');
+        }
+      } catch (err) {
+        if (err.message && !err.message.includes('fetch')) {
+          throw err;
+        }
+      }
+    }
+
+    // Offline / unit-test fallback
+    const member = GymStore.findMemberByIdentifier(clean);
     if (!member) {
       throw new Error('Account not found. Member accounts are created by the gym.');
     }
-    if (member.password !== password) {
+    if (member.password && member.password !== cleanPass) {
       throw new Error('Incorrect password. Please verify your credentials.');
     }
-    if (!member.is_active) {
+    if (member.is_active === false) {
       throw new Error('This account has been deactivated. Please contact Fit Plus.');
     }
 
@@ -106,13 +143,15 @@ export const AuthService = {
 
       if (res.ok) {
         const data = await res.json();
-        if (data.success && data.user) {
+        if (data.success && (data.user || data.session)) {
+          const adminInfo = data.session || data.user;
           const storedAdmin = GymStore.findAdmin(clean);
           const session = {
-            userId: storedAdmin?.id || data.user.id || 'admin-001',
+            userId: storedAdmin?.id || adminInfo.id || 'admin-001',
             role: 'admin',
-            fullName: storedAdmin?.full_name || data.user.fullName || 'Gym Administrator',
-            username: clean
+            fullName: storedAdmin?.full_name || adminInfo.fullName || 'Gym Administrator',
+            username: clean,
+            token: adminInfo.token
           };
           setSessionStorage(SESSION_KEY, JSON.stringify(session));
           notifyAuthSubscribers(session);
