@@ -1,0 +1,73 @@
+import React from 'react';
+import { Phone, MessageCircle, Mail, MapPin, Clock } from 'lucide-react';
+import { GymStore } from '../../lib/storage';
+import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp';
+
+export default function Contact() {
+  const settings = GymStore.getSettings();
+
+  return (
+    <section className="contact-section" id="contact">
+      <div className="contact-container">
+        <div className="contact-left">
+          <span className="eyebrow text-dark-green">COME TRAIN WITH US</span>
+          <h2 className="section-title text-dark">
+            Your next rep<br />
+            starts <i>here.</i>
+          </h2>
+          <p className="contact-intro text-dark-muted">
+            Visit the floor, consult with our head coach, or send an instant WhatsApp message.
+            We operate transparently with no unsolicited sales pressure.
+          </p>
+          <a
+            href={buildGeneralWhatsAppUrl('Hi Fit Plus, I would like to schedule a visit to the gym.')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-dark-primary mt-4"
+          >
+            Message Fit Plus <MessageCircle size={18} />
+          </a>
+        </div>
+
+        <div className="contact-card-info">
+          <div className="contact-row">
+            <Clock className="contact-icon" size={20} />
+            <div>
+              <span className="contact-label">Opening Hours</span>
+              <strong className="contact-value">{settings.opening_hours || '5:30 AM – 10:30 PM'}</strong>
+              <small className="contact-sub">Monday through Saturday (Sunday rest day)</small>
+            </div>
+          </div>
+
+          <div className="contact-row">
+            <Phone className="contact-icon" size={20} />
+            <div>
+              <span className="contact-label">Phone & Call</span>
+              <a href={`tel:${settings.phone}`} className="contact-link">
+                <strong>{settings.phone}</strong>
+              </a>
+            </div>
+          </div>
+
+          <div className="contact-row">
+            <Mail className="contact-icon" size={20} />
+            <div>
+              <span className="contact-label">Email</span>
+              <a href={`mailto:${settings.email}`} className="contact-link">
+                <strong>{settings.email}</strong>
+              </a>
+            </div>
+          </div>
+
+          <div className="contact-row">
+            <MapPin className="contact-icon" size={20} />
+            <div>
+              <span className="contact-label">Location Address</span>
+              <strong className="contact-value">{settings.address}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
