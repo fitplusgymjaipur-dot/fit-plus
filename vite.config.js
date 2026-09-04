@@ -46,6 +46,15 @@ export default defineConfig(({ mode }) => {
                 handlerModule = await import('./api/invoices.js');
               } else if (pathname === '/api/member/data') {
                 handlerModule = await import('./api/member/data.js');
+              } else if (pathname === '/api/admin/plans') {
+                req.query = { ...req.query, type: 'plans' };
+                handlerModule = await import('./api/admin/cms.js');
+              } else if (pathname === '/api/admin/homepage-sections') {
+                req.query = { ...req.query, type: 'sections' };
+                handlerModule = await import('./api/admin/cms.js');
+              } else if (pathname === '/api/admin/upload') {
+                req.query = { ...req.query, type: 'upload' };
+                handlerModule = await import('./api/admin/cms.js');
               }
 
               if (handlerModule && handlerModule.default) {
