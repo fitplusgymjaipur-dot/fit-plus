@@ -138,7 +138,7 @@ export const AuthService = {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: clean, password: cleanPass })
+        body: JSON.stringify({ identifier: clean, password: cleanPass, role: 'admin' })
       });
 
       if (res.ok) {

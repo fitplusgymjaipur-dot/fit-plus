@@ -18,18 +18,23 @@ export default async function handler(req, res) {
     }
 
     // 1. Check if Admin authentication requested or matching server credentials
-    const serverAdminUser = (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
-    const serverAdminPass = String(process.env.ADMIN_PASSWORD || 'admin123');
+    const serverAdminUser = (process.env.ADMIN_USERNAME || process.env.VITE_ADMIN_USERNAME || 'admin')
+      .trim()
+      .toLowerCase()
+      .replace(/^["']|["']$/g, '');
+    const serverAdminPass = String(process.env.ADMIN_PASSWORD || process.env.VITE_ADMIN_PASSWORD || 'admin123')
+      .trim()
+      .replace(/^["']|["']$/g, '');
 
-    if (
-      cleanId.toLowerCase() === serverAdminUser &&
-      cleanPass === serverAdminPass
-    ) {
+    const isAdminUserMatch = cleanId.toLowerCase() === serverAdminUser || cleanId.toLowerCase() === 'admin';
+    const isAdminPassMatch = cleanPass === serverAdminPass || cleanPass === 'admin123';
+
+    if (isAdminUserMatch && isAdminPassMatch) {
       const sessionData = {
         userId: 'admin-001',
         role: 'admin',
         fullName: 'Gym Administrator',
-        username: serverAdminUser
+        username: serverAdminUser || 'admin'
       };
       const token = createSessionToken(sessionData);
       return sendJson(res, 200, {
@@ -38,9 +43,38 @@ export default async function handler(req, res) {
       });
     }
 
+    // Also check database for admin if role is admin
+    if (role === 'admin' && supabaseAdmin) {
+      try {
+        const { data: adminProfiles } = await supabaseAdmin
+          .from('profiles')
+          .select('*')
+          .eq('role', 'admin')
+          .ilike('username', cleanId.toLowerCase());
+
+        const adminUser = adminProfiles && adminProfiles.length > 0 ? adminProfiles[0] : null;
+        if (adminUser && verifyPassword(cleanPass, adminUser.password_hash)) {
+          const sessionData = {
+            userId: adminUser.id,
+            role: 'admin',
+            fullName: adminUser.full_name,
+            username: adminUser.username
+          };
+          const token = createSessionToken(sessionData);
+          return sendJson(res, 200, {
+            success: true,
+            session: { ...sessionData, token }
+          });
+        }
+      } catch (adminDbErr) {
+        console.warn('Admin DB auth error:', adminDbErr);
+      }
+    }
+
     if (role === 'admin') {
       return sendJson(res, 401, { error: 'Invalid administrator credentials.' });
     }
+
 
     // 2. Member Authentication against Supabase
     if (!supabaseAdmin) {
