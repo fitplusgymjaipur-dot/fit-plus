@@ -3,9 +3,11 @@ import { X, Printer, Download, MessageCircle, CheckCircle2, AlertCircle, Externa
 import { formatDate } from '../../lib/dates.js';
 import { formatCurrency, printInvoice, downloadInvoiceHtml } from '../../lib/invoice.js';
 import { buildInvoiceWhatsAppUrl, getInvoiceWebUrl } from '../../lib/whatsapp.js';
+import { GymStore } from '../../lib/storage.js';
 
 export default function InvoiceModal({ invoice, member, isAdmin = false, onClose }) {
   const [copied, setCopied] = useState(false);
+  const settings = GymStore.getSettings();
 
   if (!invoice) return null;
 
@@ -46,8 +48,8 @@ export default function InvoiceModal({ invoice, member, isAdmin = false, onClose
             <button className="btn-ghost-sm" onClick={printInvoice}>
               <Printer size={15} /> Print
             </button>
-            <button className="btn-ghost-sm" onClick={() => downloadInvoiceHtml(invoice, member)}>
-              <Download size={15} /> Download
+            <button className="btn-ghost-sm" onClick={() => downloadInvoiceHtml(invoice, member, settings)}>
+              <Download size={14} /> Download HTML
             </button>
             <button className="btn-ghost-sm" onClick={handleCopyLink} title="Copy Web Invoice Link">
               {copied ? <Check size={15} className="text-green" /> : <Copy size={15} />}
@@ -97,9 +99,10 @@ export default function InvoiceModal({ invoice, member, isAdmin = false, onClose
 
             <div className="invoice-party-box">
               <span className="party-label">ISSUED BY</span>
-              <strong className="party-name">Fit Plus Gym</strong>
-              <p>Elite Avenue, Sports District</p>
-              <p>Phone: +91 99999 99999</p>
+              <strong className="party-name">{settings?.gym_name || 'Fit Plus Gym'}</strong>
+              <p>{settings?.address || 'Fit Plus Gym · Elite Sports District'}</p>
+              <p>Phone: {settings?.phone || '+91 92576 88282'}</p>
+              <p>WhatsApp: +{settings?.whatsapp || '919257688282'}</p>
             </div>
           </div>
 

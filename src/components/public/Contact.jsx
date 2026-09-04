@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Phone, MessageCircle, Mail, MapPin, Clock } from 'lucide-react';
 import { GymStore } from '../../lib/storage';
 import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp';
+import { cleanPhoneForTel } from '../../lib/phone';
 
 export default function Contact() {
   const [settings, setSettings] = useState(() => GymStore.getSettings());
@@ -54,7 +55,7 @@ export default function Contact() {
             <Phone className="contact-icon" size={20} />
             <div>
               <span className="contact-label">Phone & Call</span>
-              <a href={`tel:${settings.phone}`} className="contact-link">
+              <a href={`tel:${cleanPhoneForTel(settings.phone)}`} className="contact-link">
                 <strong>{settings.phone}</strong>
               </a>
             </div>

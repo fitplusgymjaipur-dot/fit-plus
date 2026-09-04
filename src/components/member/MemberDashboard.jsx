@@ -6,7 +6,7 @@ import { calculateStreak } from '../../lib/streak.js';
 import { getMembershipStatus, getDaysRemaining } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { generate18MonthJourney } from '../../lib/journey.js';
-import { buildMemberRenewalRequestWhatsAppUrl, buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
+import { buildMemberRenewalRequestWhatsAppUrl, buildGeneralWhatsAppUrl, getOwnerTelUrl } from '../../lib/whatsapp.js';
 
 import MembershipCard from './MembershipCard.jsx';
 import DailyStreak from './DailyStreak.jsx';
@@ -150,7 +150,7 @@ export default function MemberDashboard({ navigate }) {
   }, [loadMemberData, navigate]);
 
   const handleCheckIn = async (confirmedUsername) => {
-    if (!profile) return;
+    if (!profile) return false;
     try {
       const result = await GymStore.checkInUser(profile.id, confirmedUsername);
 
@@ -170,8 +170,10 @@ export default function MemberDashboard({ navigate }) {
       });
 
       loadMemberData();
+      return true;
     } catch (err) {
-      alert(err.message || 'Check-in failed');
+      console.error('Check-in error:', err);
+      throw err;
     }
   };
 
@@ -367,8 +369,9 @@ export default function MemberDashboard({ navigate }) {
                     <MessageCircle size={13} /> WhatsApp Fit Plus
                   </a>
                   <a
-                    href={`tel:${settings?.phone || '+919999999999'}`}
+                    href={getOwnerTelUrl()}
                     className="btn-ghost-xs"
+                    title={`Call ${settings?.phone || ''}`}
                   >
                     <Phone size={13} /> Call Fit Plus
                   </a>

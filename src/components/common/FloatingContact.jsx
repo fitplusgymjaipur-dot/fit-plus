@@ -1,9 +1,17 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { MessageCircle, Phone } from 'lucide-react';
-import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp';
+import { GymStore } from '../../lib/storage';
+import { buildGeneralWhatsAppUrl, getOwnerTelUrl } from '../../lib/whatsapp';
 
 export default function FloatingContact() {
-  const phone = import.meta.env.VITE_GYM_PHONE || '+919999999999';
+  const [settings, setSettings] = useState(() => GymStore.getSettings());
+
+  useEffect(() => {
+    const unsub = GymStore.subscribe(() => {
+      setSettings(GymStore.getSettings());
+    });
+    return unsub;
+  }, []);
 
   return (
     <div className="floating-contact-container">
@@ -12,14 +20,14 @@ export default function FloatingContact() {
         target="_blank"
         rel="noopener noreferrer"
         className="floating-btn floating-whatsapp"
-        title="Chat on WhatsApp"
+        title={`Chat on WhatsApp (${settings.whatsapp || ''})`}
       >
         <MessageCircle size={22} />
       </a>
       <a
-        href={`tel:${phone}`}
+        href={getOwnerTelUrl()}
         className="floating-btn floating-call"
-        title="Call Fit Plus"
+        title={`Call Fit Plus (${settings.phone || ''})`}
       >
         <Phone size={20} />
       </a>

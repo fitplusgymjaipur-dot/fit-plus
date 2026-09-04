@@ -94,18 +94,22 @@ export default function AdminHomepageContent() {
     }
   };
 
-  const handleToggleActive = (id, curActive) => {
-    GymStore.updateHomepageSection(id, { is_active: !curActive });
-    reload();
+  const handleToggleActive = async (id, curActive) => {
+    try {
+      await GymStore.updateHomepageSection(id, { is_active: !curActive });
+      reload();
+    } catch (err) {
+      alert(err.message || 'Failed to toggle section.');
+    }
   };
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
 
     try {
-      GymStore.addHomepageSection({
+      await GymStore.addHomepageSection({
         title: newSection.title.trim(),
         subtitle: newSection.subtitle.trim(),
         badge: (newSection.badge || 'FEATURED HIGHLIGHT').trim().toUpperCase(),
@@ -139,13 +143,13 @@ export default function AdminHomepageContent() {
     }
   };
 
-  const handleEditSubmit = (e) => {
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editingSection || saving) return;
     setSaving(true);
 
     try {
-      GymStore.updateHomepageSection(editingSection.id, {
+      await GymStore.updateHomepageSection(editingSection.id, {
         title: editingSection.title.trim(),
         subtitle: editingSection.subtitle.trim(),
         badge: (editingSection.badge || 'FEATURED HIGHLIGHT').trim().toUpperCase(),
@@ -167,10 +171,14 @@ export default function AdminHomepageContent() {
     }
   };
 
-  const handleDelete = (id, title) => {
+  const handleDelete = async (id, title) => {
     if (window.confirm(`Are you sure you want to delete section "${title}"?`)) {
-      GymStore.deleteHomepageSection(id);
-      reload();
+      try {
+        await GymStore.deleteHomepageSection(id);
+        reload();
+      } catch (err) {
+        alert(err.message || 'Failed to delete section.');
+      }
     }
   };
 

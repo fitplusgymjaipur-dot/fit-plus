@@ -151,7 +151,7 @@ export default function AdminInvoices() {
                           </a>
                           <button
                             className="btn-table-action"
-                            onClick={() => downloadInvoiceHtml(inv, { full_name: inv.member_name, mobile: inv.member_mobile, username: inv.member_username })}
+                            onClick={() => downloadInvoiceHtml(inv, { full_name: inv.member_name, mobile: inv.member_mobile, username: inv.member_username }, GymStore.getSettings())}
                             title="Download Invoice"
                           >
                             <Download size={14} />

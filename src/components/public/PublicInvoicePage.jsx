@@ -8,9 +8,17 @@ import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
 
 export default function PublicInvoicePage({ navigate }) {
   const [invoice, setInvoice] = useState(null);
+  const [currentSettings, setCurrentSettings] = useState(() => GymStore.getSettings());
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [unauthorized, setUnauthorized] = useState(false);
+
+  useEffect(() => {
+    const unsub = GymStore.subscribe(() => {
+      setCurrentSettings(GymStore.getSettings());
+    });
+    return unsub;
+  }, []);
 
   useEffect(() => {
     // Extract invoice id or secure token from URL search params or path
@@ -120,7 +128,7 @@ export default function PublicInvoicePage({ navigate }) {
           </button>
           <button
             className="btn-ghost-sm"
-            onClick={() => downloadInvoiceHtml(invoice, invoice.member)}
+            onClick={() => downloadInvoiceHtml(invoice, invoice.member, currentSettings)}
           >
             <Download size={15} /> Download
           </button>
@@ -168,9 +176,10 @@ export default function PublicInvoicePage({ navigate }) {
 
           <div className="party-card">
             <span className="party-title">ISSUING GYM</span>
-            <strong className="party-name">{invoice.settings?.gym_name || 'Fit Plus Gym'}</strong>
-            <p>Phone: {invoice.settings?.phone || '+91 99999 99999'}</p>
-            <p>WhatsApp: +{invoice.settings?.whatsapp || '919999999999'}</p>
+            <strong className="party-name">{currentSettings?.gym_name || invoice.settings?.gym_name || 'Fit Plus Gym'}</strong>
+            <p>Phone: {currentSettings?.phone || invoice.settings?.phone}</p>
+            <p>WhatsApp: +{currentSettings?.whatsapp || invoice.settings?.whatsapp}</p>
+            <p>{currentSettings?.address || invoice.settings?.address || 'Fit Plus Gym · Elite Sports District'}</p>
           </div>
         </div>
 
@@ -281,8 +290,8 @@ export default function PublicInvoicePage({ navigate }) {
         {/* Footer */}
         <div className="invoice-sheet-footer">
           <p>
-            This document is an authentic digital invoice issued by Fit Plus Gym.<br />
-            For inquiries, reach out directly at {invoice.settings?.phone || '+91 99999 99999'} or {invoice.settings?.email || 'contact@fitplusgym.com'}.
+            This document is an authentic digital invoice issued by {currentSettings?.gym_name || invoice.settings?.gym_name || 'Fit Plus Gym'}.<br />
+            For inquiries, reach out directly at {currentSettings?.phone || invoice.settings?.phone} or {currentSettings?.email || invoice.settings?.email || 'contact@fitplusgym.com'}.
           </p>
         </div>
       </div>

@@ -49,7 +49,7 @@ export default function Hero({ navigate }) {
                   style={{ background: '#ff4444', boxShadow: '0 0 10px rgba(255, 68, 68, 0.6)' }}
                 />
                 <span className="text-red-300 font-semibold">
-                  {todayHours.dayName.toUpperCase()} · CLOSED / HOLIDAY
+                  {todayHours.dayName.toUpperCase()} — CLOSED / HOLIDAY
                 </span>
               </>
             ) : (

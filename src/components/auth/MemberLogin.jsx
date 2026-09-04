@@ -1,15 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { Dumbbell, ArrowRight, ArrowLeft, MessageCircle, Phone, Lock, User, Loader2 } from 'lucide-react';
 import { AuthService } from '../../lib/auth.js';
-import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
+import { GymStore } from '../../lib/storage.js';
+import { buildGeneralWhatsAppUrl, getOwnerTelUrl } from '../../lib/whatsapp.js';
 
 export default function MemberLogin({ onLoginSuccess, navigate }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [settings, setSettings] = useState(() => GymStore.getSettings());
 
-  const phone = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GYM_PHONE) || '+919999999999';
+  useEffect(() => {
+    const unsub = GymStore.subscribe(() => {
+      setSettings(GymStore.getSettings());
+    });
+    return unsub;
+  }, []);
 
   // Protect route: If already authenticated, redirect away immediately
   useEffect(() => {
@@ -128,7 +135,7 @@ export default function MemberLogin({ onLoginSuccess, navigate }) {
               >
                 <MessageCircle size={15} /> WhatsApp Fit Plus
               </a>
-              <a href={`tel:${phone}`} className="btn-ghost-sm">
+              <a href={getOwnerTelUrl()} className="btn-ghost-sm" title={`Call ${settings.phone}`}>
                 <Phone size={15} /> Call Fit Plus
               </a>
             </div>

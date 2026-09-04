@@ -1,18 +1,42 @@
 import { formatDate } from './dates.js';
-import { cleanPhoneForWhatsApp } from './phone.js';
-export { cleanPhoneForWhatsApp };
+import { cleanPhoneForWhatsApp, cleanPhoneForTel } from './phone.js';
+export { cleanPhoneForWhatsApp, cleanPhoneForTel };
 import { formatCurrency } from './invoice.js';
+import { GymStore } from './storage.js';
 
-const DEFAULT_OWNER_WHATSAPP = '919999999999';
+const DEFAULT_OWNER_WHATSAPP = '919257688282';
+const DEFAULT_OWNER_PHONE = '+91 9257688282';
 
 export function getOwnerWhatsApp() {
+  const storeSettings = typeof GymStore !== 'undefined' && GymStore?.getSettings ? GymStore.getSettings() : null;
+  if (storeSettings?.whatsapp) {
+    return cleanPhoneForWhatsApp(storeSettings.whatsapp);
+  }
   if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GYM_WHATSAPP) {
-    return import.meta.env.VITE_GYM_WHATSAPP;
+    return cleanPhoneForWhatsApp(import.meta.env.VITE_GYM_WHATSAPP);
   }
   if (typeof process !== 'undefined' && process.env?.VITE_GYM_WHATSAPP) {
-    return process.env.VITE_GYM_WHATSAPP;
+    return cleanPhoneForWhatsApp(process.env.VITE_GYM_WHATSAPP);
   }
   return DEFAULT_OWNER_WHATSAPP;
+}
+
+export function getOwnerPhone() {
+  const storeSettings = typeof GymStore !== 'undefined' && GymStore?.getSettings ? GymStore.getSettings() : null;
+  if (storeSettings?.phone) {
+    return storeSettings.phone;
+  }
+  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GYM_PHONE) {
+    return import.meta.env.VITE_GYM_PHONE;
+  }
+  if (typeof process !== 'undefined' && process.env?.VITE_GYM_PHONE) {
+    return process.env.VITE_GYM_PHONE;
+  }
+  return DEFAULT_OWNER_PHONE;
+}
+
+export function getOwnerTelUrl() {
+  return `tel:${cleanPhoneForTel(getOwnerPhone())}`;
 }
 
 export function getInvoiceWebUrl(invoiceIdOrToken) {

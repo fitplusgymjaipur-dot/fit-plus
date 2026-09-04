@@ -69,7 +69,7 @@ export function getTodayOperatingHours(settingsOrHours) {
       statusText: 'CLOSED / HOLIDAY',
       morningText: 'Closed',
       eveningText: 'Closed',
-      badgeText: `${capitalizedDay} · Closed / Holiday`,
+      badgeText: `${capitalizedDay.toUpperCase()} — CLOSED / HOLIDAY`,
       summary: `${capitalizedDay}: Closed / Holiday`
     };
   }
@@ -429,15 +429,37 @@ export const GymStore = {
     data.settings = { ...data.settings, ...newSettings };
     saveLocalData(data);
 
+    let apiPromise = Promise.resolve(data.settings);
     if (isBrowser && typeof fetch !== 'undefined') {
-      fetch('/api/admin/settings', {
+      apiPromise = fetch('/api/admin/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data.settings)
-      }).catch(err => console.warn('updateSettings backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to update settings in database.');
+        }
+        if (json.settings) {
+          const curData = getLocalData();
+          curData.settings = { ...curData.settings, ...json.settings };
+          saveLocalData(curData);
+          return curData.settings;
+        }
+        return data.settings;
+      });
     }
 
-    return data.settings;
+    const returnObj = {
+      ...data.settings,
+      then(resolve, reject) {
+        return apiPromise.then(resolve, reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
+      }
+    };
+    return returnObj;
   },
 
   // 2. Plans
@@ -475,15 +497,33 @@ export const GymStore = {
     });
     saveLocalData(data);
 
+    const updatedPlan = data.plans.find(p => p.id === id);
+    let apiPromise = Promise.resolve(updatedPlan);
     if (isBrowser && typeof fetch !== 'undefined') {
-      fetch('/api/admin/plans', {
+      apiPromise = fetch('/api/admin/plans', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, ...updates })
-      }).catch(err => console.warn('updatePlan backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to update plan in database.');
+        }
+        return json.plan || updatedPlan;
+      });
     }
 
-    return data.plans;
+    const returnObj = {
+      ...updatedPlan,
+      plans: data.plans,
+      then(resolve, reject) {
+        return apiPromise.then(resolve, reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
+      }
+    };
+    return returnObj;
   },
 
   addPlan(plan) {
@@ -496,7 +536,7 @@ export const GymStore = {
       amount: Number(plan.amount || 0),
       discount_amount: Number(plan.discount_amount || 0),
       duration_months: Number(plan.duration_months || 1),
-      tag: (plan.tag || 'Best for everyday athletes').trim().toUpperCase(),
+      tag: (plan.tag || 'Best for everyday athletes').trim(),
       description: (plan.description || 'Full training floor privileges.').trim(),
       features: cleanFeatures.length > 0 ? cleanFeatures : [...STANDARD_PLAN_BENEFITS],
       active: plan.active !== false,
@@ -506,15 +546,38 @@ export const GymStore = {
     data.plans.push(newPlan);
     saveLocalData(data);
 
+    let apiPromise = Promise.resolve(newPlan);
     if (isBrowser && typeof fetch !== 'undefined') {
-      fetch('/api/admin/plans', {
+      apiPromise = fetch('/api/admin/plans', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newPlan)
-      }).catch(err => console.warn('addPlan backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to create plan in database.');
+        }
+        if (json.plan) {
+          const curData = getLocalData();
+          const pIdx = curData.plans.findIndex(p => p.id === newPlan.id);
+          if (pIdx >= 0) curData.plans[pIdx] = json.plan;
+          saveLocalData(curData);
+          return json.plan;
+        }
+        return newPlan;
+      });
     }
 
-    return newPlan;
+    const returnObj = {
+      ...newPlan,
+      then(resolve, reject) {
+        return apiPromise.then(resolve, reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
+      }
+    };
+    return returnObj;
   },
 
   deletePlan(id) {
@@ -522,15 +585,32 @@ export const GymStore = {
     data.plans = data.plans.filter(p => p.id !== id);
     saveLocalData(data);
 
+    let apiPromise = Promise.resolve({ success: true, plans: data.plans });
     if (isBrowser && typeof fetch !== 'undefined') {
-      fetch('/api/admin/plans', {
+      apiPromise = fetch('/api/admin/plans', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id })
-      }).catch(err => console.warn('deletePlan backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to delete plan from database.');
+        }
+        return { success: true, plans: data.plans };
+      });
     }
 
-    return data.plans;
+    const returnObj = {
+      success: true,
+      plans: data.plans,
+      then(resolve, reject) {
+        return apiPromise.then(resolve, reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
+      }
+    };
+    return returnObj;
   },
 
   // 3. Homepage Custom Sections
@@ -551,15 +631,38 @@ export const GymStore = {
     data.homepage_sections.push(newSec);
     saveLocalData(data);
 
+    let apiPromise = Promise.resolve(newSec);
     if (isBrowser && typeof fetch !== 'undefined') {
-      fetch('/api/admin/homepage-sections', {
+      apiPromise = fetch('/api/admin/homepage-sections', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newSec)
-      }).catch(err => console.warn('addHomepageSection backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to create section in database.');
+        }
+        if (json.section) {
+          const curData = getLocalData();
+          const sIdx = curData.homepage_sections.findIndex(s => s.id === newSec.id);
+          if (sIdx >= 0) curData.homepage_sections[sIdx] = json.section;
+          saveLocalData(curData);
+          return json.section;
+        }
+        return newSec;
+      });
     }
 
-    return newSec;
+    const returnObj = {
+      ...newSec,
+      then(resolve, reject) {
+        return apiPromise.then(resolve, reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
+      }
+    };
+    return returnObj;
   },
 
   updateHomepageSection(id, updates) {
@@ -567,15 +670,31 @@ export const GymStore = {
     data.homepage_sections = (data.homepage_sections || []).map(s => s.id === id ? { ...s, ...updates } : s);
     saveLocalData(data);
 
+    let apiPromise = Promise.resolve(data.homepage_sections);
     if (isBrowser && typeof fetch !== 'undefined') {
-      fetch('/api/admin/homepage-sections', {
+      apiPromise = fetch('/api/admin/homepage-sections', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, ...updates })
-      }).catch(err => console.warn('updateHomepageSection backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to update section in database.');
+        }
+        return data.homepage_sections;
+      });
     }
 
-    return data.homepage_sections;
+    const returnObj = {
+      sections: data.homepage_sections,
+      then(resolve, reject) {
+        return apiPromise.then(resolve, reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
+      }
+    };
+    return returnObj;
   },
 
   deleteHomepageSection(id) {
@@ -583,15 +702,31 @@ export const GymStore = {
     data.homepage_sections = (data.homepage_sections || []).filter(s => s.id !== id);
     saveLocalData(data);
 
+    let apiPromise = Promise.resolve(data.homepage_sections);
     if (isBrowser && typeof fetch !== 'undefined') {
-      fetch('/api/admin/homepage-sections', {
+      apiPromise = fetch('/api/admin/homepage-sections', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id })
-      }).catch(err => console.warn('deleteHomepageSection backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to delete section from database.');
+        }
+        return data.homepage_sections;
+      });
     }
 
-    return data.homepage_sections;
+    const returnObj = {
+      sections: data.homepage_sections,
+      then(resolve, reject) {
+        return apiPromise.then(resolve, reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
+      }
+    };
+    return returnObj;
   },
 
   // 4. Dynamic Operating Hours Helpers

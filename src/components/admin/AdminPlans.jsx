@@ -41,7 +41,7 @@ export default function AdminPlans() {
     });
   };
 
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editingPlan || saving) return;
     setSaving(true);
@@ -52,7 +52,7 @@ export default function AdminPlans() {
         .map((f) => f.trim())
         .filter((f) => f.length > 0 && !f.toLowerCase().includes('locker'));
 
-      GymStore.updatePlan(editingPlan.id, {
+      await GymStore.updatePlan(editingPlan.id, {
         name: editingPlan.name.trim().toUpperCase(),
         amount: Number(editingPlan.amount),
         duration_months: Number(editingPlan.duration_months),
@@ -73,12 +73,16 @@ export default function AdminPlans() {
     }
   };
 
-  const handleToggleActive = (id, curActive) => {
-    GymStore.updatePlan(id, { active: !curActive });
-    reload();
+  const handleToggleActive = async (id, curActive) => {
+    try {
+      await GymStore.updatePlan(id, { active: !curActive });
+      reload();
+    } catch (err) {
+      alert(err.message || 'Failed to toggle plan state.');
+    }
   };
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
@@ -89,7 +93,7 @@ export default function AdminPlans() {
         .map((f) => f.trim())
         .filter((f) => f.length > 0 && !f.toLowerCase().includes('locker'));
 
-      GymStore.addPlan({
+      await GymStore.addPlan({
         name: newPlan.name.trim().toUpperCase(),
         amount: Number(newPlan.amount),
         duration_months: Number(newPlan.duration_months),
@@ -121,10 +125,14 @@ export default function AdminPlans() {
     }
   };
 
-  const handleDeletePlan = (id, name) => {
+  const handleDeletePlan = async (id, name) => {
     if (window.confirm(`Are you sure you want to delete '${name}'? This will remove it from future sales.`)) {
-      GymStore.deletePlan(id);
-      reload();
+      try {
+        await GymStore.deletePlan(id);
+        reload();
+      } catch (err) {
+        alert(err.message || 'Failed to delete plan.');
+      }
     }
   };
 

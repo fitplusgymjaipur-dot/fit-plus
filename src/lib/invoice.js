@@ -28,7 +28,8 @@ export function printInvoice() {
 /**
  * Generates an HTML document and triggers download as file
  */
-export function downloadInvoiceHtml(invoice, member) {
+export function downloadInvoiceHtml(invoice, member, gymSettings = null) {
+  const settings = gymSettings || invoice?.settings || (typeof globalThis !== 'undefined' && globalThis.__fitplus_mem_data?.settings) || {};
   const content = `
     <!DOCTYPE html>
     <html>
@@ -67,9 +68,10 @@ export function downloadInvoiceHtml(invoice, member) {
           </div>
           <div class="box">
             <strong>Gym Details:</strong><br>
-            Fit Plus Gym<br>
-            Elite Avenue, Sports District<br>
-            Phone: +91 99999 99999
+            ${settings.gym_name || 'Fit Plus Gym'}<br>
+            ${settings.address || 'Fit Plus Gym · Elite Sports District'}<br>
+            Phone: ${settings.phone || '+91 92576 88282'}<br>
+            WhatsApp: +${settings.whatsapp || '919257688282'}
           </div>
         </div>
         <table>

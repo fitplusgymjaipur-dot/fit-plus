@@ -1,5 +1,5 @@
 // Comprehensive End-to-End Verification Test Suite for Fit Plus Gym
-import { normalizePhone, formatPhoneDisplay, isValidPhone } from './src/lib/phone.js';
+import { normalizePhone, formatPhoneDisplay, isValidPhone, cleanPhoneForTel } from './src/lib/phone.js';
 import { normalizeUsername, isValidUsername } from './src/lib/username.js';
 import {
   formatDate,
@@ -24,7 +24,9 @@ import {
   buildCategoryRenewalWhatsAppUrl,
   buildPaymentReceiptWhatsAppUrl,
   getInvoiceWebUrl,
-  getOwnerWhatsApp
+  getOwnerWhatsApp,
+  getOwnerPhone,
+  getOwnerTelUrl
 } from './src/lib/whatsapp.js';
 import { GymStore, STANDARD_PLAN_BENEFITS } from './src/lib/storage.js';
 import { AuthService } from './src/lib/auth.js';
@@ -531,6 +533,62 @@ assert(updatedSettings.currency === '₹', 'Currency persisted');
 assert(updatedSettings.homepage_splash.active === true, 'Public splash active state persisted');
 assert(updatedSettings.homepage_splash.duration === 7, 'Public splash duration set to 7 seconds');
 assert(updatedSettings.member_splash.active === true, 'Member splash active state persisted');
+
+console.log('\n--- 23. Testing Global Contact Centralization & Normalization ---');
+assert(cleanPhoneForTel('+91 92576 88282') === '+919257688282', 'cleanPhoneForTel strips spaces and formats +91 E.164');
+assert(cleanPhoneForTel('9257688282') === '+919257688282', 'cleanPhoneForTel handles 10 digits without prefix');
+assert(cleanPhoneForTel('+91-92576-88282') === '+919257688282', 'cleanPhoneForTel strips dashes');
+assert(cleanPhoneForTel('tel:+919257688282') === '+919257688282', 'cleanPhoneForTel strips tel: scheme');
+
+// Test dynamic resolution from settings
+const currentOwnerPhone = getOwnerPhone();
+assert(typeof currentOwnerPhone === 'string' && currentOwnerPhone.length > 0, 'getOwnerPhone returns configured phone string');
+const currentTelUrl = getOwnerTelUrl();
+assert(currentTelUrl.startsWith('tel:+91'), 'getOwnerTelUrl returns valid tel: link with +91 country code');
+
+// Test dynamic updates when admin changes phone settings
+GymStore.updateSettings({
+  phone: '+91 98888 77777',
+  whatsapp: '919888877777'
+});
+assert(getOwnerPhone() === '+91 98888 77777', 'getOwnerPhone dynamically returns newly updated admin phone');
+assert(getOwnerTelUrl() === 'tel:+919888877777', 'getOwnerTelUrl dynamically updates to tel:+919888877777');
+assert(getOwnerWhatsApp() === '919888877777', 'getOwnerWhatsApp dynamically returns newly updated admin whatsapp');
+
+// Revert to standard Fit Plus production number
+GymStore.updateSettings({
+  phone: '+91 92576 88282',
+  whatsapp: '919257688282'
+});
+assert(getOwnerPhone() === '+91 92576 88282', 'getOwnerPhone reverted to production number');
+assert(getOwnerTelUrl() === 'tel:+919257688282', 'getOwnerTelUrl reverted to production tel: link');
+assert(getOwnerWhatsApp() === '919257688282', 'getOwnerWhatsApp reverted to production WhatsApp');
+
+console.log('\n--- 24. Testing Async Thenable Action Stability ---');
+const asyncSettingsPromise = GymStore.updateSettings({ gym_name: 'Fit Plus Gym' });
+assert(typeof asyncSettingsPromise.then === 'function', 'GymStore.updateSettings returns a thenable promise');
+const resolvedSettings = await asyncSettingsPromise;
+assert(resolvedSettings.gym_name === 'Fit Plus Gym', 'GymStore.updateSettings resolves with updated settings');
+
+const asyncPlan = GymStore.addPlan({
+  name: 'ASYNC TEST PASS',
+  amount: 1200,
+  duration_months: 1,
+  tag: 'Best for everyday athletes'
+});
+assert(typeof asyncPlan.then === 'function', 'GymStore.addPlan returns a thenable promise');
+const resolvedPlan = await asyncPlan;
+assert(resolvedPlan && resolvedPlan.name === 'ASYNC TEST PASS', 'GymStore.addPlan resolves with created plan');
+
+const asyncUpdatePlan = GymStore.updatePlan(resolvedPlan.id, { amount: 1500 });
+assert(typeof asyncUpdatePlan.then === 'function', 'GymStore.updatePlan returns a thenable promise');
+const resolvedUpdatedPlan = await asyncUpdatePlan;
+assert(resolvedUpdatedPlan.amount === 1500, 'GymStore.updatePlan resolves with updated plan');
+
+const asyncDeletePlan = GymStore.deletePlan(resolvedPlan.id);
+assert(typeof asyncDeletePlan.then === 'function', 'GymStore.deletePlan returns a thenable promise');
+const resolvedDelete = await asyncDeletePlan;
+assert(resolvedDelete && resolvedDelete.success === true, 'GymStore.deletePlan resolves with success true');
 
 console.log(`\n================================`);
 console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);

@@ -17,8 +17,10 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
   } = streakData || {};
 
   const handleConfirmCheckIn = async (username) => {
-    await onCheckInSuccess(username);
-    setShowCheckInModal(false);
+    const res = await onCheckInSuccess(username);
+    if (res !== false) {
+      setShowCheckInModal(false);
+    }
   };
 
   return (

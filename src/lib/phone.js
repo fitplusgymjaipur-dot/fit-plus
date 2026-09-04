@@ -33,6 +33,14 @@ export function cleanPhoneForWhatsApp(raw) {
   return norm.replace(/\D/g, '');
 }
 
+/**
+ * Standard E.164 phone string for tel: links (e.g. +919876543210)
+ */
+export function cleanPhoneForTel(raw) {
+  const norm = normalizePhone(raw);
+  return norm ? norm.replace(/\s+/g, '') : '';
+}
+
 export function isValidPhone(raw) {
   const norm = normalizePhone(raw);
   const digits = norm.replace(/\D/g, '');

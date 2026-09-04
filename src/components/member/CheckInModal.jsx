@@ -1,10 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Flame, AlertTriangle, Loader2 } from 'lucide-react';
 
 export default function CheckInModal({ currentUsername, onConfirm, onClose }) {
   const [inputUsername, setInputUsername] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const handleClose = () => {
+    setLoading(false);
+    setError('');
+    onClose();
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,9 +44,9 @@ export default function CheckInModal({ currentUsername, onConfirm, onClose }) {
   };
 
   return (
-    <div className="modal-overlay" onClick={!loading ? onClose : undefined}>
+    <div className="modal-overlay" onClick={handleClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close-btn" onClick={onClose} disabled={loading}>
+        <button type="button" className="modal-close-btn" onClick={handleClose} title="Close (Esc)">
           <X size={20} />
         </button>
 
@@ -66,7 +82,7 @@ export default function CheckInModal({ currentUsername, onConfirm, onClose }) {
           </div>
 
           <div className="modal-actions-row mt-4">
-            <button type="button" className="btn-ghost" onClick={onClose} disabled={loading}>
+            <button type="button" className="btn-ghost" onClick={handleClose}>
               Cancel
             </button>
             <button type="submit" className="btn-primary" disabled={loading}>

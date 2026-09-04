@@ -30,14 +30,25 @@ export default function CheckInSuccessModal({ member, streakCount, startDate, at
       onClose();
     }, 5000);
 
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(closeTimer);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [onClose]);
 
   return (
-    <div className={`modal-overlay checkin-celebrate-overlay ${fading ? 'celebrate-fading' : ''}`}>
+    <div
+      className={`modal-overlay checkin-celebrate-overlay ${fading ? 'celebrate-fading' : ''}`}
+      onClick={onClose}
+    >
       <div className="celebrate-modal-card" onClick={(e) => e.stopPropagation()}>
         <button className="celebrate-close-btn" onClick={onClose} title="Dismiss">
           <X size={18} />
