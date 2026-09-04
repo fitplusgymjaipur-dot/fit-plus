@@ -70,7 +70,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return; // Prevent duplicate clicks
     setError('');
@@ -84,6 +84,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
 
     if (paymentOption === 'partial' && paidAmount > finalPrice) {
       setError(`Paid amount (${formatCurrency(paidAmount)}) cannot exceed the final price (${formatCurrency(finalPrice)}).`);
+      setSubmitting(false);
       return;
     }
 
@@ -97,7 +98,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
     }
 
     try {
-      const result = GymStore.addMember({
+      const result = await GymStore.addMember({
         fullName,
         mobile,
         username,
@@ -121,6 +122,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       }
 
       setCreatedResult(result);
+      setSubmitting(false);
       if (onSuccess) onSuccess(result);
     } catch (err) {
       setError(err.message || 'Failed to create member account.');

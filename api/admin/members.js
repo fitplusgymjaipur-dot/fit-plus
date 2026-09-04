@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { hashPassword, getAuthSession } from '../_lib/security.js';
-import { parseBody, sendJson } from '../_lib/helpers.js';
+import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 function normalizePhone(raw) {
   if (!raw) return '';
@@ -181,9 +181,9 @@ export default async function handler(req, res) {
       const end = addMonthsToDate(start, duration);
 
       // 4. Generate IDs
-      const userId = `user-${Date.now()}`;
-      const membershipId = `mem-${Date.now()}`;
-      const invoiceId = `inv-${Date.now()}`;
+      const userId = generateUUID();
+      const membershipId = generateUUID();
+      const invoiceId = generateUUID();
       const secureToken = 'inv_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
 
       // Sequence for Invoice Number
@@ -273,7 +273,7 @@ export default async function handler(req, res) {
       let paymentRow = null;
       if (actualPaid > 0) {
         paymentRow = {
-          id: `pay-${Date.now()}`,
+          id: generateUUID(),
           membership_id: membershipId,
           invoice_id: invoiceId,
           user_id: userId,
@@ -290,7 +290,7 @@ export default async function handler(req, res) {
 
       // 9. Welcome Notification
       const notifRow = {
-        id: `notif-${Date.now()}-welcome`,
+        id: generateUUID(),
         user_id: userId,
         type: 'welcome',
         title: 'Welcome to Fit Plus!',

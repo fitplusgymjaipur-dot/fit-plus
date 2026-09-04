@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
-import { parseBody, sendJson } from '../_lib/helpers.js';
+import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
   if (!supabaseAdmin) {
@@ -27,7 +27,7 @@ export default async function handler(req, res) {
 
       // 1. Insert into member_splashes for in-app alert
       const splashRow = {
-        id: `splash-${Date.now()}`,
+        id: generateUUID(),
         user_id: userId,
         type,
         title: String(title).trim(),
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
 
       // 2. Insert into notifications
       const notifRow = {
-        id: `notif-${Date.now()}-owner`,
+        id: generateUUID(),
         user_id: userId,
         type,
         title: String(title).trim(),

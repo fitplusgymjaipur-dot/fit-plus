@@ -57,7 +57,7 @@ export default function RenewModal({ member, onSuccess, onSelectMember, onClose 
     }
   };
 
-  const handleRenewSubmit = (e) => {
+  const handleRenewSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
     setError('');
@@ -79,7 +79,7 @@ export default function RenewModal({ member, onSuccess, onSelectMember, onClose 
     else canonicalPaymentStatus = 'pending';
 
     try {
-      const result = GymStore.renewMembership({
+      const result = await GymStore.renewMembership({
         userId: member.id,
         planName,
         originalAmount: orig,
@@ -93,6 +93,7 @@ export default function RenewModal({ member, onSuccess, onSelectMember, onClose 
       });
 
       setRenewalSuccess(result);
+      setSubmitting(false);
       if (onSuccess) onSuccess(result);
     } catch (err) {
       setError(err.message || 'Renewal failed.');

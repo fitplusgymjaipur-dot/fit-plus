@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
-import { parseBody, sendJson } from '../_lib/helpers.js';
+import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
   if (!supabaseAdmin) {
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
 
       // Public enquiry creation
       const enquiryRow = {
-        id: `enq-${Date.now()}`,
+        id: generateUUID(),
         name: String(name || '').trim(),
         mobile: String(mobile || '').trim(),
         plan_name: String(planName || 'General').trim(),

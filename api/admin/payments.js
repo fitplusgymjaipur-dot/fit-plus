@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
-import { parseBody, sendJson } from '../_lib/helpers.js';
+import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
   if (!supabaseAdmin) {
@@ -84,7 +84,7 @@ export default async function handler(req, res) {
     }
 
     // 4. Insert Payment record
-    const paymentId = `pay-${Date.now()}`;
+    const paymentId = generateUUID();
     const paymentRow = {
       id: paymentId,
       membership_id: membershipId,
@@ -103,7 +103,7 @@ export default async function handler(req, res) {
 
     // 5. Insert notification
     const notifRow = {
-      id: `notif-${Date.now()}-pay`,
+      id: generateUUID(),
       user_id: mem.user_id,
       type: 'payment',
       title: 'Payment Received',

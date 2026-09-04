@@ -19,7 +19,7 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return; // Prevent double submission
     setError('');
@@ -37,7 +37,7 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
     setSubmitting(true);
 
     try {
-      const res = GymStore.collectPayment({
+      const res = await GymStore.collectPayment({
         membershipId: membership.id,
         amount: amt,
         paymentMethod,
@@ -46,6 +46,7 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
         paidAt: paymentDate
       });
       setResult(res);
+      setSubmitting(false);
       if (onSuccess) onSuccess(res);
     } catch (err) {
       setError(err.message || 'Payment collection failed.');

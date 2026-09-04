@@ -19,12 +19,15 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: 'Invoice identifier is required.' });
     }
 
-    // Lookup by id, secure_token, or invoice_number
-    const { data: invoices, error: invErr } = await supabaseAdmin
-      .from('invoices')
-      .select('*')
-      .or(`id.eq.${searchVal},secure_token.eq.${searchVal},invoice_number.eq.${searchVal}`)
-      .limit(1);
+    // Lookup by id (if UUID), secure_token, or invoice_number
+    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(searchVal);
+    let invoiceQuery = supabaseAdmin.from('invoices').select('*');
+    if (isUUID) {
+      invoiceQuery = invoiceQuery.or(`id.eq.${searchVal},secure_token.eq.${searchVal}`);
+    } else {
+      invoiceQuery = invoiceQuery.or(`secure_token.eq.${searchVal},invoice_number.eq.${searchVal}`);
+    }
+    const { data: invoices, error: invErr } = await invoiceQuery.limit(1);
 
     if (invErr) {
       console.error('Invoice query error:', invErr);

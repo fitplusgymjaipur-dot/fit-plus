@@ -367,7 +367,7 @@ const splashMsg = GymStore.sendMemberSplashMessage({
   message: 'Hi Rohit, this is Fit Plus Gym. Keep crushing your fitness goals!'
 });
 
-assert(splashMsg && splashMsg.id.startsWith('splash-'), 'Splash message created with unique ID');
+assert(splashMsg && splashMsg.id && typeof splashMsg.id === 'string', 'Splash message created with unique ID');
 assert(splashMsg.user_id === memberAId, 'Splash message recipient matches Member A');
 
 const activeSplashA = GymStore.getActiveMemberSplash(memberAId);

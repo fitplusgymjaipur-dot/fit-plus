@@ -1,5 +1,5 @@
 import { supabaseAdmin } from './_lib/supabaseAdmin.js';
-import { parseBody, sendJson } from './_lib/helpers.js';
+import { parseBody, sendJson, generateUUID } from './_lib/helpers.js';
 
 export default async function handler(req, res) {
   if (!supabaseAdmin) {
@@ -74,7 +74,7 @@ export default async function handler(req, res) {
       .eq('user_id', userId);
 
     const dayNumber = (pastCount || 0) + 1;
-    const attId = `att-${Date.now()}`;
+    const attId = generateUUID();
 
     const attendanceRow = {
       id: attId,

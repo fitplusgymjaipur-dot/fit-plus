@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
-import { parseBody, sendJson } from '../_lib/helpers.js';
+import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 function addMonthsToDate(dateStr, months) {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -104,8 +104,8 @@ export default async function handler(req, res) {
     const actualBalance = Math.max(0, computedFinal - actualPaid);
 
     // Generate IDs
-    const membershipId = `mem-${Date.now()}`;
-    const invoiceId = `inv-${Date.now()}`;
+    const membershipId = generateUUID();
+    const invoiceId = generateUUID();
     const secureToken = 'inv_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
 
     const { count: invoiceCount } = await supabaseAdmin
@@ -181,7 +181,7 @@ export default async function handler(req, res) {
     let paymentRow = null;
     if (actualPaid > 0) {
       paymentRow = {
-        id: `pay-${Date.now()}`,
+        id: generateUUID(),
         membership_id: membershipId,
         invoice_id: invoiceId,
         user_id: userId,
@@ -198,7 +198,7 @@ export default async function handler(req, res) {
 
     // Notification
     const notifRow = {
-      id: `notif-${Date.now()}-renew`,
+      id: generateUUID(),
       user_id: userId,
       type: 'renewal_confirmation',
       title: 'Membership Renewed!',

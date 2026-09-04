@@ -138,7 +138,7 @@ export default function MemberDashboard({ navigate }) {
   const handleCheckIn = async (confirmedUsername) => {
     if (!profile) return;
     try {
-      const result = GymStore.checkInUser(profile.id, confirmedUsername);
+      const result = await GymStore.checkInUser(profile.id, confirmedUsername);
 
       // Re-read attendance immediately
       const updatedLogs = GymStore.getUserAttendance(profile.id);

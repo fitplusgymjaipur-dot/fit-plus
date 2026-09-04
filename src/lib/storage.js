@@ -136,6 +136,17 @@ function generateSecureToken() {
   return 'inv_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
 }
 
+export function generateUUID() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
 const isBrowser = typeof window !== 'undefined';
 
 export const GymStore = {
@@ -338,7 +349,7 @@ export const GymStore = {
     const data = getLocalData();
     const cleanFeatures = (plan.features || STANDARD_PLAN_BENEFITS).filter(f => !f.toLowerCase().includes('locker'));
     const newPlan = {
-      id: `plan-${Date.now()}`,
+      id: generateUUID(),
       name: (plan.name || 'NEW PLAN').trim().toUpperCase(),
       original_amount: Number(plan.original_amount || plan.amount || 0),
       amount: Number(plan.amount || 0),
@@ -366,7 +377,7 @@ export const GymStore = {
   async addEnquiry({ name, mobile, plan_name, notes }) {
     const data = getLocalData();
     const enquiry = {
-      id: `enq-${Date.now()}`,
+      id: generateUUID(),
       name: name.trim(),
       mobile: normalizePhone(mobile),
       plan_name,
@@ -624,7 +635,7 @@ export const GymStore = {
       finalPaymentStatus = 'pending';
     }
 
-    const userId = `user-${Date.now()}`;
+    const userId = generateUUID();
     const newProfile = {
       id: userId,
       full_name: fullName.trim(),
@@ -641,7 +652,7 @@ export const GymStore = {
     const duration = Number(durationMonths) || 1;
     const start = startDate ? new Date(startDate) : new Date();
     const end = addMonths(start, duration);
-    const membershipId = `mem-${Date.now()}`;
+    const membershipId = generateUUID();
 
     const membership = {
       id: membershipId,
@@ -664,7 +675,7 @@ export const GymStore = {
 
     // Invoice
     const invoiceNumber = generateInvoiceNumber(data.invoice_counter++);
-    const invoiceId = `inv-${Date.now()}`;
+    const invoiceId = generateUUID();
     const secureToken = generateSecureToken();
 
     const invoice = {
@@ -692,7 +703,7 @@ export const GymStore = {
 
     if (actualPaid > 0) {
       data.payments.push({
-        id: `pay-${Date.now()}`,
+        id: generateUUID(),
         membership_id: membershipId,
         invoice_id: invoiceId,
         user_id: userId,
@@ -708,7 +719,7 @@ export const GymStore = {
 
     data.notifications = data.notifications || [];
     data.notifications.unshift({
-      id: `notif-${Date.now()}-welcome`,
+      id: generateUUID(),
       user_id: userId,
       type: 'welcome',
       title: 'Welcome to Fit Plus!',
@@ -740,7 +751,43 @@ export const GymStore = {
           reference,
           notes
         })
-      }).then(r => r.json()).catch(err => console.warn('addMember backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          // Rollback local optimistic insert on server rejection
+          const curData = getLocalData();
+          curData.profiles = curData.profiles.filter(p => p.id !== newProfile.id);
+          curData.memberships = curData.memberships.filter(m => m.id !== membership.id);
+          curData.invoices = curData.invoices.filter(i => i.id !== invoice.id);
+          saveLocalData(curData);
+          throw new Error(json.error || 'Failed to create member in database.');
+        }
+        // Update local records with authoritative server response
+        const curData = getLocalData();
+        if (json.member) {
+          const pIdx = curData.profiles.findIndex(p => p.id === newProfile.id);
+          if (pIdx >= 0) curData.profiles[pIdx] = json.member;
+          returnObj.member = json.member;
+          returnObj.profile = json.member;
+        }
+        if (json.membership) {
+          const mIdx = curData.memberships.findIndex(m => m.id === membership.id);
+          if (mIdx >= 0) curData.memberships[mIdx] = json.membership;
+          returnObj.membership = json.membership;
+        }
+        if (json.invoice) {
+          const iIdx = curData.invoices.findIndex(i => i.id === invoice.id);
+          if (iIdx >= 0) curData.invoices[iIdx] = json.invoice;
+          returnObj.invoice = json.invoice;
+        }
+        if (json.payment) {
+          const payIdx = curData.payments.findIndex(p => p.membership_id === membership.id);
+          if (payIdx >= 0) curData.payments[payIdx] = json.payment;
+          else curData.payments.push(json.payment);
+        }
+        saveLocalData(curData);
+        return returnObj;
+      });
     }
 
     const returnObj = {
@@ -792,7 +839,7 @@ export const GymStore = {
     }
 
     const paymentRecord = {
-      id: `pay-${Date.now()}`,
+      id: generateUUID(),
       membership_id: membershipId,
       invoice_id: inv ? inv.id : null,
       user_id: mem.user_id,
@@ -808,7 +855,7 @@ export const GymStore = {
 
     data.notifications = data.notifications || [];
     data.notifications.unshift({
-      id: `notif-${Date.now()}-pay`,
+      id: generateUUID(),
       user_id: mem.user_id,
       type: 'payment',
       title: 'Payment Received',
@@ -831,7 +878,31 @@ export const GymStore = {
           reference,
           notes
         })
-      }).then(r => r.json()).catch(err => console.warn('collectPayment backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          // Revert optimistic payment
+          const curData = getLocalData();
+          mem.paid_amount = Number(mem.paid_amount || 0) - paymentAmount;
+          mem.balance_amount = currentBalance;
+          mem.payment_status = currentBalance <= 0 ? 'paid' : (mem.paid_amount > 0 ? 'partially_paid' : 'pending');
+          if (inv) {
+            inv.paid_amount = mem.paid_amount;
+            inv.balance_amount = mem.balance_amount;
+            inv.payment_status = mem.payment_status;
+          }
+          curData.payments = curData.payments.filter(p => p.id !== paymentRecord.id);
+          saveLocalData(curData);
+          throw new Error(json.error || 'Failed to record payment in database.');
+        }
+        if (json.payment) {
+          const curData = getLocalData();
+          const pIdx = curData.payments.findIndex(p => p.id === paymentRecord.id);
+          if (pIdx >= 0) curData.payments[pIdx] = json.payment;
+          saveLocalData(curData);
+        }
+        return returnObj;
+      });
     }
 
     const returnObj = {
@@ -896,7 +967,7 @@ export const GymStore = {
     const duration = Number(durationMonths) || 1;
     const start = startDate ? new Date(startDate) : new Date();
     const end = addMonths(start, duration);
-    const membershipId = `mem-${Date.now()}`;
+    const membershipId = generateUUID();
 
     // Preserve previous membership history by transitioning status to 'renewed'
     data.memberships.forEach(m => {
@@ -926,7 +997,7 @@ export const GymStore = {
 
     // Invoice
     const invoiceNumber = generateInvoiceNumber(data.invoice_counter++);
-    const invoiceId = `inv-${Date.now()}`;
+    const invoiceId = generateUUID();
     const secureToken = generateSecureToken();
 
     const invoice = {
@@ -954,7 +1025,7 @@ export const GymStore = {
 
     if (actualPaid > 0) {
       data.payments.push({
-        id: `pay-${Date.now()}`,
+        id: generateUUID(),
         membership_id: membershipId,
         invoice_id: invoiceId,
         user_id: userId,
@@ -970,7 +1041,7 @@ export const GymStore = {
 
     data.notifications = data.notifications || [];
     data.notifications.unshift({
-      id: `notif-${Date.now()}-renew`,
+      id: generateUUID(),
       user_id: userId,
       type: 'renewal_confirmation',
       title: 'Membership Renewed!',
@@ -999,7 +1070,29 @@ export const GymStore = {
           reference,
           notes
         })
-      }).then(r => r.json()).catch(err => console.warn('renewMembership backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          const curData = getLocalData();
+          curData.memberships = curData.memberships.filter(m => m.id !== membership.id);
+          curData.invoices = curData.invoices.filter(i => i.id !== invoice.id);
+          saveLocalData(curData);
+          throw new Error(json.error || 'Failed to renew membership in database.');
+        }
+        const curData = getLocalData();
+        if (json.membership) {
+          const mIdx = curData.memberships.findIndex(m => m.id === membership.id);
+          if (mIdx >= 0) curData.memberships[mIdx] = json.membership;
+          returnObj.membership = json.membership;
+        }
+        if (json.invoice) {
+          const iIdx = curData.invoices.findIndex(i => i.id === invoice.id);
+          if (iIdx >= 0) curData.invoices[iIdx] = json.invoice;
+          returnObj.invoice = json.invoice;
+        }
+        saveLocalData(curData);
+        return returnObj;
+      });
     }
 
     const returnObj = {
@@ -1043,7 +1136,7 @@ export const GymStore = {
     const dayNumber = userPastAttendance.length + 1;
 
     const newAttendance = {
-      id: `att-${Date.now()}`,
+      id: generateUUID(),
       user_id: userId,
       day_number: dayNumber,
       check_in_date: todayStr,
@@ -1059,7 +1152,23 @@ export const GymStore = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, confirmedUsername })
-      }).then(r => r.json()).catch(err => console.warn('checkInUser backend sync error:', err));
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          const curData = getLocalData();
+          curData.attendance = curData.attendance.filter(a => a.id !== newAttendance.id);
+          saveLocalData(curData);
+          throw new Error(json.error || 'Failed to record attendance in database.');
+        }
+        if (json.attendance) {
+          const curData = getLocalData();
+          const aIdx = curData.attendance.findIndex(a => a.id === newAttendance.id);
+          if (aIdx >= 0) curData.attendance[aIdx] = json.attendance;
+          returnObj.attendance = json.attendance;
+          saveLocalData(curData);
+        }
+        return returnObj;
+      });
     }
 
     const returnObj = {
@@ -1129,7 +1238,7 @@ export const GymStore = {
     const data = getLocalData();
     data.notifications = data.notifications || [];
     const notif = {
-      id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      id: generateUUID(),
       user_id: userId,
       type,
       title: title || 'Notice from Fit Plus Gym',
@@ -1172,7 +1281,7 @@ export const GymStore = {
     const data = getLocalData();
     data.member_splashes = data.member_splashes || [];
     const splash = {
-      id: `splash-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      id: generateUUID(),
       user_id: userId,
       type,
       title: title || 'Message from Fit Plus Gym',
@@ -1185,7 +1294,7 @@ export const GymStore = {
     // Also register in member notifications feed
     data.notifications = data.notifications || [];
     data.notifications.unshift({
-      id: `notif-${Date.now()}-msg`,
+      id: generateUUID(),
       user_id: userId,
       type,
       title,
