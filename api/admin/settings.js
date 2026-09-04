@@ -43,8 +43,8 @@ export default async function handler(req, res) {
     }
   }
 
-  // POST: Update gym settings
-  if (req.method === 'POST') {
+  // POST / PATCH / PUT: Update gym settings
+  if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
     try {
       const updates = await parseBody(req);
       const updateData = {
@@ -123,6 +123,6 @@ export default async function handler(req, res) {
     }
   }
 
-  res.setHeader('Allow', ['GET', 'POST']);
+  res.setHeader('Allow', ['GET', 'POST', 'PATCH', 'PUT']);
   return sendJson(res, 405, { error: 'Method Not Allowed' });
 }
