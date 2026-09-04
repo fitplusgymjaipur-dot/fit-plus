@@ -43,7 +43,7 @@ export default async function handler(req, res) {
       { data: splashes },
       { data: gymSettings }
     ] = await Promise.all([
-      supabaseAdmin.from('profiles').select('id, full_name, mobile, username, role, is_active, journey_start_date, created_at').eq('id', targetUserId).limit(1),
+      supabaseAdmin.from('profiles').select('id, full_name, mobile, username, role, is_active, avatar_url, journey_start_date, created_at').eq('id', targetUserId).limit(1),
       supabaseAdmin.from('memberships').select('*').eq('user_id', targetUserId).order('end_date', { ascending: false }),
       supabaseAdmin.from('invoices').select('*').eq('user_id', targetUserId).order('generated_at', { ascending: false }),
       supabaseAdmin.from('payments').select('*').eq('user_id', targetUserId).order('created_at', { ascending: false }),
