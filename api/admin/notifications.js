@@ -1,5 +1,5 @@
-﻿import { supabaseAdmin } from '../lib/supabaseAdmin.js';
-import { parseBody, sendJson } from '../lib/helpers.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { parseBody, sendJson } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
   if (!supabaseAdmin) {

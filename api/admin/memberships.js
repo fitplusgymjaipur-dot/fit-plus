@@ -1,5 +1,5 @@
-﻿import { supabaseAdmin } from '../lib/supabaseAdmin.js';
-import { parseBody, sendJson } from '../lib/helpers.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { parseBody, sendJson } from '../_lib/helpers.js';
 
 function addMonthsToDate(dateStr, months) {
   const [y, m, d] = dateStr.split('-').map(Number);

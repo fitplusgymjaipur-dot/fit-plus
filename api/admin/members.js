@@ -1,6 +1,6 @@
-﻿import { supabaseAdmin } from '../lib/supabaseAdmin.js';
-import { hashPassword, getAuthSession } from '../lib/security.js';
-import { parseBody, sendJson } from '../lib/helpers.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { hashPassword, getAuthSession } from '../_lib/security.js';
+import { parseBody, sendJson } from '../_lib/helpers.js';
 
 function normalizePhone(raw) {
   if (!raw) return '';
