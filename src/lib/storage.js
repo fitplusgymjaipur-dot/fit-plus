@@ -948,6 +948,7 @@ export const GymStore = {
 
   addMember({
     fullName,
+    full_name,
     mobile,
     username,
     password,
@@ -960,9 +961,15 @@ export const GymStore = {
     paidAmount = null,
     paymentMethod = 'UPI',
     reference = '',
-    notes = ''
+    notes = '',
+    avatarUrl = null,
+    avatar_url = null
   }) {
     const data = getLocalData();
+    const resolvedFullName = (fullName || full_name || '').trim();
+    if (!resolvedFullName) {
+      throw new Error('Full name is required.');
+    }
 
     // Validations
     const cleanPhone = normalizePhone(mobile);
@@ -1007,14 +1014,16 @@ export const GymStore = {
     }
 
     const userId = generateUUID();
+    const finalAvatar = avatarUrl || avatar_url || null;
     const newProfile = {
       id: userId,
-      full_name: fullName.trim(),
+      full_name: resolvedFullName,
       mobile: cleanPhone,
       username: cleanUser,
       password: password || 'fitplus123',
       role: 'member',
       is_active: true,
+      avatar_url: finalAvatar,
       created_at: new Date().toISOString()
     };
     data.profiles.push(newProfile);
@@ -1120,7 +1129,8 @@ export const GymStore = {
           paidAmount: actualPaid,
           paymentMethod,
           reference,
-          notes
+          notes,
+          avatarUrl: finalAvatar
         })
       }).then(async (res) => {
         const json = await res.json().catch(() => ({}));
@@ -1168,6 +1178,58 @@ export const GymStore = {
       invoice,
       then(resolve, reject) {
         return apiPromise.then(() => resolve(returnObj), reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
+      }
+    };
+    return returnObj;
+  },
+
+  updateMemberProfile(userId, updates) {
+    const data = getLocalData();
+    const pIdx = data.profiles.findIndex(p => p.id === userId);
+    let updatedProfile = null;
+    if (pIdx >= 0) {
+      data.profiles[pIdx] = {
+        ...data.profiles[pIdx],
+        ...updates,
+        updated_at: new Date().toISOString()
+      };
+      updatedProfile = data.profiles[pIdx];
+      saveLocalData(data);
+    }
+
+    let apiPromise = Promise.resolve(updatedProfile);
+    if (isBrowser && typeof fetch !== 'undefined') {
+      apiPromise = fetch('/api/admin/members', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: userId, ...updates })
+      }).then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to update member profile in database.');
+        }
+        if (json.profile) {
+          const curData = getLocalData();
+          const idx = curData.profiles.findIndex(p => p.id === userId);
+          if (idx >= 0) curData.profiles[idx] = json.profile;
+          saveLocalData(curData);
+          return json.profile;
+        }
+        return updatedProfile;
+      });
+    }
+
+    const returnObj = {
+      ...updatedProfile,
+      profile: updatedProfile,
+      then(resolve, reject) {
+        return apiPromise.then(resolve, reject);
+      },
+      catch(reject) {
+        return apiPromise.catch(reject);
       }
     };
     return returnObj;

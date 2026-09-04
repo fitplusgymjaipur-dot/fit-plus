@@ -195,8 +195,6 @@ export default function AdminLayout({ navigate }) {
           initialData={addModalInitialData}
           onSuccess={() => {
             triggerRefresh();
-            setShowAddModal(false);
-            setAddModalInitialData(null);
           }}
           onSelectMember={(m) => {
             triggerRefresh();
@@ -205,6 +203,7 @@ export default function AdminLayout({ navigate }) {
             setSelectedMember(m);
           }}
           onClose={() => {
+            triggerRefresh();
             setShowAddModal(false);
             setAddModalInitialData(null);
           }}

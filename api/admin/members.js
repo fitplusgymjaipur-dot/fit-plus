@@ -54,7 +54,7 @@ export default async function handler(req, res) {
         { data: enquiries },
         { data: homepageSections }
       ] = await Promise.all([
-        supabaseAdmin.from('profiles').select('id, full_name, mobile, username, role, is_active, journey_start_date, created_at').order('created_at', { ascending: false }),
+        supabaseAdmin.from('profiles').select('id, full_name, mobile, username, role, is_active, avatar_url, journey_start_date, created_at').order('created_at', { ascending: false }),
         supabaseAdmin.from('memberships').select('*').order('created_at', { ascending: false }),
         supabaseAdmin.from('invoices').select('*').order('generated_at', { ascending: false }),
         supabaseAdmin.from('payments').select('*').order('created_at', { ascending: false }),
@@ -125,7 +125,9 @@ export default async function handler(req, res) {
         paidAmount = null,
         paymentMethod = 'UPI',
         reference = '',
-        notes = ''
+        notes = '',
+        avatarUrl = null,
+        avatar_url = null
       } = body;
 
       // 1. Validations
@@ -225,6 +227,7 @@ export default async function handler(req, res) {
         password_hash: passwordHash,
         role: 'member',
         is_active: true,
+        avatar_url: avatarUrl || avatar_url || null,
         journey_start_date: start,
         created_at: new Date().toISOString()
       };
@@ -329,6 +332,7 @@ export default async function handler(req, res) {
         username: profileRow.username,
         role: profileRow.role,
         is_active: profileRow.is_active,
+        avatar_url: profileRow.avatar_url,
         journey_start_date: profileRow.journey_start_date,
         created_at: profileRow.created_at
       };
@@ -347,6 +351,70 @@ export default async function handler(req, res) {
     }
   }
 
-  res.setHeader('Allow', ['GET', 'POST']);
+  // PATCH: Update Member Profile (e.g. photo, name, mobile)
+  if (req.method === 'PATCH') {
+    try {
+      const body = await parseBody(req);
+      const { id, avatar_url, avatarUrl, fullName, full_name, mobile } = body;
+
+      if (!id) {
+        return sendJson(res, 400, { error: 'Member ID is required.' });
+      }
+
+      const updates = { updated_at: new Date().toISOString() };
+      if (avatar_url !== undefined || avatarUrl !== undefined) {
+        updates.avatar_url = avatar_url !== undefined ? avatar_url : avatarUrl;
+      }
+      if (fullName || full_name) {
+        updates.full_name = String(fullName || full_name).trim();
+      }
+      if (mobile) {
+        updates.mobile = normalizePhone(mobile);
+      }
+
+      // Check if previous avatar existed to clean up replaced file if needed
+      if (updates.avatar_url !== undefined) {
+        const { data: existingProf } = await supabaseAdmin
+          .from('profiles')
+          .select('avatar_url')
+          .eq('id', id)
+          .limit(1);
+
+        const oldAvatar = existingProf && existingProf.length > 0 ? existingProf[0].avatar_url : null;
+        if (oldAvatar && oldAvatar !== updates.avatar_url && oldAvatar.includes('gym-assets/')) {
+          try {
+            const parts = oldAvatar.split('gym-assets/');
+            if (parts.length > 1) {
+              const oldPath = decodeURIComponent(parts[1]);
+              await supabaseAdmin.storage.from('gym-assets').remove([oldPath]);
+            }
+          } catch (cleanErr) {
+            console.warn('Old avatar cleanup skipped:', cleanErr);
+          }
+        }
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('profiles')
+        .update(updates)
+        .eq('id', id)
+        .select('id, full_name, mobile, username, role, is_active, avatar_url, journey_start_date, created_at, updated_at');
+
+      if (error) {
+        console.error('Member profile update error:', error);
+        return sendJson(res, 500, { error: error.message });
+      }
+
+      return sendJson(res, 200, {
+        success: true,
+        profile: data && data.length > 0 ? data[0] : null
+      });
+    } catch (err) {
+      console.error('Member PATCH error:', err);
+      return sendJson(res, 500, { error: 'Internal server error updating member profile.' });
+    }
+  }
+
+  res.setHeader('Allow', ['GET', 'POST', 'PATCH']);
   return sendJson(res, 405, { error: 'Method Not Allowed' });
 }

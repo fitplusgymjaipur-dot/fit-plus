@@ -18,6 +18,7 @@ import MissedDayModal from './MissedDayModal.jsx';
 import CheckInSuccessModal from '../modals/CheckInSuccessModal.jsx';
 import MilestoneCelebrationModal from '../modals/MilestoneCelebrationModal.jsx';
 import MemberSplashModal from '../modals/MemberSplashModal.jsx';
+import ProfilePhotoViewerModal from '../common/ProfilePhotoViewerModal.jsx';
 
 export default function MemberDashboard({ navigate }) {
   const session = AuthService.getSession();
@@ -44,8 +45,13 @@ export default function MemberDashboard({ navigate }) {
   const [showAnnouncement, setShowAnnouncement] = useState(() => {
     return !sessionStorage.getItem('fitplus_announcement_dismissed');
   });
+  const [showPhotoViewer, setShowPhotoViewer] = useState(false);
   const [loading, setLoading] = useState(!initialProfile);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleCloseCelebration = useCallback(() => {
+    setCheckInCelebration(null);
+  }, []);
 
   const loadMemberData = useCallback(() => {
     const curSession = AuthService.getSession();
@@ -232,9 +238,22 @@ export default function MemberDashboard({ navigate }) {
         </div>
 
         <div className="app-bar-center">
-          <div className="app-member-badge">
-            <div className="avatar-circle">
-              {profile.full_name.charAt(0).toUpperCase()}
+          <div
+            className={`app-member-badge ${profile.avatar_url ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''}`}
+            onClick={() => profile.avatar_url && setShowPhotoViewer(true)}
+            title={profile.avatar_url ? "Click to view full photo" : `@${profile.username}`}
+          >
+            <div className="avatar-circle overflow-hidden">
+              {profile.avatar_url ? (
+                <img
+                  src={profile.avatar_url}
+                  alt={profile.full_name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => { e.target.style.display = 'none'; }}
+                />
+              ) : (
+                profile.full_name.charAt(0).toUpperCase()
+              )}
             </div>
             <div className="app-member-text">
               <strong className="app-member-name">{profile.full_name}</strong>
@@ -438,7 +457,17 @@ export default function MemberDashboard({ navigate }) {
           streakCount={checkInCelebration.streakCount}
           startDate={checkInCelebration.startDate}
           attendanceRecords={attendance}
-          onClose={() => setCheckInCelebration(null)}
+          onClose={handleCloseCelebration}
+        />
+      )}
+
+      {/* Lightbox Profile Photo Viewer (View Only for Members) */}
+      {showPhotoViewer && profile?.avatar_url && (
+        <ProfilePhotoViewerModal
+          photoUrl={profile.avatar_url}
+          name={profile.full_name}
+          username={profile.username}
+          onClose={() => setShowPhotoViewer(false)}
         />
       )}
 

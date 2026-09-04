@@ -590,6 +590,29 @@ assert(typeof asyncDeletePlan.then === 'function', 'GymStore.deletePlan returns 
 const resolvedDelete = await asyncDeletePlan;
 assert(resolvedDelete && resolvedDelete.success === true, 'GymStore.deletePlan resolves with success true');
 
+console.log('\n--- 25. Testing Profile Photo & Avatar Persistence ---');
+const currentPlans = GymStore.getPlans();
+const testMemberWithPhoto = GymStore.addMember({
+  full_name: 'Photo Test User',
+  mobile: '9888899999',
+  plan_id: currentPlans[0].id,
+  original_amount: 1500,
+  final_amount: 1500,
+  paid_amount: 1500,
+  payment_method: 'Cash',
+  avatar_url: 'https://dgvkmxhumftguqenowsu.supabase.co/storage/v1/object/public/gym-assets/member-avatars/test-123.jpg'
+});
+assert(testMemberWithPhoto.profile.avatar_url === 'https://dgvkmxhumftguqenowsu.supabase.co/storage/v1/object/public/gym-assets/member-avatars/test-123.jpg', 'GymStore.addMember persists avatar_url in profile');
+
+const photoUpdatePromise = GymStore.updateMemberProfile(testMemberWithPhoto.profile.id, {
+  avatar_url: 'https://dgvkmxhumftguqenowsu.supabase.co/storage/v1/object/public/gym-assets/member-avatars/test-updated.jpg'
+});
+assert(typeof photoUpdatePromise.then === 'function', 'GymStore.updateMemberProfile returns a thenable promise');
+const resolvedPhotoUpdate = await photoUpdatePromise;
+assert(resolvedPhotoUpdate.avatar_url === 'https://dgvkmxhumftguqenowsu.supabase.co/storage/v1/object/public/gym-assets/member-avatars/test-updated.jpg', 'GymStore.updateMemberProfile updates profile avatar_url in store');
+const reloadedProfile = GymStore.findProfileById(testMemberWithPhoto.profile.id);
+assert(reloadedProfile.avatar_url === 'https://dgvkmxhumftguqenowsu.supabase.co/storage/v1/object/public/gym-assets/member-avatars/test-updated.jpg', 'findProfileById returns freshly updated avatar_url');
+
 console.log(`\n================================`);
 console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);
 console.log(`================================\n`);

@@ -1,15 +1,39 @@
-import React, { useState } from 'react';
-import { X, Phone, MessageCircle, Calendar, ReceiptText, Activity, RefreshCw, CreditCard } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Phone, MessageCircle, Calendar, ReceiptText, Activity, RefreshCw, CreditCard, Camera, Image, Loader2, User } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { calculateStreak } from '../../lib/streak.js';
 import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
 import InvoiceModal from '../modals/InvoiceModal.jsx';
+import ProfilePhotoViewerModal from '../common/ProfilePhotoViewerModal.jsx';
+import { compressAndResizeImage } from '../../lib/image.js';
 
 export default function MemberDetailModal({ member, onRenewClick, onClose }) {
   const [activeTab, setActiveTab] = useState('overview'); // overview, history, attendance, invoices, payments
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+
+  // Profile Photo State
+  const [currentAvatarUrl, setCurrentAvatarUrl] = useState(member?.avatar_url || null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [showPhotoViewer, setShowPhotoViewer] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const galleryInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
+
+  useEffect(() => {
+    setCurrentAvatarUrl(member?.avatar_url || null);
+  }, [member?.avatar_url]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !selectedInvoice && !showPhotoViewer) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, selectedInvoice, showPhotoViewer]);
 
   if (!member) return null;
 
@@ -23,20 +47,126 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
   const daysRemaining = currentMembership ? getDaysRemaining(currentMembership.end_date) : 0;
   const status = currentMembership ? getMembershipStatus(currentMembership.end_date) : 'none';
 
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      setUploadingPhoto(true);
+      setPhotoError('');
+      const { dataUrl } = await compressAndResizeImage(file, { maxWidth: 1000, maxHeight: 1000, quality: 0.85 });
+
+      const uploadRes = await fetch('/api/admin/cms?type=upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileData: dataUrl,
+          folder: 'member-avatars',
+          fileName: `${member.username || member.id}-${Date.now()}.jpg`,
+          contentType: 'image/jpeg'
+        })
+      });
+      const uploadJson = await uploadRes.json().catch(() => ({}));
+      if (!uploadRes.ok || !uploadJson.success || !uploadJson.url) {
+        throw new Error(uploadJson.error || 'Failed to upload photo to storage.');
+      }
+
+      const newUrl = uploadJson.url;
+
+      // Update Supabase and local GymStore atomically
+      await GymStore.updateMemberProfile(member.id, { avatar_url: newUrl });
+      setCurrentAvatarUrl(newUrl);
+    } catch (err) {
+      setPhotoError(err.message || 'Failed to update member photo.');
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = '';
+    }
+  };
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-card modal-card-xl" onClick={(e) => e.stopPropagation()}>
         <div className="modal-detail-head">
-          <div className="detail-member-identity">
-            <div className="avatar-circle-lg">
-              {member.full_name.charAt(0).toUpperCase()}
+          <div className="detail-member-identity flex items-start gap-3">
+            <div className="relative group">
+              <div 
+                className={`avatar-circle-lg ${currentAvatarUrl ? 'cursor-pointer hover:ring-2 hover:ring-primary transition-all overflow-hidden' : ''}`}
+                onClick={() => currentAvatarUrl && setShowPhotoViewer(true)}
+                title={currentAvatarUrl ? "Click to view full photo" : "No photo uploaded"}
+              >
+                {currentAvatarUrl ? (
+                  <img 
+                    src={currentAvatarUrl} 
+                    alt={member.full_name} 
+                    className="w-full h-full object-cover" 
+                    onError={(e) => { e.target.style.display = 'none'; }}
+                  />
+                ) : (
+                  member.full_name.charAt(0).toUpperCase()
+                )}
+              </div>
+              {uploadingPhoto && (
+                <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center text-white">
+                  <Loader2 size={18} className="animate-spin" />
+                </div>
+              )}
             </div>
+
             <div>
-              <h2 className="modal-title mb-0">{member.full_name}</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="modal-title mb-0">{member.full_name}</h2>
+              </div>
               <div className="detail-meta-line">
                 <span>@{member.username}</span> · <span>{member.mobile}</span> ·{' '}
                 <span className="text-muted">Joined {formatDate(member.created_at)}</span>
               </div>
+
+              {/* Admin Photo Controls */}
+              <div className="mt-2 flex items-center gap-2 flex-wrap text-xs">
+                <input
+                  type="file"
+                  ref={galleryInputRef}
+                  accept="image/*"
+                  onChange={handlePhotoChange}
+                  style={{ display: 'none' }}
+                />
+                <input
+                  type="file"
+                  ref={cameraInputRef}
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoChange}
+                  style={{ display: 'none' }}
+                />
+                <button
+                  type="button"
+                  className="btn-ghost-sm py-1 px-2 text-xs flex items-center gap-1"
+                  onClick={() => galleryInputRef.current?.click()}
+                  disabled={uploadingPhoto}
+                  title="Upload / Change Photo from Gallery"
+                >
+                  <Image size={13} /> {currentAvatarUrl ? 'Change Photo' : 'Add Photo'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost-sm py-1 px-2 text-xs flex items-center gap-1"
+                  onClick={() => cameraInputRef.current?.click()}
+                  disabled={uploadingPhoto}
+                  title="Take Photo with Device Camera"
+                >
+                  <Camera size={13} /> Camera
+                </button>
+                {currentAvatarUrl && (
+                  <button
+                    type="button"
+                    className="btn-ghost-sm py-1 px-2 text-xs text-primary"
+                    onClick={() => setShowPhotoViewer(true)}
+                  >
+                    View Full
+                  </button>
+                )}
+              </div>
+              {photoError && <p className="text-xs text-red-500 mt-1">{photoError}</p>}
             </div>
           </div>
 
@@ -358,6 +488,15 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
           member={member}
           isAdmin={true}
           onClose={() => setSelectedInvoice(null)}
+        />
+      )}
+
+      {showPhotoViewer && currentAvatarUrl && (
+        <ProfilePhotoViewerModal
+          photoUrl={currentAvatarUrl}
+          name={member.full_name}
+          username={member.username}
+          onClose={() => setShowPhotoViewer(false)}
         />
       )}
     </div>

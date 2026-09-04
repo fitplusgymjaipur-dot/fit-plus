@@ -102,9 +102,18 @@ export default function AdminMembers({ onSelectMember, onRenewMember }) {
                   return (
                     <tr key={m.id}>
                       <td>
-                        <div className="member-cell">
-                          <strong>{m.full_name}</strong>
-                          <small className="text-muted block">@{m.username}</small>
+                        <div className="member-cell flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-surface-border text-xs flex items-center justify-center font-bold overflow-hidden flex-shrink-0">
+                            {m.avatar_url ? (
+                              <img src={m.avatar_url} alt={m.full_name} className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
+                            ) : (
+                              m.full_name?.charAt(0).toUpperCase()
+                            )}
+                          </div>
+                          <div>
+                            <strong>{m.full_name}</strong>
+                            <small className="text-muted block">@{m.username}</small>
+                          </div>
                         </div>
                       </td>
                       <td>

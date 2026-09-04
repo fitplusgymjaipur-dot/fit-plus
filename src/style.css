@@ -3700,4 +3700,133 @@ input, select, textarea {
   border-radius: var(--radius-full);
 }
 
+/* ==========================================================
+   24. PROFILE PHOTO LIGHTBOX VIEWER & MOBILE APP ENHANCEMENTS
+   ========================================================== */
+.lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 12000;
+  padding: 16px;
+  animation: modalFadeIn 0.2s ease-out forwards;
+}
+
+.lightbox-container {
+  display: flex;
+  flex-direction: column;
+  max-width: 92vw;
+  max-height: 92vh;
+  background: #131713;
+  border: 1px solid rgba(166, 255, 67, 0.25);
+  border-radius: var(--radius-lg, 16px);
+  overflow: hidden;
+  box-shadow: 0 0 50px rgba(0, 0, 0, 0.95), 0 0 30px rgba(166, 255, 67, 0.1);
+}
+
+.lightbox-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  background: #191f19;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lightbox-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lightbox-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.lightbox-username {
+  font-size: 12px;
+  color: var(--accent-green, #a6ff43);
+  font-family: var(--font-mono, monospace);
+}
+
+.lightbox-close-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.lightbox-close-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.05);
+}
+
+.lightbox-image-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #090c09;
+  min-height: 240px;
+  overflow: hidden;
+}
+
+.lightbox-img {
+  max-width: 82vw;
+  max-height: 72vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+}
+
+/* Mobile App Optimization */
+@media (max-width: 640px) {
+  html, body {
+    overflow-x: hidden;
+    touch-action: manipulation;
+  }
+
+  .lightbox-container {
+    max-width: 96vw;
+    max-height: 94vh;
+  }
+
+  .lightbox-img {
+    max-width: 90vw;
+    max-height: 70vh;
+  }
+
+  .btn-checkin,
+  .btn-primary,
+  .btn-renew-membership,
+  .btn-app-logout {
+    min-height: 44px;
+  }
+
+  .modal-card {
+    max-height: 92vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+
 

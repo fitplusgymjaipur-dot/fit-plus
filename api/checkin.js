@@ -49,7 +49,8 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: 'Active membership required to check in. Please contact front desk.' });
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    // Evaluate current date strictly in Indian Standard Time (Asia/Kolkata)
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const endDateStr = String(activeMem.end_date).slice(0, 10);
     if (endDateStr < todayStr) {
       return sendJson(res, 400, { error: 'Your membership has expired. Please renew to continue tracking attendance.' });

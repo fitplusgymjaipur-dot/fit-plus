@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { X, CheckCircle, Phone, MessageCircle, UserPlus, ArrowRight, Loader2, Eye } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, CheckCircle, Phone, MessageCircle, UserPlus, ArrowRight, Loader2, Eye, Camera, Image, Trash2, User } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { toISODateString } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { buildWelcomeWhatsAppUrl } from '../../lib/whatsapp.js';
+import { compressAndResizeImage } from '../../lib/image.js';
 
 const PLAN_PRESETS = [
   { name: '1 MONTH', months: 1, original: 1200, discount: 200, defaultFinal: 1000 },
@@ -18,6 +19,13 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
   const [mobile, setMobile] = useState(initialData?.mobile || '');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('fitplus123');
+
+  // Profile Photo State
+  const [avatarPreview, setAvatarPreview] = useState(null);
+  const [avatarDataUrl, setAvatarDataUrl] = useState(null);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
+  const galleryInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
 
   const [selectedPlan, setSelectedPlan] = useState(initialData?.plan_name || '1 MONTH');
   const [durationMonths, setDurationMonths] = useState(1);
@@ -70,6 +78,23 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
     }
   };
 
+  const handlePhotoSelect = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      setProcessingPhoto(true);
+      setError('');
+      const { dataUrl } = await compressAndResizeImage(file, { maxWidth: 1000, maxHeight: 1000, quality: 0.85 });
+      setAvatarPreview(dataUrl);
+      setAvatarDataUrl(dataUrl);
+    } catch (err) {
+      setError(err.message || 'Failed to process selected image.');
+    } finally {
+      setProcessingPhoto(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return; // Prevent duplicate clicks
@@ -98,6 +123,30 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
     }
 
     try {
+      // 1. If photo was selected, upload it to Supabase Storage first
+      let uploadedAvatarUrl = null;
+      if (avatarDataUrl) {
+        try {
+          const uploadRes = await fetch('/api/admin/cms?type=upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileData: avatarDataUrl,
+              folder: 'member-avatars',
+              fileName: `${username || 'member'}-${Date.now()}.jpg`,
+              contentType: 'image/jpeg'
+            })
+          });
+          const uploadJson = await uploadRes.json().catch(() => ({}));
+          if (uploadJson.success && uploadJson.url) {
+            uploadedAvatarUrl = uploadJson.url;
+          }
+        } catch (uploadErr) {
+          console.warn('Profile photo upload warning:', uploadErr);
+        }
+      }
+
+      // 2. Atomically create member profile, membership, invoice, and payment
       const result = await GymStore.addMember({
         fullName,
         mobile,
@@ -114,7 +163,8 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
         paymentStatus: canonicalPaymentStatus,
         paymentMethod,
         reference,
-        notes
+        notes,
+        avatarUrl: uploadedAvatarUrl
       });
 
       if (initialData?.id) {
@@ -150,8 +200,78 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
             {error && <div className="form-error-alert">{error}</div>}
 
             <form onSubmit={handleSubmit} className="admin-form-grid">
+              {/* Profile Photo (Camera & Gallery) */}
+              <div className="form-section-title">1. Profile Photo (Optional)</div>
+              <div className="avatar-upload-field full-width">
+                <div className="avatar-upload-wrap">
+                  <div className="avatar-preview-circle">
+                    {avatarPreview ? (
+                      <img src={avatarPreview} alt="Preview" className="avatar-preview-img" />
+                    ) : (
+                      <div className="avatar-preview-initials">
+                        {fullName.trim() ? fullName.trim().charAt(0).toUpperCase() : <User size={28} className="text-muted" />}
+                      </div>
+                    )}
+                    {processingPhoto && (
+                      <div className="avatar-upload-spinner">
+                        <Loader2 size={24} className="animate-spin text-green" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="avatar-upload-controls">
+                    <span className="text-xs text-muted block mb-1">Upload member face photo via device camera or gallery:</span>
+                    <div className="avatar-btn-row">
+                      <button
+                        type="button"
+                        className="btn-ghost-sm"
+                        onClick={() => galleryInputRef.current && galleryInputRef.current.click()}
+                        disabled={processingPhoto || submitting}
+                      >
+                        <Image size={15} /> Gallery
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost-sm"
+                        onClick={() => cameraInputRef.current && cameraInputRef.current.click()}
+                        disabled={processingPhoto || submitting}
+                      >
+                        <Camera size={15} /> Camera
+                      </button>
+                      {avatarPreview && (
+                        <button
+                          type="button"
+                          className="btn-ghost-sm text-red"
+                          onClick={() => {
+                            setAvatarPreview(null);
+                            setAvatarDataUrl(null);
+                          }}
+                          disabled={processingPhoto || submitting}
+                        >
+                          <Trash2 size={15} /> Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <input
+                  ref={galleryInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  style={{ display: 'none' }}
+                  onChange={handlePhotoSelect}
+                />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  style={{ display: 'none' }}
+                  onChange={handlePhotoSelect}
+                />
+              </div>
+
               {/* Member Identity */}
-              <div className="form-section-title">1. Member Identity</div>
+              <div className="form-section-title mt-3">2. Member Identity</div>
 
               <div className="form-group">
                 <label>Full Name *</label>
@@ -197,7 +317,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
               </div>
 
               {/* Membership Plan */}
-              <div className="form-section-title mt-3">2. Membership Plan & Timing</div>
+              <div className="form-section-title mt-3">3. Membership Plan & Timing</div>
 
               <div className="form-group full-width">
                 <label>Select Plan Preset</label>
@@ -238,7 +358,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
               </div>
 
               {/* Financial Architecture */}
-              <div className="form-section-title mt-3">3. Financial Breakdown & Payment Status</div>
+              <div className="form-section-title mt-3">4. Financial Breakdown & Payment Status</div>
 
               <div className="form-group">
                 <label>Original Base Price (₹) *</label>
@@ -362,20 +482,22 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                 />
               </div>
 
+              {error && <div className="form-error-alert full-width mb-3">{error}</div>}
+
               <div className="modal-actions-row full-width mt-4">
                 <button type="button" className="btn-ghost" onClick={onClose} disabled={submitting}>
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary" disabled={submitting}>
+                <button type="submit" className="btn-primary" disabled={submitting || processingPhoto}>
                   {submitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin mr-2" />
-                      <span>Creating Member Account...</span>
+                      <span>Creating New User...</span>
                     </>
                   ) : (
                     <>
                       <UserPlus size={16} />
-                      <span>Create Member Account</span>
+                      <span>Create New User</span>
                     </>
                   )}
                 </button>
@@ -392,6 +514,15 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
             return (
               <div className="add-member-success-view">
                 <CheckCircle className="text-green mx-auto mb-2" size={54} />
+                {memberProfile.avatar_url ? (
+                  <div className="success-avatar-wrap mx-auto mb-2">
+                    <img src={memberProfile.avatar_url} alt={memberProfile.full_name} className="success-avatar-img" />
+                  </div>
+                ) : (
+                  <div className="avatar-circle-lg mx-auto mb-2">
+                    {memberProfile.full_name ? memberProfile.full_name.charAt(0).toUpperCase() : 'M'}
+                  </div>
+                )}
                 <h2 className="modal-title">{memberProfile.full_name}</h2>
                 <p className="modal-subtitle">
                   Account created with username <strong>@{memberProfile.username}</strong> and verified invoice <strong>{invoice.invoice_number}</strong>.
