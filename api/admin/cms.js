@@ -35,6 +35,46 @@ async function saveFallbackSections(sections) {
   }
 }
 
+async function getPlanOrdersFromSettings() {
+  try {
+    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').eq('id', 1).single();
+    return data?.social_links?.__plan_orders || {};
+  } catch {
+    return {};
+  }
+}
+
+async function savePlanOrderToSettings(planId, order) {
+  try {
+    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').eq('id', 1).single();
+    const existingSocial = data?.social_links || {};
+    const planOrders = { ...(existingSocial.__plan_orders || {}), [planId]: Number(order) || 1 };
+    await supabaseAdmin.from('gym_settings').update({
+      social_links: { ...existingSocial, __plan_orders: planOrders }
+    }).eq('id', 1);
+    return true;
+  } catch (err) {
+    console.error('Save plan order fallback error:', err);
+    return false;
+  }
+}
+
+async function removePlanOrderFromSettings(planId) {
+  try {
+    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').eq('id', 1).single();
+    const existingSocial = data?.social_links || {};
+    const planOrders = { ...(existingSocial.__plan_orders || {}) };
+    delete planOrders[planId];
+    await supabaseAdmin.from('gym_settings').update({
+      social_links: { ...existingSocial, __plan_orders: planOrders }
+    }).eq('id', 1);
+    return true;
+  } catch (err) {
+    console.error('Remove plan order fallback error:', err);
+    return false;
+  }
+}
+
 // -------------------------------------------------------------
 // 1. PLANS HANDLER
 // -------------------------------------------------------------
@@ -52,7 +92,14 @@ async function handlePlans(req, res) {
         return sendJson(res, 500, { error: error.message });
       }
 
-      const sortedPlans = (data || []).sort((a, b) => {
+      const planOrders = await getPlanOrdersFromSettings();
+
+      const sortedPlans = (data || []).map(p => {
+        const order = (p.display_order !== undefined && p.display_order !== null)
+          ? Number(p.display_order)
+          : (planOrders[p.id] !== undefined ? Number(planOrders[p.id]) : null);
+        return { ...p, display_order: order };
+      }).sort((a, b) => {
         const orderA = a.display_order ?? 99;
         const orderB = b.display_order ?? 99;
         if (orderA !== orderB) return orderA - orderB;
@@ -88,6 +135,8 @@ async function handlePlans(req, res) {
       }
 
       const planId = generateUUID();
+      const targetOrder = display_order !== undefined && display_order !== null ? Number(display_order) || 1 : 1;
+
       const planRow = {
         id: planId,
         name: String(name).trim().toUpperCase(),
@@ -100,23 +149,41 @@ async function handlePlans(req, res) {
         features: Array.isArray(features) ? features : [],
         active: Boolean(active),
         featured: Boolean(featured),
-        display_order: Number(display_order) || 1,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
+        created_at: new Date().toISOString()
       };
 
-      const { data, error } = await supabaseAdmin
+      // Attempt insert with display_order
+      let insertPayload = { ...planRow, display_order: targetOrder };
+      let { data, error } = await supabaseAdmin
         .from('membership_plans')
-        .insert([planRow])
+        .insert([insertPayload])
         .select();
+
+      // Resilience: If display_order or schema cache error occurs, fallback to clean insert
+      if (error && (String(error.message).includes('display_order') || error.code === 'PGRST204')) {
+        const retry = await supabaseAdmin
+          .from('membership_plans')
+          .insert([planRow])
+          .select();
+        data = retry.data;
+        error = retry.error;
+        if (!error) {
+          await savePlanOrderToSettings(planId, targetOrder);
+        }
+      }
 
       if (error) {
         return sendJson(res, 500, { error: `Failed to insert plan: ${error.message}` });
       }
 
+      const inserted = data && data.length > 0 ? data[0] : planRow;
+      if (inserted.display_order === undefined || inserted.display_order === null) {
+        inserted.display_order = targetOrder;
+      }
+
       return sendJson(res, 201, {
         success: true,
-        plan: data && data.length > 0 ? data[0] : planRow
+        plan: inserted
       });
     } catch (err) {
       return sendJson(res, 500, { error: 'Internal server error creating plan.' });
@@ -138,22 +205,49 @@ async function handlePlans(req, res) {
       if (sanitizedUpdates.amount !== undefined) sanitizedUpdates.amount = Math.max(0, Number(sanitizedUpdates.amount) || 0);
       if (sanitizedUpdates.duration_months !== undefined) sanitizedUpdates.duration_months = Math.max(0, Number(sanitizedUpdates.duration_months) || 0);
       if (sanitizedUpdates.tag !== undefined) sanitizedUpdates.tag = String(sanitizedUpdates.tag || '').trim();
-      if (sanitizedUpdates.display_order !== undefined) sanitizedUpdates.display_order = Number(sanitizedUpdates.display_order) || 1;
-      sanitizedUpdates.updated_at = new Date().toISOString();
+      
+      const targetOrder = sanitizedUpdates.display_order !== undefined && sanitizedUpdates.display_order !== null
+        ? Number(sanitizedUpdates.display_order) || 1
+        : null;
 
-      const { data, error } = await supabaseAdmin
+      if (targetOrder !== null) {
+        sanitizedUpdates.display_order = targetOrder;
+      }
+      // Remove updated_at if not in table to avoid PGRST204
+      delete sanitizedUpdates.updated_at;
+
+      let { data, error } = await supabaseAdmin
         .from('membership_plans')
         .update(sanitizedUpdates)
         .eq('id', id)
         .select();
 
+      if (error && (String(error.message).includes('display_order') || error.code === 'PGRST204')) {
+        delete sanitizedUpdates.display_order;
+        const retry = await supabaseAdmin
+          .from('membership_plans')
+          .update(sanitizedUpdates)
+          .eq('id', id)
+          .select();
+        data = retry.data;
+        error = retry.error;
+        if (!error && targetOrder !== null) {
+          await savePlanOrderToSettings(id, targetOrder);
+        }
+      }
+
       if (error) {
         return sendJson(res, 500, { error: `Failed to update plan: ${error.message}` });
       }
 
+      const updatedPlan = data && data.length > 0 ? data[0] : { id, ...sanitizedUpdates };
+      if (targetOrder !== null && (updatedPlan.display_order === undefined || updatedPlan.display_order === null)) {
+        updatedPlan.display_order = targetOrder;
+      }
+
       return sendJson(res, 200, {
         success: true,
-        plan: data && data.length > 0 ? data[0] : { id, ...sanitizedUpdates }
+        plan: updatedPlan
       });
     } catch (err) {
       return sendJson(res, 500, { error: 'Internal server error updating plan.' });
@@ -178,6 +272,8 @@ async function handlePlans(req, res) {
       if (error) {
         return sendJson(res, 500, { error: `Failed to delete plan: ${error.message}` });
       }
+
+      await removePlanOrderFromSettings(id);
 
       return sendJson(res, 200, { success: true, deletedId: id });
     } catch (err) {
