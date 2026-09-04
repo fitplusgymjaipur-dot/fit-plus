@@ -355,9 +355,10 @@ export default async function handler(req, res) {
   if (req.method === 'PATCH') {
     try {
       const body = await parseBody(req);
-      const { id, avatar_url, avatarUrl, fullName, full_name, mobile } = body;
+      const { id, userId, avatar_url, avatarUrl, fullName, full_name, mobile } = body;
+      const memberId = id || userId;
 
-      if (!id) {
+      if (!memberId) {
         return sendJson(res, 400, { error: 'Member ID is required.' });
       }
 
@@ -377,7 +378,7 @@ export default async function handler(req, res) {
         const { data: existingProf } = await supabaseAdmin
           .from('profiles')
           .select('avatar_url')
-          .eq('id', id)
+          .eq('id', memberId)
           .limit(1);
 
         const oldAvatar = existingProf && existingProf.length > 0 ? existingProf[0].avatar_url : null;
@@ -397,7 +398,7 @@ export default async function handler(req, res) {
       const { data, error } = await supabaseAdmin
         .from('profiles')
         .update(updates)
-        .eq('id', id)
+        .eq('id', memberId)
         .select('id, full_name, mobile, username, role, is_active, avatar_url, journey_start_date, created_at, updated_at');
 
       if (error) {

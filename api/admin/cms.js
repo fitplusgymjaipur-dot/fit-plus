@@ -513,7 +513,7 @@ export default async function handler(req, res) {
   if (type === 'upload') {
     return handleUpload(req, res);
   }
-  if (type === 'sections' || type === 'homepage-sections') {
+  if (type === 'sections' || type === 'homepage-sections' || type === 'homepage_sections') {
     return handleSections(req, res);
   }
   return handlePlans(req, res);
