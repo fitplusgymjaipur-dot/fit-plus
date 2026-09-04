@@ -1,8 +1,18 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ArrowRight, Flame } from 'lucide-react';
 import Card3D from '../common/Card3D';
+import { GymStore } from '../../lib/storage.js';
 
 export default function Hero({ navigate }) {
+  const [todayHours, setTodayHours] = useState(() => GymStore.getTodayOperatingHours());
+
+  useEffect(() => {
+    const unsubscribe = GymStore.subscribe(() => {
+      setTodayHours(GymStore.getTodayOperatingHours());
+    });
+    return unsubscribe;
+  }, []);
+
   const scrollToMemberships = () => {
     const el = document.getElementById('memberships');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -32,8 +42,24 @@ export default function Hero({ navigate }) {
           </div>
 
           <div className="hero-badge">
-            <span className="live-dot" />
-            <span>Open today · 5:30 AM – 10:30 PM</span>
+            {todayHours.isClosed ? (
+              <>
+                <span
+                  className="live-dot"
+                  style={{ background: '#ff4444', boxShadow: '0 0 10px rgba(255, 68, 68, 0.6)' }}
+                />
+                <span className="text-red-300 font-semibold">
+                  {todayHours.dayName.toUpperCase()} · CLOSED / HOLIDAY
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="live-dot" />
+                <span>
+                  OPENS TODAY · {todayHours.morningText} | {todayHours.eveningText}
+                </span>
+              </>
+            )}
           </div>
         </div>
 

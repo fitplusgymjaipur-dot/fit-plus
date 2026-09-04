@@ -26,7 +26,7 @@ const facilities = [
   {
     icon: Clock3,
     title: 'Hours That Work For You',
-    description: 'Open Monday through Saturday from 5:30 AM to 10:30 PM, accommodating early risers and late workers alike.'
+    description: 'Dynamic morning and evening operational slots accommodating early risers and late sessions alike.'
   },
   {
     icon: ShieldCheck,

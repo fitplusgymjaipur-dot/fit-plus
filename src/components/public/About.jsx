@@ -36,8 +36,8 @@ export default function About() {
           <div className="about-feature-item">
             <span className="feature-marker">✦</span>
             <div>
-              <strong>Extended Training Window</strong>
-              <p>Train on your terms from 5:30 AM early mornings to 10:30 PM late sessions.</p>
+              <strong>Dedicated Morning & Evening Sessions</strong>
+              <p>Train on your terms with structured morning and evening windows accommodating your daily routine.</p>
             </div>
           </div>
         </div>

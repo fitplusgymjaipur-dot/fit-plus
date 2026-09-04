@@ -14,8 +14,98 @@ export const STANDARD_PLAN_BENEFITS = [
   'Fitness Support'
 ];
 
+export const DEFAULT_WEEKLY_HOURS = {
+  monday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
+  tuesday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
+  wednesday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
+  thursday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
+  friday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
+  saturday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
+  sunday: { morning: { open: '06:00', close: '10:00', enabled: false }, evening: { open: '17:30', close: '22:30', enabled: false }, closed: true }
+};
+
+export function formatTime24to12(timeStr) {
+  if (!timeStr) return '';
+  const parts = String(timeStr).split(':');
+  if (parts.length < 2) return timeStr;
+  let h = parseInt(parts[0], 10);
+  const m = parts[1];
+  if (isNaN(h)) return timeStr;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m} ${ampm}`;
+}
+
+export function getTodayOperatingHours(settingsOrHours) {
+  let weekly = null;
+  if (settingsOrHours && settingsOrHours.monday) {
+    weekly = settingsOrHours;
+  } else if (settingsOrHours?.weekly_hours) {
+    weekly = settingsOrHours.weekly_hours;
+  }
+  if (!weekly) {
+    weekly = DEFAULT_WEEKLY_HOURS;
+  }
+
+  // Determine current day of week in Indian Standard Time (Asia/Kolkata)
+  const now = new Date();
+  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  let dayKey = 'monday';
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' });
+    dayKey = formatter.format(now).toLowerCase();
+  } catch {
+    dayKey = dayNames[now.getDay()];
+  }
+
+  const daySched = weekly[dayKey] || { closed: dayKey === 'sunday' };
+  const capitalizedDay = dayKey.charAt(0).toUpperCase() + dayKey.slice(1);
+
+  if (daySched.closed || (dayKey === 'sunday' && daySched.closed !== false)) {
+    return {
+      isClosed: true,
+      dayKey,
+      dayName: capitalizedDay,
+      statusText: 'CLOSED / HOLIDAY',
+      morningText: 'Closed',
+      eveningText: 'Closed',
+      badgeText: `${capitalizedDay} · Closed / Holiday`,
+      summary: `${capitalizedDay}: Closed / Holiday`
+    };
+  }
+
+  const mOpen = formatTime24to12(daySched.morning?.start || daySched.morning?.open || '06:00');
+  const mClose = formatTime24to12(daySched.morning?.end || daySched.morning?.close || '11:00');
+  const eOpen = formatTime24to12(daySched.evening?.start || daySched.evening?.open || '17:00');
+  const eClose = formatTime24to12(daySched.evening?.end || daySched.evening?.close || '22:00');
+
+  const morningSlot = daySched.morning?.enabled !== false ? `${mOpen} – ${mClose}` : 'Closed';
+  const eveningSlot = daySched.evening?.enabled !== false ? `${eOpen} – ${eClose}` : 'Closed';
+
+  let summary = '';
+  if (morningSlot !== 'Closed' && eveningSlot !== 'Closed') {
+    summary = `Morning: ${morningSlot} · Evening: ${eveningSlot}`;
+  } else if (morningSlot !== 'Closed') {
+    summary = `Morning: ${morningSlot}`;
+  } else if (eveningSlot !== 'Closed') {
+    summary = `Evening: ${eveningSlot}`;
+  } else {
+    summary = 'Closed';
+  }
+
+  return {
+    isClosed: summary === 'Closed',
+    dayKey,
+    dayName: capitalizedDay,
+    statusText: 'OPEN TODAY',
+    morningText: morningSlot,
+    eveningText: eveningSlot,
+    badgeText: `Open today · ${summary}`,
+    summary
+  };
+}
+
 // Initial baseline seed state
-// Initial baseline seed state (Strictly NO hardcoded demo members in production)
 const INITIAL_DATA = {
   profiles: [
     {
@@ -36,11 +126,12 @@ const INITIAL_DATA = {
       amount: 1000,
       discount_amount: 200,
       duration_months: 1,
-      tag: 'STANDARD',
+      tag: 'Best for everyday athletes',
       description: 'Ideal for establishing routine with complete gym privileges for 30 days.',
       features: [...STANDARD_PLAN_BENEFITS],
       active: true,
-      featured: false
+      featured: false,
+      display_order: 1
     },
     {
       id: 'plan-2',
@@ -53,7 +144,8 @@ const INITIAL_DATA = {
       description: 'Our most popular quarterly commitment for real conditioning and lasting momentum.',
       features: [...STANDARD_PLAN_BENEFITS],
       active: true,
-      featured: true
+      featured: true,
+      display_order: 2
     },
     {
       id: 'plan-3',
@@ -66,7 +158,8 @@ const INITIAL_DATA = {
       description: 'Half-year dedicated transformation with comprehensive training access.',
       features: [...STANDARD_PLAN_BENEFITS],
       active: true,
-      featured: false
+      featured: false,
+      display_order: 3
     },
     {
       id: 'plan-4',
@@ -79,7 +172,8 @@ const INITIAL_DATA = {
       description: 'Tailored specifically around your timeline, conditioning targets, and schedule.',
       features: [...STANDARD_PLAN_BENEFITS],
       active: true,
-      featured: false
+      featured: false,
+      display_order: 4
     }
   ],
   memberships: [],
@@ -90,16 +184,39 @@ const INITIAL_DATA = {
   milestones_celebrated: {},
   settings: {
     gym_name: 'Fit Plus Gym',
-    phone: '+91 99999 99999',
-    whatsapp: '919999999999',
+    owner_name: 'Gym Owner',
+    phone: '+91 9257688282',
+    whatsapp: '919257688282',
     email: 'contact@fitplusgym.com',
     address: 'Fit Plus Gym · Elite Sports District',
-    opening_hours: '5:30 AM – 10:30 PM',
+    opening_hours: 'Morning: 6:00 AM – 10:00 AM · Evening: 5:30 PM – 10:30 PM',
+    sunday_status: 'closed',
+    currency: '₹',
     reminder_days_threshold: 7,
     pending_payment_reminder_days: 5,
     member_announcement: 'Welcome to Fit Plus! Training floor is active. Check in daily to build your streak and reach Champion!',
-    announcement_active: true
+    announcement_active: true,
+    weekly_hours: { ...DEFAULT_WEEKLY_HOURS },
+    homepage_splash: {
+      enabled: false,
+      image_url: '',
+      headline: 'Welcome to Fit Plus Gym',
+      subtitle: 'Transform your routine with disciplined momentum.',
+      duration_seconds: 7,
+      button_text: 'Explore Memberships',
+      button_url: '#memberships'
+    },
+    member_splash: {
+      enabled: false,
+      image_url: '',
+      headline: 'Daily Focus: Push Your Limits',
+      subtitle: 'Every check-in brings you closer to Champion status.',
+      duration_seconds: 7,
+      button_text: 'View Journey',
+      button_url: '#journey'
+    }
   },
+  homepage_sections: [],
   notifications: [],
   member_splashes: [],
   invoice_counter: 1
@@ -177,6 +294,9 @@ export const GymStore = {
           }
           if (json.data.settings) {
             data.settings = { ...data.settings, ...json.data.settings };
+          }
+          if (json.data.homepage_sections) {
+            data.homepage_sections = json.data.homepage_sections;
           }
           data.notifications = json.data.notifications || [];
           data.member_splashes = json.data.splashes || [];
@@ -322,11 +442,23 @@ export const GymStore = {
 
   // 2. Plans
   getPlans() {
-    return getLocalData().plans.filter(p => p.active !== false);
+    const plans = getLocalData().plans.filter(p => p.active !== false);
+    return plans.sort((a, b) => {
+      const ordA = a.display_order ?? 99;
+      const ordB = b.display_order ?? 99;
+      if (ordA !== ordB) return ordA - ordB;
+      return Number(a.amount || 0) - Number(b.amount || 0);
+    });
   },
 
   getAllPlans() {
-    return getLocalData().plans;
+    const plans = [...getLocalData().plans];
+    return plans.sort((a, b) => {
+      const ordA = a.display_order ?? 99;
+      const ordB = b.display_order ?? 99;
+      if (ordA !== ordB) return ordA - ordB;
+      return Number(a.amount || 0) - Number(b.amount || 0);
+    });
   },
 
   updatePlan(id, updates) {
@@ -342,6 +474,15 @@ export const GymStore = {
       return p;
     });
     saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/plans', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...updates })
+      }).catch(err => console.warn('updatePlan backend sync error:', err));
+    }
+
     return data.plans;
   },
 
@@ -349,20 +490,30 @@ export const GymStore = {
     const data = getLocalData();
     const cleanFeatures = (plan.features || STANDARD_PLAN_BENEFITS).filter(f => !f.toLowerCase().includes('locker'));
     const newPlan = {
-      id: generateUUID(),
+      id: plan.id || generateUUID(),
       name: (plan.name || 'NEW PLAN').trim().toUpperCase(),
       original_amount: Number(plan.original_amount || plan.amount || 0),
       amount: Number(plan.amount || 0),
       discount_amount: Number(plan.discount_amount || 0),
       duration_months: Number(plan.duration_months || 1),
-      tag: (plan.tag || 'STANDARD').trim().toUpperCase(),
+      tag: (plan.tag || 'Best for everyday athletes').trim().toUpperCase(),
       description: (plan.description || 'Full training floor privileges.').trim(),
       features: cleanFeatures.length > 0 ? cleanFeatures : [...STANDARD_PLAN_BENEFITS],
       active: plan.active !== false,
-      featured: Boolean(plan.featured)
+      featured: Boolean(plan.featured),
+      display_order: Number(plan.display_order) || 1
     };
     data.plans.push(newPlan);
     saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newPlan)
+      }).catch(err => console.warn('addPlan backend sync error:', err));
+    }
+
     return newPlan;
   },
 
@@ -370,7 +521,92 @@ export const GymStore = {
     const data = getLocalData();
     data.plans = data.plans.filter(p => p.id !== id);
     saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/plans', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      }).catch(err => console.warn('deletePlan backend sync error:', err));
+    }
+
     return data.plans;
+  },
+
+  // 3. Homepage Custom Sections
+  getHomepageSections() {
+    const sections = getLocalData().homepage_sections || [];
+    return sections.filter(s => s.is_active !== false).sort((a, b) => (a.display_order ?? 2) - (b.display_order ?? 2));
+  },
+
+  getAllHomepageSections() {
+    const sections = getLocalData().homepage_sections || [];
+    return [...sections].sort((a, b) => (a.display_order ?? 2) - (b.display_order ?? 2));
+  },
+
+  addHomepageSection(sec) {
+    const data = getLocalData();
+    if (!data.homepage_sections) data.homepage_sections = [];
+    const newSec = { id: sec.id || generateUUID(), ...sec };
+    data.homepage_sections.push(newSec);
+    saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/homepage-sections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newSec)
+      }).catch(err => console.warn('addHomepageSection backend sync error:', err));
+    }
+
+    return newSec;
+  },
+
+  updateHomepageSection(id, updates) {
+    const data = getLocalData();
+    data.homepage_sections = (data.homepage_sections || []).map(s => s.id === id ? { ...s, ...updates } : s);
+    saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/homepage-sections', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...updates })
+      }).catch(err => console.warn('updateHomepageSection backend sync error:', err));
+    }
+
+    return data.homepage_sections;
+  },
+
+  deleteHomepageSection(id) {
+    const data = getLocalData();
+    data.homepage_sections = (data.homepage_sections || []).filter(s => s.id !== id);
+    saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/homepage-sections', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      }).catch(err => console.warn('deleteHomepageSection backend sync error:', err));
+    }
+
+    return data.homepage_sections;
+  },
+
+  // 4. Dynamic Operating Hours Helpers
+  getTodayOperatingHours() {
+    const settings = this.getSettings();
+    return getTodayOperatingHours(settings);
+  },
+
+  getOpeningHoursSummary() {
+    const settings = this.getSettings();
+    const today = this.getTodayOperatingHours();
+    if (today && !today.isClosed) {
+      return `Morning: ${today.morningText} · Evening: ${today.eveningText} (Mon – Sat)`;
+    }
+    return settings.opening_hours || 'Morning: 6:00 AM – 10:00 AM · Evening: 5:30 PM – 10:30 PM (Mon – Sat)';
   },
 
   // 3. Enquiries (Public Website)

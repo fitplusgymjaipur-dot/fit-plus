@@ -7,10 +7,12 @@ import EnquiryModal from './EnquiryModal.jsx';
 export default function Pricing() {
   const [plans, setPlans] = useState(() => GymStore.getPlans());
   const [selectedPlan, setSelectedPlan] = useState(null);
+  const [currencySymbol, setCurrencySymbol] = useState(() => GymStore.getSettings().currency || '₹');
 
   useEffect(() => {
     const unsubscribe = GymStore.subscribe(() => {
       setPlans(GymStore.getPlans());
+      setCurrencySymbol(GymStore.getSettings().currency || '₹');
     });
     return unsubscribe;
   }, []);
@@ -34,7 +36,7 @@ export default function Pricing() {
             <Card3D key={plan.id || idx} maxTilt={8} className="pricing-card-3d">
               <article className={`pricing-card ${isFeatured ? 'pricing-card-featured' : ''}`}>
                 <div className="plan-tag">
-                  {plan.tag || (isFeatured ? 'MOST POPULAR' : 'STANDARD')}
+                  {plan.tag || (isFeatured ? 'MOST POPULAR' : 'Best for everyday athletes')}
                 </div>
 
                 <h3 className="plan-name">{plan.name}</h3>
@@ -42,7 +44,7 @@ export default function Pricing() {
                 <div className="plan-price-block">
                   {plan.amount > 0 ? (
                     <>
-                      <span className="plan-currency">₹</span>
+                      <span className="plan-currency">{currencySymbol}</span>
                       <strong className="plan-amount">{Number(plan.amount).toLocaleString('en-IN')}</strong>
                       <span className="plan-period">/ {plan.duration_months} Month{plan.duration_months > 1 ? 's' : ''}</span>
                     </>

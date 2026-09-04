@@ -1,10 +1,19 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Phone, MessageCircle, Mail, MapPin, Clock } from 'lucide-react';
 import { GymStore } from '../../lib/storage';
 import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp';
 
 export default function Contact() {
-  const settings = GymStore.getSettings();
+  const [settings, setSettings] = useState(() => GymStore.getSettings());
+  const [hoursSummary, setHoursSummary] = useState(() => GymStore.getOpeningHoursSummary());
+
+  useEffect(() => {
+    const unsubscribe = GymStore.subscribe(() => {
+      setSettings(GymStore.getSettings());
+      setHoursSummary(GymStore.getOpeningHoursSummary());
+    });
+    return unsubscribe;
+  }, []);
 
   return (
     <section className="contact-section" id="contact">
@@ -34,8 +43,10 @@ export default function Contact() {
             <Clock className="contact-icon" size={20} />
             <div>
               <span className="contact-label">Opening Hours</span>
-              <strong className="contact-value">{settings.opening_hours || '5:30 AM – 10:30 PM'}</strong>
-              <small className="contact-sub">Monday through Saturday (Sunday rest day)</small>
+              <strong className="contact-value">{hoursSummary}</strong>
+              <small className="contact-sub">
+                {settings.sunday_status === 'closed' ? 'Monday through Saturday (Sunday rest day)' : 'Open all 7 days'}
+              </small>
             </div>
           </div>
 

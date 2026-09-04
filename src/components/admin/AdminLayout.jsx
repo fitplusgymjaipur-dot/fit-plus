@@ -14,7 +14,8 @@ import {
   Menu,
   X,
   CreditCard,
-  Loader2
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 import { AuthService } from '../../lib/auth.js';
 import { GymStore } from '../../lib/storage.js';
@@ -27,6 +28,7 @@ import AdminInvoices from './AdminInvoices.jsx';
 import AdminAttendance from './AdminAttendance.jsx';
 import AdminEnquiries from './AdminEnquiries.jsx';
 import AdminPlans from './AdminPlans.jsx';
+import AdminHomepageContent from './AdminHomepageContent.jsx';
 import AdminSettings from './AdminSettings.jsx';
 import AddMemberModal from './AddMemberModal.jsx';
 import MemberDetailModal from './MemberDetailModal.jsx';
@@ -42,6 +44,7 @@ const NAV_ITEMS = [
   { id: 'Attendance', label: 'Attendance', icon: Activity },
   { id: 'Enquiries', label: 'Enquiries', icon: MessageCircle },
   { id: 'Plans', label: 'Plans', icon: CreditCard },
+  { id: 'Homepage CMS', label: 'Homepage CMS', icon: Sparkles },
   { id: 'Settings', label: 'Settings', icon: Settings }
 ];
 
@@ -181,6 +184,7 @@ export default function AdminLayout({ navigate }) {
             <AdminEnquiries onConvertToMember={handleConvertToMember} />
           )}
           {activeTab === 'Plans' && <AdminPlans />}
+          {activeTab === 'Homepage CMS' && <AdminHomepageContent />}
           {activeTab === 'Settings' && <AdminSettings />}
         </main>
       </div>

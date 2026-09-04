@@ -20,6 +20,8 @@ import Gallery from './components/public/Gallery.jsx';
 import Contact from './components/public/Contact.jsx';
 import Footer from './components/public/Footer.jsx';
 import PublicInvoicePage from './components/public/PublicInvoicePage.jsx';
+import CustomSection from './components/public/CustomSection.jsx';
+import PublicSplashModal from './components/modals/PublicSplashModal.jsx';
 
 // Auth Components
 import MemberLogin from './components/auth/MemberLogin.jsx';
@@ -57,6 +59,16 @@ function determineInitialView() {
 function App() {
   const [session, setSession] = useState(() => AuthService.getSession());
   const [currentView, setCurrentView] = useState(determineInitialView);
+  const [customSections, setCustomSections] = useState(() => GymStore.getHomepageSections());
+  const [publicSplash, setPublicSplash] = useState(() => GymStore.getSettings().homepage_splash);
+  const [showSplash, setShowSplash] = useState(() => {
+    try {
+      return !sessionStorage.getItem('fitplus_public_splash_seen');
+    } catch {
+      return false;
+    }
+  });
+
   const [showIntro, setShowIntro] = useState(() => {
     try {
       const seen = sessionStorage.getItem('fitplus_intro_shown');
@@ -71,13 +83,22 @@ function App() {
   // Subscribe reactively to AuthService changes across the app & initialize backend store
   useEffect(() => {
     GymStore.init();
-    const unsubscribe = AuthService.subscribe((newSession) => {
+    const unsubscribeAuth = AuthService.subscribe((newSession) => {
       setSession(newSession);
       if (newSession?.userId && newSession.role === 'member') {
         GymStore.fetchMemberData(newSession.userId);
       }
     });
-    return unsubscribe;
+
+    const unsubscribeStore = GymStore.subscribe(() => {
+      setCustomSections(GymStore.getHomepageSections());
+      setPublicSplash(GymStore.getSettings().homepage_splash);
+    });
+
+    return () => {
+      unsubscribeAuth();
+      unsubscribeStore();
+    };
   }, []);
 
   const navigate = useCallback((view, replace = false) => {
@@ -205,20 +226,49 @@ function App() {
     );
   }
 
+  // Custom section position renderer
+  const renderSectionsAt = (slot) => {
+    return (customSections || [])
+      .filter((s) => {
+        if (slot === 6) return (Number(s.display_order) || 2) >= 6;
+        return (Number(s.display_order) || 2) === slot;
+      })
+      .map((sec) => <CustomSection key={sec.id} section={sec} />);
+  };
+
   // 6. Default: Public Website Experience
   return (
     <div className="public-app-shell">
       <Navbar navigate={navigate} currentView={currentView} />
       <main>
         <Hero navigate={navigate} />
+        {renderSectionsAt(1)}
         <About />
+        {renderSectionsAt(2)}
         <Facilities />
+        {renderSectionsAt(3)}
         <Pricing />
+        {renderSectionsAt(4)}
         <Gallery />
+        {renderSectionsAt(5)}
         <Contact />
+        {renderSectionsAt(6)}
       </main>
       <Footer navigate={navigate} />
       <FloatingContact />
+
+      {/* Public Homepage Promotional Splash Modal */}
+      {showSplash && publicSplash?.active && (
+        <PublicSplashModal
+          splash={publicSplash}
+          onClose={() => {
+            try {
+              sessionStorage.setItem('fitplus_public_splash_seen', 'true');
+            } catch {}
+            setShowSplash(false);
+          }}
+        />
+      )}
     </div>
   );
 }

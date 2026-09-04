@@ -51,7 +51,8 @@ export default async function handler(req, res) {
         { data: settings },
         { data: notifications },
         { data: splashes },
-        { data: enquiries }
+        { data: enquiries },
+        { data: homepageSections }
       ] = await Promise.all([
         supabaseAdmin.from('profiles').select('id, full_name, mobile, username, role, is_active, journey_start_date, created_at').order('created_at', { ascending: false }),
         supabaseAdmin.from('memberships').select('*').order('created_at', { ascending: false }),
@@ -62,8 +63,27 @@ export default async function handler(req, res) {
         supabaseAdmin.from('gym_settings').select('*').limit(1),
         supabaseAdmin.from('notifications').select('*').order('created_at', { ascending: false }),
         supabaseAdmin.from('member_splashes').select('*').order('created_at', { ascending: false }),
-        supabaseAdmin.from('membership_enquiries').select('*').order('created_at', { ascending: false })
+        supabaseAdmin.from('membership_enquiries').select('*').order('created_at', { ascending: false }),
+        supabaseAdmin.from('homepage_sections').select('*').order('display_order', { ascending: true }).then(r => r, () => ({ data: [] }))
       ]);
+
+      const rawSettings = settings && settings.length > 0 ? settings[0] : null;
+      const extended = rawSettings?.social_links?.__extended_cms || {};
+      const fallbackSections = rawSettings?.social_links?.__homepage_sections || [];
+
+      const mergedSettings = rawSettings ? {
+        ...rawSettings,
+        owner_name: rawSettings.owner_name || extended.owner_name || 'Gym Owner',
+        currency: rawSettings.currency || extended.currency || '₹',
+        sunday_status: rawSettings.sunday_status || extended.sunday_status || 'closed',
+        weekly_hours: rawSettings.weekly_hours || extended.weekly_hours || null,
+        homepage_splash: rawSettings.homepage_splash || extended.homepage_splash || null,
+        member_splash: rawSettings.member_splash || extended.member_splash || null
+      } : null;
+
+      const finalSections = (homepageSections && homepageSections.length > 0)
+        ? homepageSections
+        : fallbackSections;
 
       return sendJson(res, 200, {
         success: true,
@@ -74,10 +94,11 @@ export default async function handler(req, res) {
           payments: payments || [],
           attendance: attendance || [],
           plans: plans || [],
-          settings: settings && settings.length > 0 ? settings[0] : null,
+          settings: mergedSettings,
           notifications: notifications || [],
           splashes: splashes || [],
-          enquiries: enquiries || []
+          enquiries: enquiries || [],
+          homepage_sections: finalSections || []
         }
       });
     } catch (err) {

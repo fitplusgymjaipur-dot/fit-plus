@@ -1,25 +1,28 @@
-﻿import React, { useState, useEffect } from 'react';
-import { X, Dumbbell, Sparkles, MessageCircle, AlertCircle, RefreshCw, CreditCard } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Dumbbell, Sparkles, AlertCircle, RefreshCw, CreditCard } from 'lucide-react';
 
 export default function MemberSplashModal({ splash, onClose }) {
   const [fading, setFading] = useState(false);
 
+  const durationSec = Number(splash?.duration) || 7;
+  const durationMs = durationSec * 1000;
+
   useEffect(() => {
-    // 1. Auto-fade begins at 9.5s
+    // 1. Auto-fade begins 500ms before close
     const fadeTimer = setTimeout(() => {
       setFading(true);
-    }, 9500);
+    }, Math.max(durationMs - 500, 1000));
 
-    // 2. Unmounts / closes at 10.0s
+    // 2. Unmounts / closes at durationMs
     const closeTimer = setTimeout(() => {
       onClose();
-    }, 10000);
+    }, durationMs);
 
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(closeTimer);
     };
-  }, [onClose]);
+  }, [durationMs, onClose]);
 
   if (!splash) return null;
 
@@ -27,17 +30,17 @@ export default function MemberSplashModal({ splash, onClose }) {
     switch (type) {
       case 'renewal':
       case 'renewal_confirmation':
-        return <RefreshCw size={40} className="text-green" />;
+        return <RefreshCw size={36} className="text-green" />;
       case 'payment':
       case 'payment_reminder':
-        return <CreditCard size={40} className="text-orange" />;
+        return <CreditCard size={36} className="text-orange" />;
       case 'expiry':
       case 'expired':
-        return <AlertCircle size={40} className="text-red" />;
+        return <AlertCircle size={36} className="text-red" />;
       case 'welcome':
-        return <Sparkles size={40} className="text-green" />;
+        return <Sparkles size={36} className="text-green" />;
       default:
-        return <Dumbbell size={40} className="text-green" />;
+        return <Dumbbell size={36} className="text-green" />;
     }
   };
 
@@ -49,6 +52,13 @@ export default function MemberSplashModal({ splash, onClose }) {
       <div
         className={`modal-card member-splash-card ${fading ? 'scale-out' : 'scale-in'}`}
         onClick={(e) => e.stopPropagation()}
+        style={{
+          background: '#111411',
+          border: '2px solid #a6ff43',
+          borderRadius: '20px',
+          boxShadow: '0 0 50px rgba(166, 255, 67, 0.2), 0 25px 60px rgba(0, 0, 0, 0.95)',
+          overflow: 'hidden'
+        }}
       >
         {/* Large Visible Close Button at Top */}
         <button
@@ -57,11 +67,24 @@ export default function MemberSplashModal({ splash, onClose }) {
           onClick={onClose}
           aria-label="Close Announcement"
           title="Close (X)"
+          style={{ position: 'absolute', top: '14px', right: '14px', zIndex: 30 }}
         >
-          <X size={26} />
+          <X size={24} />
         </button>
 
-        <div className="splash-content-body text-center">
+        {/* Optional Splash Hero Image */}
+        {splash.image_url && (
+          <div className="relative w-full h-44 bg-black/60 overflow-hidden">
+            <img
+              src={splash.image_url}
+              alt="Announcement"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#111411] via-transparent to-transparent pointer-events-none" />
+          </div>
+        )}
+
+        <div className="splash-content-body text-center p-6">
           {/* Gym Branding */}
           <div className="splash-brand-badge mb-3">
             <span className="eyebrow text-green tracking-widest font-black">
@@ -69,20 +92,21 @@ export default function MemberSplashModal({ splash, onClose }) {
             </span>
           </div>
 
-          {/* Premium Glowing Icon */}
-          <div className="splash-icon-wrapper mx-auto mb-4">
-            {getIcon(splash.type)}
-          </div>
+          {!splash.image_url && (
+            <div className="splash-icon-wrapper mx-auto mb-4">
+              {getIcon(splash.type)}
+            </div>
+          )}
 
-          {/* Message Title */}
-          <h2 className="splash-title text-white font-black tracking-tight mb-3">
-            {splash.title || 'Official Announcement'}
+          {/* Message Title / Headline */}
+          <h2 className="splash-title text-white font-black tracking-tight mb-3 text-2xl">
+            {splash.title || splash.headline || 'Official Announcement'}
           </h2>
 
-          {/* Message Content */}
-          <div className="splash-message-box p-4 mb-4">
-            <p className="splash-message-text text-base leading-relaxed">
-              {splash.message}
+          {/* Message Content / Subtitle */}
+          <div className="splash-message-box p-4 mb-4 text-left sm:text-center">
+            <p className="splash-message-text text-sm md:text-base leading-relaxed text-white/90">
+              {splash.message || splash.subtitle}
             </p>
           </div>
 
@@ -90,7 +114,7 @@ export default function MemberSplashModal({ splash, onClose }) {
           <div className="splash-actions-row flex justify-center gap-3">
             <button
               type="button"
-              className="btn-primary-sm px-6"
+              className="btn-primary-sm px-6 py-2.5 font-bold"
               onClick={onClose}
             >
               GOT IT
@@ -98,7 +122,10 @@ export default function MemberSplashModal({ splash, onClose }) {
           </div>
 
           <div className="splash-progress-track mt-4">
-            <div className="splash-progress-bar" />
+            <div
+              className="splash-progress-bar"
+              style={{ animationDuration: `${durationSec}s` }}
+            />
           </div>
         </div>
       </div>

@@ -64,16 +64,30 @@ export default function MemberDashboard({ navigate }) {
     const userInvs = GymStore.getUserInvoices(p.id);
     const attendanceLogs = GymStore.getUserAttendance(p.id);
     const userNotifs = GymStore.getUserNotifications(p.id);
-    const splash = GymStore.getActiveMemberSplash(p.id);
-    const streak = calculateStreak(attendanceLogs);
     const gymSettings = GymStore.getSettings();
+    const splash = GymStore.getActiveMemberSplash(p.id);
+    let resolvedSplash = splash;
+    if (!resolvedSplash && gymSettings?.member_splash?.active) {
+      const globalDismissed = sessionStorage.getItem('fitplus_member_global_splash_dismissed');
+      if (!globalDismissed) {
+        resolvedSplash = {
+          id: 'global_member_splash',
+          type: 'general',
+          title: gymSettings.member_splash.headline || 'Official Notice',
+          message: gymSettings.member_splash.subtitle || '',
+          image_url: gymSettings.member_splash.image_url,
+          duration: gymSettings.member_splash.duration || 7
+        };
+      }
+    }
+    const streak = calculateStreak(attendanceLogs);
 
     setProfile(p);
     setMembership(curMem);
     setInvoices(userInvs);
     setAttendance(attendanceLogs);
     setNotifications(userNotifs);
-    setActiveSplash(splash);
+    setActiveSplash(resolvedSplash);
     setStreakData(streak);
     setSettings(gymSettings);
 
@@ -192,8 +206,12 @@ export default function MemberDashboard({ navigate }) {
   const journeyStartDate = profile?.journey_start_date || profile?.created_at || new Date().toISOString();
 
   const handleCloseSplash = () => {
-    if (activeSplash && profile) {
-      GymStore.dismissMemberSplash(activeSplash.id, profile.id);
+    if (activeSplash) {
+      if (activeSplash.id === 'global_member_splash') {
+        sessionStorage.setItem('fitplus_member_global_splash_dismissed', 'true');
+      } else if (profile) {
+        GymStore.dismissMemberSplash(activeSplash.id, profile.id);
+      }
       setActiveSplash(null);
     }
   };

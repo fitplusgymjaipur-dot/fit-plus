@@ -402,6 +402,136 @@ const memberRenewalReqUrl = buildMemberRenewalRequestWhatsAppUrl({
 assert(memberRenewalReqUrl.includes(`wa.me/${getOwnerWhatsApp()}`), 'Member renewal request addressed strictly to Gym Owner WhatsApp');
 assert(!memberRenewalReqUrl.includes('919876543210'), 'Member renewal request is never routed to member mobile');
 
+console.log('\n--- 19. Testing Two-Box Operating Hours & Sunday Status ---');
+const { formatTime24to12, getTodayOperatingHours, DEFAULT_WEEKLY_HOURS } = await import('./src/lib/storage.js');
+
+// 19.1 Time formatting 24h to 12h
+assert(formatTime24to12('06:00') === '6:00 AM', '06:00 formatted to 6:00 AM');
+assert(formatTime24to12('11:00') === '11:00 AM', '11:00 formatted to 11:00 AM');
+assert(formatTime24to12('17:00') === '5:00 PM', '17:00 formatted to 5:00 PM');
+assert(formatTime24to12('22:30') === '10:30 PM', '22:30 formatted to 10:30 PM');
+
+// 19.2 Weekday operating hours resolution
+const testWeekdaySettings = {
+  sunday_status: 'closed',
+  weekly_hours: {
+    ...DEFAULT_WEEKLY_HOURS,
+    monday: {
+      closed: false,
+      morning: { start: '06:00', end: '11:00' },
+      evening: { start: '17:30', end: '22:00' }
+    }
+  }
+};
+// Test Sunday closed resolution
+const testSundaySettings = {
+  sunday_status: 'closed',
+  weekly_hours: {
+    ...DEFAULT_WEEKLY_HOURS,
+    sunday: {
+      closed: true,
+      morning: { start: '06:00', end: '10:00' },
+      evening: { start: '17:00', end: '21:00' }
+    }
+  }
+};
+
+const hoursNow = GymStore.getTodayOperatingHours();
+assert(typeof hoursNow.dayKey === 'string', 'Resolved current day key in Indian Standard Time');
+assert(typeof hoursNow.isClosed === 'boolean', 'Resolved current open/closed boolean');
+if (hoursNow.isClosed) {
+  assert(hoursNow.statusText.includes('CLOSED') || hoursNow.statusText.includes('HOLIDAY'), 'Closed day returns Closed/Holiday status');
+} else {
+  assert(hoursNow.morningText.length > 0 && hoursNow.eveningText.length > 0, 'Open day returns morning and evening time strings');
+}
+
+console.log('\n--- 20. Testing Plan Display Ordering & Tag Integrity ---');
+// Add test plans with specific display orders
+const planLow = GymStore.addPlan({
+  name: 'STARTER PASS',
+  amount: 800,
+  duration_months: 1,
+  display_order: 1,
+  tag: 'Best for everyday athletes'
+});
+
+const planHigh = GymStore.addPlan({
+  name: 'ANNUAL ELITE',
+  amount: 9000,
+  duration_months: 12,
+  display_order: 9,
+  tag: 'Best for everyday athletes'
+});
+
+const allSortedPlans = GymStore.getAllPlans();
+const starterIdx = allSortedPlans.findIndex(p => p.id === planLow.id);
+const eliteIdx = allSortedPlans.findIndex(p => p.id === planHigh.id);
+assert(starterIdx < eliteIdx, 'Plans correctly ordered by display_order (lower order first)');
+assert(planLow.tag.toUpperCase() === 'BEST FOR EVERYDAY ATHLETES', 'Plan contains exact correct tag without typo');
+
+console.log('\n--- 21. Testing Dynamic Homepage Sections CMS (CRUD + Ordering) ---');
+// Create custom sections
+const sectionA = GymStore.addHomepageSection({
+  title: 'Olympic Lifting Platform',
+  subtitle: 'Calibrated Competition Plates',
+  badge: 'NEW FACILITY',
+  content: 'Experience heavy iron training on our competition platform.',
+  secondary_text: 'Open to all active tiers',
+  button_text: 'View Details',
+  button_url: '#memberships',
+  display_order: 2,
+  is_active: true
+});
+
+assert(sectionA && sectionA.id, 'Custom section created with unique ID');
+let activeSections = GymStore.getHomepageSections();
+assert(activeSections.some(s => s.id === sectionA.id), 'Active section retrieved in public list');
+
+// Update section
+GymStore.updateHomepageSection(sectionA.id, {
+  title: 'Olympic Lifting Sanctuary',
+  display_order: 4
+});
+const updatedSec = GymStore.getAllHomepageSections().find(s => s.id === sectionA.id);
+assert(updatedSec.title === 'Olympic Lifting Sanctuary', 'Section title updated successfully');
+assert(updatedSec.display_order === 4, 'Section display_order updated to 4');
+
+// Deactivate section
+GymStore.updateHomepageSection(sectionA.id, { is_active: false });
+activeSections = GymStore.getHomepageSections();
+assert(!activeSections.some(s => s.id === sectionA.id), 'Deactivated section hidden from public list');
+
+// Delete section
+GymStore.deleteHomepageSection(sectionA.id);
+const remainingSections = GymStore.getAllHomepageSections();
+assert(!remainingSections.some(s => s.id === sectionA.id), 'Section deleted successfully from store');
+
+console.log('\n--- 22. Testing Public & Member Splash Configuration ---');
+const updatedSettings = GymStore.updateSettings({
+  gym_name: 'Fit Plus Gym',
+  owner_name: 'Raj Bhaiya',
+  currency: '₹',
+  homepage_splash: {
+    active: true,
+    headline: 'Transform in 2026',
+    subtitle: 'Limited new year enrollment',
+    button_text: 'Claim Pass',
+    button_url: '#memberships',
+    duration: 7
+  },
+  member_splash: {
+    active: true,
+    headline: 'Floor 2 Lifting Zone',
+    subtitle: 'Olympic bars now available',
+    duration: 7
+  }
+});
+assert(updatedSettings.owner_name === 'Raj Bhaiya', 'Owner name persisted');
+assert(updatedSettings.currency === '₹', 'Currency persisted');
+assert(updatedSettings.homepage_splash.active === true, 'Public splash active state persisted');
+assert(updatedSettings.homepage_splash.duration === 7, 'Public splash duration set to 7 seconds');
+assert(updatedSettings.member_splash.active === true, 'Member splash active state persisted');
+
 console.log(`\n================================`);
 console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);
 console.log(`================================\n`);

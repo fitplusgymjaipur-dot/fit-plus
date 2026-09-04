@@ -14,11 +14,12 @@ export default function AdminPlans() {
     name: '',
     amount: 1000,
     duration_months: 1,
-    tag: 'STANDARD',
+    tag: 'Best for everyday athletes',
     description: 'Full training floor privileges.',
     featuresText: STANDARD_PLAN_BENEFITS.join('\n'),
     active: true,
-    featured: false
+    featured: false,
+    display_order: 1
   });
 
   const reload = () => {
@@ -35,6 +36,7 @@ export default function AdminPlans() {
   const handleStartEdit = (plan) => {
     setEditingPlan({
       ...plan,
+      display_order: plan.display_order || 1,
       featuresText: (plan.features || STANDARD_PLAN_BENEFITS).join('\n')
     });
   };
@@ -54,11 +56,12 @@ export default function AdminPlans() {
         name: editingPlan.name.trim().toUpperCase(),
         amount: Number(editingPlan.amount),
         duration_months: Number(editingPlan.duration_months),
-        tag: (editingPlan.tag || 'STANDARD').trim().toUpperCase(),
+        tag: (editingPlan.tag || 'Best for everyday athletes').trim(),
         description: editingPlan.description.trim(),
         features: featArray.length > 0 ? featArray : [...STANDARD_PLAN_BENEFITS],
         active: Boolean(editingPlan.active),
-        featured: Boolean(editingPlan.featured)
+        featured: Boolean(editingPlan.featured),
+        display_order: Number(editingPlan.display_order) || 1
       });
 
       setEditingPlan(null);
@@ -90,11 +93,12 @@ export default function AdminPlans() {
         name: newPlan.name.trim().toUpperCase(),
         amount: Number(newPlan.amount),
         duration_months: Number(newPlan.duration_months),
-        tag: (newPlan.tag || 'STANDARD').trim().toUpperCase(),
+        tag: (newPlan.tag || 'Best for everyday athletes').trim(),
         description: newPlan.description.trim(),
         features: featArray.length > 0 ? featArray : [...STANDARD_PLAN_BENEFITS],
         active: Boolean(newPlan.active),
-        featured: Boolean(newPlan.featured)
+        featured: Boolean(newPlan.featured),
+        display_order: Number(newPlan.display_order) || 1
       });
 
       setShowAddModal(false);
@@ -102,11 +106,12 @@ export default function AdminPlans() {
         name: '',
         amount: 1000,
         duration_months: 1,
-        tag: 'STANDARD',
+        tag: 'Best for everyday athletes',
         description: 'Full training floor privileges.',
         featuresText: STANDARD_PLAN_BENEFITS.join('\n'),
         active: true,
-        featured: false
+        featured: false,
+        display_order: 1
       });
       reload();
     } catch (err) {
@@ -143,7 +148,12 @@ export default function AdminPlans() {
         {plans.map((p) => (
           <div key={p.id} className={`admin-plan-card ${!p.active ? 'opacity-60' : ''}`}>
             <div className="card-top-row">
-              <span className="plan-badge-tag">{p.tag || 'PLAN'}</span>
+              <div className="flex items-center gap-2">
+                <span className="plan-badge-tag">{p.tag || 'PLAN'}</span>
+                <span className="text-xs text-muted font-mono px-2 py-0.5 rounded" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                  Order: #{p.display_order ?? 1}
+                </span>
+              </div>
               <div className="flex items-center gap-2">
                 {p.featured && (
                   <span className="featured-pill flex items-center gap-1 text-xs text-orange font-bold">
@@ -245,11 +255,23 @@ export default function AdminPlans() {
                 />
               </div>
 
-              <div className="form-group full-width">
+              <div className="form-group">
+                <label>Display Order (1 = Top)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="99"
+                  value={editingPlan.display_order ?? 1}
+                  onChange={(e) => setEditingPlan({ ...editingPlan, display_order: e.target.value })}
+                  disabled={saving}
+                />
+              </div>
+
+              <div className="form-group">
                 <label>Badge / Tag</label>
                 <input
                   type="text"
-                  placeholder="e.g. MOST POPULAR, BEST VALUE, STANDARD"
+                  placeholder="e.g. Best for everyday athletes"
                   value={editingPlan.tag}
                   onChange={(e) => setEditingPlan({ ...editingPlan, tag: e.target.value })}
                   disabled={saving}
@@ -371,11 +393,23 @@ export default function AdminPlans() {
                 />
               </div>
 
-              <div className="form-group full-width">
+              <div className="form-group">
+                <label>Display Order (1 = Top)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="99"
+                  value={newPlan.display_order ?? 1}
+                  onChange={(e) => setNewPlan({ ...newPlan, display_order: e.target.value })}
+                  disabled={saving}
+                />
+              </div>
+
+              <div className="form-group">
                 <label>Badge / Tag</label>
                 <input
                   type="text"
-                  placeholder="e.g. BEST VALUE, MOST POPULAR, STANDARD"
+                  placeholder="e.g. Best for everyday athletes"
                   value={newPlan.tag}
                   onChange={(e) => setNewPlan({ ...newPlan, tag: e.target.value })}
                   disabled={saving}
