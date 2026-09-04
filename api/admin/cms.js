@@ -98,7 +98,10 @@ async function handlePlans(req, res) {
         const order = (p.display_order !== undefined && p.display_order !== null)
           ? Number(p.display_order)
           : (planOrders[p.id] !== undefined ? Number(planOrders[p.id]) : null);
-        return { ...p, display_order: order };
+        const cleanFeatures = Array.isArray(p.features)
+          ? p.features.filter(f => !String(f).toLowerCase().includes('locker'))
+          : p.features;
+        return { ...p, features: cleanFeatures, display_order: order };
       }).sort((a, b) => {
         const orderA = a.display_order ?? 99;
         const orderB = b.display_order ?? 99;
