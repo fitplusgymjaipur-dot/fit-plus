@@ -13,7 +13,7 @@ export default function FitnessJourney({ startDate, attendanceRecords = [] }) {
           particleCount: 80,
           spread: 70,
           origin: { y: 0.6 },
-          colors: ['#a6ff43', '#ffffff', '#ffbd3f']
+          colors: ['#3B7BFF', '#ffffff', '#60A5FA']
         });
       } catch (e) {
         console.log('Confetti trigger', e);

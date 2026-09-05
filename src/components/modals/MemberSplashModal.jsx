@@ -53,10 +53,10 @@ export default function MemberSplashModal({ splash, onClose }) {
         className={`modal-card member-splash-card ${fading ? 'scale-out' : 'scale-in'}`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: '#111411',
-          border: '2px solid #a6ff43',
+          background: '#141414',
+          border: '1.5px solid #3B7BFF',
           borderRadius: '20px',
-          boxShadow: '0 0 50px rgba(166, 255, 67, 0.2), 0 25px 60px rgba(0, 0, 0, 0.95)',
+          boxShadow: '0 0 50px rgba(59, 123, 255, 0.2), 0 25px 60px rgba(0, 0, 0, 0.95)',
           overflow: 'hidden'
         }}
       >
@@ -80,7 +80,7 @@ export default function MemberSplashModal({ splash, onClose }) {
               alt="Announcement"
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#111411] via-transparent to-transparent pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent pointer-events-none" />
           </div>
         )}
 

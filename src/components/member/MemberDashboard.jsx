@@ -19,6 +19,7 @@ import CheckInSuccessModal from '../modals/CheckInSuccessModal.jsx';
 import MilestoneCelebrationModal from '../modals/MilestoneCelebrationModal.jsx';
 import MemberSplashModal from '../modals/MemberSplashModal.jsx';
 import ProfilePhotoViewerModal from '../common/ProfilePhotoViewerModal.jsx';
+import BottomTabBar from '../common/BottomTabBar.jsx';
 
 export default function MemberDashboard({ navigate }) {
   const session = AuthService.getSession();
@@ -519,6 +520,25 @@ export default function MemberDashboard({ navigate }) {
           </div>
         </div>
       )}
+
+      <BottomTabBar
+        activeTab="profile"
+        onTabChange={(tabId) => {
+          if (tabId === 'home') {
+            navigate('public');
+          } else if (tabId === 'plans') {
+            navigate('public');
+            setTimeout(() => {
+              const el = document.getElementById('memberships');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+          } else if (tabId === 'checkin') {
+            handleCheckIn();
+          } else if (tabId === 'profile') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        }}
+      />
     </div>
   );
 }

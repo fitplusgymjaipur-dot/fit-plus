@@ -3,20 +3,21 @@ import { cleanPhoneForWhatsApp, cleanPhoneForTel } from './phone.js';
 export { cleanPhoneForWhatsApp, cleanPhoneForTel };
 import { formatCurrency } from './invoice.js';
 import { GymStore } from './storage.js';
+import {
+  GYM_NAME,
+  GYM_NAME_FULL,
+  GYM_PHONE,
+  GYM_WHATSAPP,
+  GYM_DOMAIN,
+} from '../config/gym.config.js';
 
-const DEFAULT_OWNER_WHATSAPP = '919257688282';
-const DEFAULT_OWNER_PHONE = '+91 9257688282';
+const DEFAULT_OWNER_WHATSAPP = GYM_WHATSAPP;
+const DEFAULT_OWNER_PHONE = GYM_PHONE;
 
 export function getOwnerWhatsApp() {
   const storeSettings = typeof GymStore !== 'undefined' && GymStore?.getSettings ? GymStore.getSettings() : null;
   if (storeSettings?.whatsapp) {
     return cleanPhoneForWhatsApp(storeSettings.whatsapp);
-  }
-  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GYM_WHATSAPP) {
-    return cleanPhoneForWhatsApp(import.meta.env.VITE_GYM_WHATSAPP);
-  }
-  if (typeof process !== 'undefined' && process.env?.VITE_GYM_WHATSAPP) {
-    return cleanPhoneForWhatsApp(process.env.VITE_GYM_WHATSAPP);
   }
   return DEFAULT_OWNER_WHATSAPP;
 }
@@ -25,12 +26,6 @@ export function getOwnerPhone() {
   const storeSettings = typeof GymStore !== 'undefined' && GymStore?.getSettings ? GymStore.getSettings() : null;
   if (storeSettings?.phone) {
     return storeSettings.phone;
-  }
-  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GYM_PHONE) {
-    return import.meta.env.VITE_GYM_PHONE;
-  }
-  if (typeof process !== 'undefined' && process.env?.VITE_GYM_PHONE) {
-    return process.env.VITE_GYM_PHONE;
   }
   return DEFAULT_OWNER_PHONE;
 }
@@ -43,14 +38,14 @@ export function getInvoiceWebUrl(invoiceIdOrToken) {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return `${window.location.origin}/invoice?id=${encodeURIComponent(invoiceIdOrToken)}`;
   }
-  return `https://fitplusgym.com/invoice?id=${encodeURIComponent(invoiceIdOrToken)}`;
+  return `https://${GYM_DOMAIN}/invoice?id=${encodeURIComponent(invoiceIdOrToken)}`;
 }
 
 /**
  * 1. Public Membership Enquiry
  */
 export function buildEnquiryWhatsAppUrl({ name, mobile, planName, amount }) {
-  const text = `Hi Fit Plus,
+  const text = `Hi ${GYM_NAME},
 I am interested in the ${planName} Membership.
 Name: ${name}
 Mobile: ${mobile}
@@ -92,7 +87,7 @@ export function buildWelcomeWhatsAppUrl({
 
   const text = `Hello ${memberName},
 
-Your ${planName} membership at Fit Plus Gym has been successfully added.
+Your ${planName} membership at ${GYM_NAME_FULL} has been successfully added.
 
 Membership:
 ${planName} (${durationText})
@@ -122,7 +117,7 @@ Please find your invoice here:
 ${invoiceUrl}
 
 Thank you,
-FIT Plus Gym`;
+${GYM_NAME_FULL}`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
@@ -150,7 +145,7 @@ export function buildPaymentReminderWhatsAppUrl({
 
   let text = `Hi ${memberName},
 
-This is a reminder regarding your Fit Plus membership.
+This is a reminder regarding your ${GYM_NAME} membership.
 
 Membership:
 ${planName}`;
@@ -175,7 +170,7 @@ ${balFormatted}`;
   text += `\n\nPlease complete the remaining payment when convenient.
 
 Thank you,
-FIT Plus Gym`;
+${GYM_NAME_FULL}`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
@@ -196,7 +191,7 @@ export function buildRenewalWhatsAppUrl({
 
   let text = `Hi ${memberName},
 
-Your Fit Plus membership is expiring on ${formatDate(expiryDate)}.
+Your ${GYM_NAME} membership is expiring on ${formatDate(expiryDate)}.
 
 Plan: ${planName}
 Amount: ${formatCurrency(finalAmount)}
@@ -207,10 +202,10 @@ Renew your membership to continue your fitness journey uninterrupted.`;
     text += `\n\nPrevious Invoice: ${invoiceUrl}`;
   }
 
-  text += `\n\nContact Fit Plus to renew.
+  text += `\n\nContact ${GYM_NAME} to renew.
 
 Thank you,
-FIT Plus Gym`;
+${GYM_NAME_FULL}`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
@@ -237,7 +232,7 @@ export function buildInvoiceWhatsAppUrl({
 
   const text = `Hello ${memberName},
 
-Your Fit Plus membership invoice has been generated.
+Your ${GYM_NAME} membership invoice has been generated.
 
 Invoice No:
 ${invoiceNumber}
@@ -266,7 +261,7 @@ ${formatCurrency(balanceAmount || 0)}
 View your official invoice document:
 ${invoiceUrl}
 
-Thank you for training with Fit Plus Gym.`;
+Thank you for training with ${GYM_NAME_FULL}.`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
@@ -276,7 +271,7 @@ Thank you for training with Fit Plus Gym.`;
  * When member clicks "RENEW MEMBERSHIP", opens WhatsApp addressed to the GYM OWNER only.
  */
 export function buildMemberRenewalRequestWhatsAppUrl({ username, customMessage }) {
-  const defaultText = `Hello Fit Plus Gym,
+  const defaultText = `Hello ${GYM_NAME_FULL},
 
 My username is ${username}.
 My membership is expiring soon.
@@ -304,13 +299,13 @@ export function buildCategoryRenewalWhatsAppUrl({
   let msg = '';
 
   if (cat === 'TODAY' || daysRemaining === 0) {
-    msg = `Hey ${username}, your Fit Plus membership expires today. Please renew to continue your fitness journey.`;
+    msg = `Hey ${username}, your ${GYM_NAME} membership expires today. Please renew to continue your fitness journey.`;
   } else if (cat === '3DAYS' || (daysRemaining > 0 && daysRemaining <= 3)) {
-    msg = `Hey ${username}, your Fit Plus membership is expiring soon in 3 days. Renew it to continue your fitness journey and progress.`;
+    msg = `Hey ${username}, your ${GYM_NAME} membership is expiring soon in 3 days. Renew it to continue your fitness journey and progress.`;
   } else if (cat === '7DAYS' || (daysRemaining > 3 && daysRemaining <= 7)) {
-    msg = `Hey ${username}, your Fit Plus membership expires in 7 days. Renew it to continue your Fit Plus journey.`;
+    msg = `Hey ${username}, your ${GYM_NAME} membership expires in 7 days. Renew it to continue your ${GYM_NAME} journey.`;
   } else {
-    msg = `Hey ${username}, your Fit Plus membership has expired. Renew your membership to continue your Fit Plus journey.`;
+    msg = `Hey ${username}, your ${GYM_NAME} membership has expired. Renew your membership to continue your ${GYM_NAME} journey.`;
   }
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
@@ -335,7 +330,7 @@ export function buildPaymentReceiptWhatsAppUrl({
 
   let text = `Hello ${memberName},
 
-Thank you for your payment at Fit Plus Gym.
+Thank you for your payment at ${GYM_NAME_FULL}.
 
 Payment Received:
 ${formatCurrency(amountCollected)} (${paymentMethod})
@@ -356,14 +351,14 @@ ${formatDate(receiptDate || new Date())}`;
     text += `\n\nPlease find your updated invoice here:\n${invoiceUrl}`;
   }
 
-  text += `\n\nThank you for training with Fit Plus Gym.`;
+  text += `\n\nThank you for training with ${GYM_NAME_FULL}.`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
 
 /**
- * 9. General Fit Plus Message
+ * 9. General Message
  */
-export function buildGeneralWhatsAppUrl(message = 'Hi Fit Plus!') {
+export function buildGeneralWhatsAppUrl(message = `Hi ${GYM_NAME}!`) {
   return `https://wa.me/${getOwnerWhatsApp()}?text=${encodeURIComponent(message)}`;
 }

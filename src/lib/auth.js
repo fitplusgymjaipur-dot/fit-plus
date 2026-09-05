@@ -1,4 +1,5 @@
 import { GymStore } from './storage.js';
+import { GYM_NAME_FULL } from '../config/gym.config.js';
 
 const SESSION_KEY = 'fitplus_auth_session';
 
@@ -109,7 +110,8 @@ export const AuthService = {
       throw new Error('Incorrect password. Please verify your credentials.');
     }
     if (member.is_active === false) {
-      throw new Error('This account has been deactivated. Please contact Fit Plus.');
+      throw new Error(`This account has been deactivated. Please contact ${GYM_NAME_FULL}.`);
+
     }
 
     const session = {

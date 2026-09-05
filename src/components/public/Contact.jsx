@@ -3,6 +3,7 @@ import { Phone, MessageCircle, Mail, MapPin, Clock } from 'lucide-react';
 import { GymStore } from '../../lib/storage';
 import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp';
 import { cleanPhoneForTel } from '../../lib/phone';
+import { GYM_NAME, WA_VISIT_GREETING } from '../../config/gym.config.js';
 
 export default function Contact() {
   const [settings, setSettings] = useState(() => GymStore.getSettings());
@@ -20,7 +21,7 @@ export default function Contact() {
     <section className="contact-section" id="contact">
       <div className="contact-container">
         <div className="contact-left">
-          <span className="eyebrow text-dark-green">COME TRAIN WITH US</span>
+          <span className="eyebrow text-dark font-bold">COME TRAIN WITH US</span>
           <h2 className="section-title text-dark">
             Your next rep<br />
             starts <i>here.</i>
@@ -30,12 +31,12 @@ export default function Contact() {
             We operate transparently with no unsolicited sales pressure.
           </p>
           <a
-            href={buildGeneralWhatsAppUrl('Hi Fit Plus, I would like to schedule a visit to the gym.')}
+            href={buildGeneralWhatsAppUrl(WA_VISIT_GREETING)}
             target="_blank"
             rel="noopener noreferrer"
             className="btn-dark-primary mt-4"
           >
-            Message Fit Plus <MessageCircle size={18} />
+            Message {GYM_NAME} <MessageCircle size={18} />
           </a>
         </div>
 

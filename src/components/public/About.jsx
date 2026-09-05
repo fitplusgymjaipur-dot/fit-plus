@@ -1,19 +1,18 @@
 import React from 'react';
+import { GYM_NAME, GYM_PHILOSOPHY_LABEL, ABOUT_DESCRIPTION } from '../../config/gym.config.js';
 
 export default function About() {
   return (
     <section className="about-section" id="about">
       <div className="about-container">
-        <span className="eyebrow">THE FIT PLUS PHILOSOPHY</span>
+        <span className="eyebrow">{GYM_PHILOSOPHY_LABEL}</span>
         <h2 className="section-title">
           Purposeful training.<br />
           <i className="text-green">Better living.</i>
         </h2>
-        
+
         <p className="about-description">
-          Fit Plus is a focused, welcoming fitness space engineered for people who want to train well and stay consistent.
-          Our training floor is intentionally equipped for serious strength progression, cardiovascular stamina, and
-          sustainable fitness habits. No gimmicks, no chaotic overcrowding — just pure, disciplined momentum.
+          {ABOUT_DESCRIPTION}
         </p>
 
         <div className="about-features-grid">
@@ -36,7 +35,7 @@ export default function About() {
           <div className="about-feature-item">
             <span className="feature-marker">✦</span>
             <div>
-              <strong>Dedicated Morning & Evening Sessions</strong>
+              <strong>Dedicated Morning &amp; Evening Sessions</strong>
               <p>Train on your terms with structured morning and evening windows accommodating your daily routine.</p>
             </div>
           </div>

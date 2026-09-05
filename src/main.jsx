@@ -5,17 +5,20 @@ import './style.css';
 // Libs
 import { AuthService } from './lib/auth.js';
 import { GymStore } from './lib/storage.js';
+import { GYM_NAME, GYM_NAME_FULL, SPLASH_SESSION_KEY, INTRO_SESSION_KEY } from './config/gym.config.js';
 
 // Common Components
 import Intro from './components/common/Intro.jsx';
 import Navbar from './components/common/Navbar.jsx';
 import FloatingContact from './components/common/FloatingContact.jsx';
+import BottomTabBar from './components/common/BottomTabBar.jsx';
 
 // Public Components
 import Hero from './components/public/Hero.jsx';
 import About from './components/public/About.jsx';
 import Facilities from './components/public/Facilities.jsx';
 import Pricing from './components/public/Pricing.jsx';
+import OperatingHours from './components/public/OperatingHours.jsx';
 import Gallery from './components/public/Gallery.jsx';
 import Contact from './components/public/Contact.jsx';
 import Footer from './components/public/Footer.jsx';
@@ -63,7 +66,7 @@ function App() {
   const [publicSplash, setPublicSplash] = useState(() => GymStore.getSettings().homepage_splash);
   const [showSplash, setShowSplash] = useState(() => {
     try {
-      return !sessionStorage.getItem('fitplus_public_splash_seen');
+      return !sessionStorage.getItem(SPLASH_SESSION_KEY);
     } catch {
       return false;
     }
@@ -71,7 +74,7 @@ function App() {
 
   const [showIntro, setShowIntro] = useState(() => {
     try {
-      const seen = sessionStorage.getItem('fitplus_intro_shown');
+      const seen = sessionStorage.getItem(INTRO_SESSION_KEY);
       const path = window.location.pathname.toLowerCase();
       const isHome = path === '/' || path === '';
       return isHome && !seen;
@@ -153,7 +156,7 @@ function App() {
   }, []);
 
   const handleIntroComplete = () => {
-    sessionStorage.setItem('fitplus_intro_shown', 'true');
+    sessionStorage.setItem(INTRO_SESSION_KEY, 'true');
     setShowIntro(false);
   };
 
@@ -249,6 +252,7 @@ function App() {
         {renderSectionsAt(3)}
         <Pricing />
         {renderSectionsAt(4)}
+        <OperatingHours />
         <Gallery />
         {renderSectionsAt(5)}
         <Contact />
@@ -256,6 +260,31 @@ function App() {
       </main>
       <Footer navigate={navigate} />
       <FloatingContact />
+      <BottomTabBar
+        activeTab="home"
+        onTabChange={(tabId) => {
+          if (tabId === 'home') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (tabId === 'plans') {
+            const el = document.getElementById('memberships');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+          } else if (tabId === 'checkin') {
+            const activeSession = AuthService.getSession();
+            if (activeSession && activeSession.role === 'member') {
+              navigate('dashboard');
+            } else {
+              navigate('login');
+            }
+          } else if (tabId === 'profile') {
+            const activeSession = AuthService.getSession();
+            if (activeSession) {
+              navigate(activeSession.role === 'admin' ? 'admin' : 'dashboard');
+            } else {
+              navigate('login');
+            }
+          }
+        }}
+      />
 
       {/* Public Homepage Promotional Splash Modal */}
       {showSplash && publicSplash?.active && (
@@ -263,7 +292,7 @@ function App() {
           splash={publicSplash}
           onClose={() => {
             try {
-              sessionStorage.setItem('fitplus_public_splash_seen', 'true');
+              sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
             } catch {}
             setShowSplash(false);
           }}
@@ -284,7 +313,7 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('Fit Plus Uncaught Component Error:', error, errorInfo);
+    console.error(`${GYM_NAME} Uncaught Component Error:`, error, errorInfo);
   }
 
   render() {
@@ -310,8 +339,8 @@ class ErrorBoundary extends React.Component {
             padding: '2.5rem',
             boxShadow: '0 20px 40px rgba(0,0,0,0.8)'
           }}>
-            <div style={{ color: '#a6ff43', fontWeight: 800, fontSize: '0.85rem', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '0.75rem' }}>
-              FIT PLUS GYM
+            <div style={{ color: '#3B7BFF', fontWeight: 800, fontSize: '0.85rem', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '0.75rem' }}>
+              {GYM_NAME_FULL.toUpperCase()}
             </div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: '0 0 1rem', color: '#ffffff' }}>
               Something went wrong
@@ -326,8 +355,8 @@ class ErrorBoundary extends React.Component {
                   window.location.href = '/';
                 }}
                 style={{
-                  backgroundColor: '#a6ff43',
-                  color: '#050706',
+                  backgroundColor: '#3B7BFF',
+                  color: '#ffffff',
                   border: 'none',
                   borderRadius: '8px',
                   padding: '0.75rem 1.5rem',

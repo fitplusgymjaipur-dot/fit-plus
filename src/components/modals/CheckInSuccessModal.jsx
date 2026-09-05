@@ -14,7 +14,7 @@ export default function CheckInSuccessModal({ member, streakCount, startDate, at
         particleCount: 50,
         spread: 60,
         origin: { y: 0.55 },
-        colors: ['#a6ff43', '#ffffff', '#ff9924'],
+        colors: ['#3B7BFF', '#ffffff', '#60A5FA'],
         disableForReducedMotion: true
       });
     } catch (err) {

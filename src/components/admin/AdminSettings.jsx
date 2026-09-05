@@ -298,7 +298,7 @@ export default function AdminSettings() {
               </button>
             </div>
 
-            <div className="hours-editor-grid">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {DAYS_OF_WEEK.map(({ key, label }) => {
                 const dayConfig = settings.weekly_hours?.[key] || DEFAULT_WEEKLY_HOURS[key];
                 const isClosed = Boolean(dayConfig.closed);
@@ -306,95 +306,160 @@ export default function AdminSettings() {
                 return (
                   <div
                     key={key}
-                    className={`day-hours-row p-3 rounded-lg border mb-3 ${
-                      isClosed ? 'border-red/30 bg-red/5 opacity-85' : 'border-line bg-dark/40'
-                    }`}
-                    style={{ background: isClosed ? 'rgba(255, 68, 68, 0.04)' : 'rgba(255, 255, 255, 0.02)' }}
+                    style={{
+                      background: isClosed ? 'rgba(239,68,68,0.04)' : '#141414',
+                      border: isClosed ? '1px solid rgba(239,68,68,0.2)' : '1px solid rgba(255,255,255,0.06)',
+                      borderRadius: '16px',
+                      padding: '1.25rem',
+                    }}
                   >
-                    <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                      <div className="flex items-center gap-3">
-                        <strong className="text-sm text-white font-bold w-24">{label}</strong>
-                        {isClosed ? (
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded text-red bg-red/10 border border-red/30">
-                            CLOSED / HOLIDAY
-                          </span>
-                        ) : (
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded text-green bg-green/10 border border-green/30">
-                            OPEN (2 SESSIONS)
-                          </span>
-                        )}
+                    {/* Day header with toggle */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: isClosed ? 0 : '1rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                        <span style={{
+                          width: '8px', height: '8px', borderRadius: '50%',
+                          background: isClosed ? '#EF4444' : '#3B7BFF',
+                          boxShadow: isClosed ? 'none' : '0 0 8px #3B7BFF',
+                        }} />
+                        <strong style={{ fontSize: '0.95rem', color: '#fff', fontWeight: 800, letterSpacing: '0.05em' }}>{label.toUpperCase()}</strong>
+                        <span style={{ fontSize: '0.7rem', color: '#6B7280' }}>• {isClosed ? 'Closed' : 'Standard'}</span>
                       </div>
-
-                      <label className="cursor-pointer flex items-center gap-2 text-xs text-muted hover:text-white">
+                      {/* Toggle */}
+                      <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <input
                           type="checkbox"
-                          checked={isClosed}
-                          onChange={(e) => handleClosedToggle(key, e.target.checked)}
+                          checked={!isClosed}
+                          onChange={(e) => handleClosedToggle(key, !e.target.checked)}
                           disabled={saving}
+                          style={{ display: 'none' }}
                         />
-                        <span>Mark as Closed / Holiday</span>
+                        <div
+                          onClick={() => !saving && handleClosedToggle(key, !isClosed)}
+                          style={{
+                            width: '48px', height: '26px', borderRadius: '999px',
+                            background: isClosed ? '#374151' : '#3B7BFF',
+                            position: 'relative',
+                            cursor: saving ? 'not-allowed' : 'pointer',
+                            transition: 'background 0.2s',
+                          }}
+                        >
+                          <div style={{
+                            position: 'absolute',
+                            top: '3px',
+                            left: isClosed ? '3px' : '22px',
+                            width: '20px', height: '20px',
+                            borderRadius: '50%',
+                            background: '#fff',
+                            transition: 'left 0.2s',
+                            boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                          }} />
+                        </div>
                       </label>
                     </div>
 
                     {!isClosed && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2 pt-2 border-t border-line/40">
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                         {/* Morning Slot Box */}
-                        <div className="session-time-box p-2.5 rounded bg-black/30 border border-line/50">
-                          <span className="text-xs font-bold text-green uppercase tracking-wide block mb-1.5">
-                            🌅 Morning Session
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <div className="flex-1">
-                              <label className="text-[10px] text-muted block">Opens</label>
-                              <input
-                                type="time"
-                                value={dayConfig.morning?.start || '06:00'}
-                                onChange={(e) => handleHourChange(key, 'morning', 'start', e.target.value)}
-                                className="time-input w-full text-xs p-1 rounded bg-black border border-line text-white"
-                                disabled={saving}
-                              />
-                            </div>
-                            <span className="text-muted text-xs mt-3">to</span>
-                            <div className="flex-1">
-                              <label className="text-[10px] text-muted block">Closes</label>
-                              <input
-                                type="time"
-                                value={dayConfig.morning?.end || '11:00'}
-                                onChange={(e) => handleHourChange(key, 'morning', 'end', e.target.value)}
-                                className="time-input w-full text-xs p-1 rounded bg-black border border-line text-white"
-                                disabled={saving}
-                              />
-                            </div>
+                        <div style={{
+                          background: '#0A0A0A',
+                          border: '1px solid rgba(255,255,255,0.06)',
+                          borderRadius: '12px',
+                          padding: '0.875rem',
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
+                            <span style={{ fontSize: '0.9rem' }}>☀️</span>
+                            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#3B7BFF', letterSpacing: '0.08em' }}>Morning</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <select
+                              value={dayConfig.morning?.open || dayConfig.morning?.start || '05:00'}
+                              onChange={(e) => handleHourChange(key, 'morning', 'open', e.target.value)}
+                              disabled={saving}
+                              style={{
+                                flex: 1, background: '#1E1E1E', border: '1px solid rgba(255,255,255,0.1)',
+                                borderRadius: '8px', color: '#fff', fontSize: '0.75rem',
+                                padding: '0.4rem 0.3rem', cursor: 'pointer', minHeight: '36px',
+                              }}
+                            >
+                              {Array.from({length: 24}, (_, h) =>
+                                ['00','30'].map(m => (
+                                  <option key={`${h}:${m}`} value={`${String(h).padStart(2,'0')}:${m}`}>
+                                    {h === 0 ? 12 : h > 12 ? h - 12 : h}:{m} {h >= 12 ? 'PM' : 'AM'}
+                                  </option>
+                                ))
+                              ).flat()}
+                            </select>
+                            <span style={{ color: '#6B7280', fontSize: '0.7rem', flexShrink: 0 }}>to</span>
+                            <select
+                              value={dayConfig.morning?.close || dayConfig.morning?.end || '10:00'}
+                              onChange={(e) => handleHourChange(key, 'morning', 'close', e.target.value)}
+                              disabled={saving}
+                              style={{
+                                flex: 1, background: '#1E1E1E', border: '1px solid rgba(255,255,255,0.1)',
+                                borderRadius: '8px', color: '#fff', fontSize: '0.75rem',
+                                padding: '0.4rem 0.3rem', cursor: 'pointer', minHeight: '36px',
+                              }}
+                            >
+                              {Array.from({length: 24}, (_, h) =>
+                                ['00','30'].map(m => (
+                                  <option key={`${h}:${m}`} value={`${String(h).padStart(2,'0')}:${m}`}>
+                                    {h === 0 ? 12 : h > 12 ? h - 12 : h}:{m} {h >= 12 ? 'PM' : 'AM'}
+                                  </option>
+                                ))
+                              ).flat()}
+                            </select>
                           </div>
                         </div>
 
                         {/* Evening Slot Box */}
-                        <div className="session-time-box p-2.5 rounded bg-black/30 border border-line/50">
-                          <span className="text-xs font-bold text-orange uppercase tracking-wide block mb-1.5">
-                            🌆 Evening Session
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <div className="flex-1">
-                              <label className="text-[10px] text-muted block">Opens</label>
-                              <input
-                                type="time"
-                                value={dayConfig.evening?.start || '17:00'}
-                                onChange={(e) => handleHourChange(key, 'evening', 'start', e.target.value)}
-                                className="time-input w-full text-xs p-1 rounded bg-black border border-line text-white"
-                                disabled={saving}
-                              />
-                            </div>
-                            <span className="text-muted text-xs mt-3">to</span>
-                            <div className="flex-1">
-                              <label className="text-[10px] text-muted block">Closes</label>
-                              <input
-                                type="time"
-                                value={dayConfig.evening?.end || '22:00'}
-                                onChange={(e) => handleHourChange(key, 'evening', 'end', e.target.value)}
-                                className="time-input w-full text-xs p-1 rounded bg-black border border-line text-white"
-                                disabled={saving}
-                              />
-                            </div>
+                        <div style={{
+                          background: '#0A0A0A',
+                          border: '1px solid rgba(255,255,255,0.06)',
+                          borderRadius: '12px',
+                          padding: '0.875rem',
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
+                            <span style={{ fontSize: '0.9rem' }}>🌙</span>
+                            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#3B7BFF', letterSpacing: '0.08em' }}>Evening</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <select
+                              value={dayConfig.evening?.open || dayConfig.evening?.start || '16:30'}
+                              onChange={(e) => handleHourChange(key, 'evening', 'open', e.target.value)}
+                              disabled={saving}
+                              style={{
+                                flex: 1, background: '#1E1E1E', border: '1px solid rgba(255,255,255,0.1)',
+                                borderRadius: '8px', color: '#fff', fontSize: '0.75rem',
+                                padding: '0.4rem 0.3rem', cursor: 'pointer', minHeight: '36px',
+                              }}
+                            >
+                              {Array.from({length: 24}, (_, h) =>
+                                ['00','30'].map(m => (
+                                  <option key={`${h}:${m}`} value={`${String(h).padStart(2,'0')}:${m}`}>
+                                    {h === 0 ? 12 : h > 12 ? h - 12 : h}:{m} {h >= 12 ? 'PM' : 'AM'}
+                                  </option>
+                                ))
+                              ).flat()}
+                            </select>
+                            <span style={{ color: '#6B7280', fontSize: '0.7rem', flexShrink: 0 }}>to</span>
+                            <select
+                              value={dayConfig.evening?.close || dayConfig.evening?.end || '22:30'}
+                              onChange={(e) => handleHourChange(key, 'evening', 'close', e.target.value)}
+                              disabled={saving}
+                              style={{
+                                flex: 1, background: '#1E1E1E', border: '1px solid rgba(255,255,255,0.1)',
+                                borderRadius: '8px', color: '#fff', fontSize: '0.75rem',
+                                padding: '0.4rem 0.3rem', cursor: 'pointer', minHeight: '36px',
+                              }}
+                            >
+                              {Array.from({length: 24}, (_, h) =>
+                                ['00','30'].map(m => (
+                                  <option key={`${h}:${m}`} value={`${String(h).padStart(2,'0')}:${m}`}>
+                                    {h === 0 ? 12 : h > 12 ? h - 12 : h}:{m} {h >= 12 ? 'PM' : 'AM'}
+                                  </option>
+                                ))
+                              ).flat()}
+                            </select>
                           </div>
                         </div>
                       </div>

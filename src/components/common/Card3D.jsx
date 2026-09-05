@@ -92,7 +92,7 @@ export default function Card3D({ children, className = '', maxTilt = 10, ...prop
           inset: 0,
           pointerEvents: 'none',
           borderRadius: 'inherit',
-          background: `radial-gradient(circle at ${glare.x}% ${glare.y}%, rgba(166, 255, 67, 0.25) 0%, transparent 65%)`,
+          background: `radial-gradient(circle at ${glare.x}% ${glare.y}%, rgba(59, 123, 255, 0.25) 0%, transparent 65%)`,
           opacity: glare.opacity,
           transition: 'opacity 0.4s ease'
         }}

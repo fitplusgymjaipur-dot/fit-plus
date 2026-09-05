@@ -1,4 +1,5 @@
-import { parseLocalDate, addMonths, formatDate, toISODateString } from './dates.js';
+﻿import { parseLocalDate, addMonths, formatDate, toISODateString } from './dates.js';
+import { CHAMPION_LABEL } from '../config/gym.config.js';
 
 /**
  * 18-Month Fitness Journey Timeline Engine (Date-Based)
@@ -162,7 +163,7 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
       targetDate: championDate,
       targetDateFormatted: formatDate(championDate),
       isUnlocked: badges.champion,
-      nextGoal: 'Legendary Fit Plus Champion',
+      nextGoal: CHAMPION_LABEL,
       daysRemaining: daysToChampion
     }
   ];

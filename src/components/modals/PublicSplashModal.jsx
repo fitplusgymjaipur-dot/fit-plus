@@ -49,10 +49,10 @@ export default function PublicSplashModal({ splash, onClose }) {
         className={`modal-card public-splash-card max-w-lg w-full ${fading ? 'scale-out' : 'scale-in'}`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: '#0e1410',
-          border: '2px solid #a6ff43',
+          background: '#141414',
+          border: '1.5px solid #3B7BFF',
           borderRadius: '20px',
-          boxShadow: '0 0 60px rgba(166, 255, 67, 0.25), 0 30px 80px rgba(0, 0, 0, 0.95)',
+          boxShadow: '0 0 60px rgba(59, 123, 255, 0.25), 0 30px 80px rgba(0, 0, 0, 0.95)',
           overflow: 'hidden',
           position: 'relative'
         }}
@@ -82,12 +82,19 @@ export default function PublicSplashModal({ splash, onClose }) {
               alt="Announcement"
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0e1410] via-transparent to-black/30 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-black/30 pointer-events-none" />
           </div>
         )}
 
         <div className="p-6 text-center">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green/10 border border-green/30 text-green text-[11px] font-black uppercase tracking-wider mb-3">
+          <div
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider mb-3"
+            style={{
+              background: 'rgba(59, 123, 255, 0.12)',
+              border: '1px solid rgba(59, 123, 255, 0.3)',
+              color: '#3B7BFF'
+            }}
+          >
             <Sparkles size={12} />
             <span>FIT PLUS GYM SPECIAL</span>
           </div>

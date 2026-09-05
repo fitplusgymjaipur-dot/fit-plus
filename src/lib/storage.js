@@ -3,10 +3,10 @@ import { getDaysRemaining, toISODateString, addMonths, formatDate, suggestEarlyR
 import { normalizePhone } from './phone.js';
 import { normalizeUsername } from './username.js';
 import { generateInvoiceNumber, formatCurrency } from './invoice.js';
+import { GYM_NAME, GYM_NAME_FULL, GYM_PHONE, GYM_WHATSAPP, GYM_EMAIL, GYM_ADDRESS, MORNING_OPEN, MORNING_CLOSE, EVENING_OPEN, EVENING_CLOSE, DEFAULT_MEMBER_PASSWORD, STORAGE_KEY, DEFAULT_MEMBER_ANNOUNCEMENT, DEFAULT_HOMEPAGE_SPLASH_HEADLINE, DEFAULT_HOMEPAGE_SPLASH_SUBTITLE, DEFAULT_MEMBER_SPLASH_HEADLINE, DEFAULT_MEMBER_SPLASH_SUBTITLE } from '../config/gym.config.js';
 
-const STORAGE_KEY = 'fitplus_db_v1';
 
-// Shared consistent benefits across all Fit Plus membership plans
+// Shared consistent benefits across all gym membership plans
 export const STANDARD_PLAN_BENEFITS = [
   'Full Gym Access',
   'Strength & Cardio Equipment',
@@ -15,13 +15,13 @@ export const STANDARD_PLAN_BENEFITS = [
 ];
 
 export const DEFAULT_WEEKLY_HOURS = {
-  monday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
-  tuesday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
-  wednesday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
-  thursday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
-  friday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
-  saturday: { morning: { open: '06:00', close: '10:00', enabled: true }, evening: { open: '17:30', close: '22:30', enabled: true }, closed: false },
-  sunday: { morning: { open: '06:00', close: '10:00', enabled: false }, evening: { open: '17:30', close: '22:30', enabled: false }, closed: true }
+  monday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
+  tuesday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
+  wednesday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
+  thursday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
+  friday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
+  saturday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
+  sunday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: false }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: false }, closed: true }
 };
 
 export function formatTime24to12(timeStr) {
@@ -183,25 +183,26 @@ const INITIAL_DATA = {
   enquiries: [],
   milestones_celebrated: {},
   settings: {
-    gym_name: 'Fit Plus Gym',
-    owner_name: 'Gym Owner',
-    phone: '+91 9257688282',
-    whatsapp: '919257688282',
-    email: 'contact@fitplusgym.com',
-    address: 'Fit Plus Gym · Elite Sports District',
-    opening_hours: 'Morning: 6:00 AM – 10:00 AM · Evening: 5:30 PM – 10:30 PM',
+    gym_name: GYM_NAME_FULL || '',
+    owner_name: '',
+    phone: GYM_PHONE || '',
+    whatsapp: GYM_WHATSAPP || '',
+    email: GYM_EMAIL || '',
+    address: GYM_ADDRESS || '',
+    opening_hours: '',
+
     sunday_status: 'closed',
     currency: '₹',
     reminder_days_threshold: 7,
     pending_payment_reminder_days: 5,
-    member_announcement: 'Welcome to Fit Plus! Training floor is active. Check in daily to build your streak and reach Champion!',
+    member_announcement: DEFAULT_MEMBER_ANNOUNCEMENT,
     announcement_active: true,
     weekly_hours: { ...DEFAULT_WEEKLY_HOURS },
     homepage_splash: {
       enabled: false,
       image_url: '',
-      headline: 'Welcome to Fit Plus Gym',
-      subtitle: 'Transform your routine with disciplined momentum.',
+      headline: DEFAULT_HOMEPAGE_SPLASH_HEADLINE,
+      subtitle: DEFAULT_HOMEPAGE_SPLASH_SUBTITLE,
       duration_seconds: 7,
       button_text: 'Explore Memberships',
       button_url: '#memberships'
@@ -209,8 +210,8 @@ const INITIAL_DATA = {
     member_splash: {
       enabled: false,
       image_url: '',
-      headline: 'Daily Focus: Push Your Limits',
-      subtitle: 'Every check-in brings you closer to Champion status.',
+      headline: DEFAULT_MEMBER_SPLASH_HEADLINE,
+      subtitle: DEFAULT_MEMBER_SPLASH_SUBTITLE,
       duration_seconds: 7,
       button_text: 'View Journey',
       button_url: '#journey'
@@ -434,33 +435,37 @@ export const GymStore = {
     return getLocalData().settings;
   },
 
-  updateSettings(newSettings) {
-    const data = getLocalData();
-    data.settings = { ...data.settings, ...newSettings };
-    saveLocalData(data);
-
-    let apiPromise = Promise.resolve(data.settings);
+  // MISSION 3 FIX: Settings are now written to Supabase FIRST, then local state is updated.
+  // This prevents stale data in other browsers/devices after admin changes.
+  async updateSettings(newSettings) {
     if (isBrowser && typeof fetch !== 'undefined') {
-      apiPromise = fetch('/api/admin/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data.settings)
-      }).then(async (res) => {
+      const currentData = getLocalData();
+      const mergedSettings = { ...currentData.settings, ...newSettings };
+      try {
+        const res = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(mergedSettings)
+        });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.success) {
           throw new Error(json.error || 'Failed to update settings in database.');
         }
-        if (json.settings) {
-          const curData = getLocalData();
-          curData.settings = { ...curData.settings, ...json.settings };
-          saveLocalData(curData);
-          return curData.settings;
-        }
+        // Only update local state AFTER confirmed Supabase write
+        const data = getLocalData();
+        data.settings = { ...data.settings, ...(json.settings || newSettings) };
+        saveLocalData(data);
         return data.settings;
-      });
+      } catch (err) {
+        throw err;
+      }
+    } else {
+      // Offline/SSR fallback only
+      const data = getLocalData();
+      data.settings = { ...data.settings, ...newSettings };
+      saveLocalData(data);
+      return data.settings;
     }
-
-    return makeSyncPromise({ ...data.settings }, apiPromise);
   },
 
   // 2. Plans
@@ -686,7 +691,7 @@ export const GymStore = {
     if (today && !today.isClosed) {
       return `Morning: ${today.morningText} · Evening: ${today.eveningText} (Mon – Sat)`;
     }
-    return settings.opening_hours || 'Morning: 6:00 AM – 10:00 AM · Evening: 5:30 PM – 10:30 PM (Mon – Sat)';
+    return settings.opening_hours || OPENING_HOURS_SUMMARY;
   },
 
   // 3. Enquiries (Public Website)
@@ -965,7 +970,7 @@ export const GymStore = {
       full_name: resolvedFullName,
       mobile: cleanPhone,
       username: cleanUser,
-      password: password || 'fitplus123',
+      password: password || DEFAULT_MEMBER_PASSWORD,
       role: 'member',
       is_active: true,
       avatar_url: finalAvatar,
@@ -1047,7 +1052,7 @@ export const GymStore = {
       id: generateUUID(),
       user_id: userId,
       type: 'welcome',
-      title: 'Welcome to Fit Plus!',
+      title: `Welcome to ${GYM_NAME}!`,
       message: `Your ${planName} membership has been activated. Start building your athletic streak today!`,
       created_at: new Date().toISOString(),
       read: false
@@ -1071,7 +1076,7 @@ export const GymStore = {
           fullName,
           mobile: cleanPhone,
           username: cleanUser,
-          password: password || 'fitplus123',
+          password: password || DEFAULT_MEMBER_PASSWORD,
           planName,
           originalAmount: orig,
           discountAmount: disc,
@@ -1599,7 +1604,7 @@ export const GymStore = {
       id: generateUUID(),
       user_id: userId,
       type,
-      title: title || 'Notice from Fit Plus Gym',
+      title: title || `Notice from ${GYM_NAME_FULL}`,
       message: message || '',
       created_at: new Date().toISOString(),
       read: false
@@ -1633,7 +1638,7 @@ export const GymStore = {
   sendMemberSplashMessage({
     userId,
     type = 'owner_message',
-    title = 'Message from Fit Plus Gym',
+    title = `Message from ${GYM_NAME_FULL}`,
     message
   }) {
     const data = getLocalData();
@@ -1642,7 +1647,7 @@ export const GymStore = {
       id: generateUUID(),
       user_id: userId,
       type,
-      title: title || 'Message from Fit Plus Gym',
+      title: title || `Message from ${GYM_NAME_FULL}`,
       message: message || '',
       created_at: new Date().toISOString(),
       dismissed: false

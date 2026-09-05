@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MessageCircle, Phone } from 'lucide-react';
 import { GymStore } from '../../lib/storage';
 import { buildGeneralWhatsAppUrl, getOwnerTelUrl } from '../../lib/whatsapp';
+import { GYM_NAME, WA_INFO_GREETING } from '../../config/gym.config.js';
 
 export default function FloatingContact() {
   const [settings, setSettings] = useState(() => GymStore.getSettings());
@@ -16,7 +17,7 @@ export default function FloatingContact() {
   return (
     <div className="floating-contact-container">
       <a
-        href={buildGeneralWhatsAppUrl('Hi Fit Plus! I would like to know more about the gym.')}
+        href={buildGeneralWhatsAppUrl(WA_INFO_GREETING)}
         target="_blank"
         rel="noopener noreferrer"
         className="floating-btn floating-whatsapp"
@@ -27,7 +28,7 @@ export default function FloatingContact() {
       <a
         href={getOwnerTelUrl()}
         className="floating-btn floating-call"
-        title={`Call Fit Plus (${settings.phone || ''})`}
+        title={`Call ${GYM_NAME} (${settings.phone || ''})`}
       >
         <Phone size={20} />
       </a>

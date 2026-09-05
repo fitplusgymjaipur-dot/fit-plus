@@ -1,25 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Dumbbell } from 'lucide-react';
+import { GYM_NAME, GYM_TAGLINE_UPPER } from '../../config/gym.config.js';
 
 export default function Intro({ onComplete }) {
-  const [fading, setFading] = useState(false);
+  const [fading, setFading] = React.useState(false);
 
-  useEffect(() => {
-    // Respect user reduced-motion preference
+  React.useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onComplete();
       return;
     }
-
-    // Full 2.6s choreographed sequence
-    const timerFade = setTimeout(() => {
-      setFading(true);
-    }, 2400);
-
-    const timerComplete = setTimeout(() => {
-      onComplete();
-    }, 2900);
-
+    const timerFade = setTimeout(() => setFading(true), 2400);
+    const timerComplete = setTimeout(() => onComplete(), 2900);
     return () => {
       clearTimeout(timerFade);
       clearTimeout(timerComplete);
@@ -50,9 +42,13 @@ export default function Intro({ onComplete }) {
         {/* Branding Reveal */}
         <div className="intro-brand">
           <h1 className="intro-title">
-            FIT <span className="text-green">PLUS</span>
+            {GYM_NAME.split(' ').map((word, i) =>
+              i === GYM_NAME.split(' ').length - 1
+                ? <span key={i} className="text-green">{word}</span>
+                : <span key={i}>{word} </span>
+            )}
           </h1>
-          <p className="intro-subtitle">MOVE WITH PURPOSE</p>
+          <p className="intro-subtitle">{GYM_TAGLINE_UPPER}</p>
         </div>
       </div>
     </div>

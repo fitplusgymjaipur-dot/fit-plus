@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AuthService } from '../../lib/auth.js';
 import { GymStore } from '../../lib/storage.js';
+import { GYM_NAME } from '../../config/gym.config.js';
 import AdminDashboard from './AdminDashboard.jsx';
 import AdminMembers from './AdminMembers.jsx';
 import AdminMemberships from './AdminMemberships.jsx';
@@ -91,7 +92,7 @@ export default function AdminLayout({ navigate }) {
       <aside className={`admin-sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
         <div className="sidebar-brand" onClick={() => navigate('public')}>
           <Dumbbell className="text-green" size={24} />
-          <span>FIT <em className="text-green">PLUS</em></span>
+          <span>FIT <em className="text-green">{GYM_NAME.split(' ').slice(1).join(' ') || 'PLUS'}</em></span>
         </div>
 
         <div className="sidebar-badge">OWNER CONSOLE</div>
