@@ -15,13 +15,13 @@ export const STANDARD_PLAN_BENEFITS = [
 ];
 
 export const DEFAULT_WEEKLY_HOURS = {
-  monday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
-  tuesday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
-  wednesday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
-  thursday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
-  friday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
-  saturday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: true }, closed: false },
-  sunday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, enabled: false }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, enabled: false }, closed: true }
+  monday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, start: MORNING_OPEN, end: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, start: EVENING_OPEN, end: EVENING_CLOSE, enabled: true }, closed: false },
+  tuesday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, start: MORNING_OPEN, end: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, start: EVENING_OPEN, end: EVENING_CLOSE, enabled: true }, closed: false },
+  wednesday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, start: MORNING_OPEN, end: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, start: EVENING_OPEN, end: EVENING_CLOSE, enabled: true }, closed: false },
+  thursday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, start: MORNING_OPEN, end: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, start: EVENING_OPEN, end: EVENING_CLOSE, enabled: true }, closed: false },
+  friday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, start: MORNING_OPEN, end: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, start: EVENING_OPEN, end: EVENING_CLOSE, enabled: true }, closed: false },
+  saturday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, start: MORNING_OPEN, end: MORNING_CLOSE, enabled: true }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, start: EVENING_OPEN, end: EVENING_CLOSE, enabled: true }, closed: false },
+  sunday: { morning: { open: MORNING_OPEN, close: MORNING_CLOSE, start: MORNING_OPEN, end: MORNING_CLOSE, enabled: false }, evening: { open: EVENING_OPEN, close: EVENING_CLOSE, start: EVENING_OPEN, end: EVENING_CLOSE, enabled: false }, closed: true }
 };
 
 export function formatTime24to12(timeStr) {
@@ -452,8 +452,20 @@ export const GymStore = {
           .maybeSingle();
 
         if (!error && data) {
+          const extended = data.homepage_splash?.__extended_cms || data.social_links?.__extended_cms || {};
+          const formatted = {
+            ...data,
+            phone: data.gym_phone || data.phone || extended.phone || '',
+            whatsapp: data.gym_whatsapp || data.whatsapp || extended.whatsapp || '',
+            email: data.gym_email || data.email || extended.email || '',
+            address: data.gym_address || data.address || extended.address || '',
+            tagline: data.gym_tagline || data.tagline || extended.tagline || '',
+            hero_badge_image: data.hero_badge_image || extended.hero_badge_image || '',
+            member_announcement: data.member_announcement || extended.member_announcement || '',
+            opening_hours: data.opening_hours || extended.opening_hours || ''
+          };
           const cur = getLocalData();
-          cur.settings = { ...cur.settings, ...data };
+          cur.settings = { ...cur.settings, ...formatted };
           saveLocalData(cur);
           return cur.settings;
         }

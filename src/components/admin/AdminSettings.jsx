@@ -31,7 +31,7 @@ export default function AdminSettings() {
     const s = GymStore.getSettings();
     return {
       ...s,
-      owner_name: s.owner_name || 'Raj Bhaiya',
+      owner_name: s.owner_name || '',
       currency: s.currency || '₹',
       sunday_status: s.sunday_status || 'closed',
       weekly_hours: {
@@ -61,23 +61,33 @@ export default function AdminSettings() {
 
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
   const [uploadingSplash, setUploadingSplash] = useState(null); // 'homepage' | 'member' | null
 
-  // Weekly hours helpers
+  // Weekly hours helpers - keeps both start/open and end/close synchronized across all components
   const handleHourChange = (dayKey, slot, field, value) => {
     setSettings((prev) => {
       const curDay = prev.weekly_hours?.[dayKey] || { ...DEFAULT_WEEKLY_HOURS[dayKey] };
-      const curSlot = curDay[slot] || { start: '06:00', end: '11:00' };
+      const curSlot = curDay[slot] || { start: '05:00', end: '10:00', open: '05:00', close: '10:00' };
+      const updatedSlot = {
+        ...curSlot,
+        [field]: value
+      };
+      if (field === 'start' || field === 'open') {
+        updatedSlot.start = value;
+        updatedSlot.open = value;
+      }
+      if (field === 'end' || field === 'close') {
+        updatedSlot.end = value;
+        updatedSlot.close = value;
+      }
       return {
         ...prev,
         weekly_hours: {
           ...prev.weekly_hours,
           [dayKey]: {
             ...curDay,
-            [slot]: {
-              ...curSlot,
-              [field]: value
-            }
+            [slot]: updatedSlot
           }
         }
       };
@@ -216,13 +226,18 @@ export default function AdminSettings() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
+    setError(null);
     setSaving(true);
 
     try {
       // Auto-compute opening hours summary text for backward compatibility
       const mon = settings.weekly_hours?.monday || DEFAULT_WEEKLY_HOURS.monday;
-      const mText = `${formatTime24to12(mon.morning.start)} – ${formatTime24to12(mon.morning.end)}`;
-      const eText = `${formatTime24to12(mon.evening.start)} – ${formatTime24to12(mon.evening.end)}`;
+      const mStart = mon.morning?.start || mon.morning?.open || '05:00';
+      const mEnd = mon.morning?.end || mon.morning?.close || '10:00';
+      const eStart = mon.evening?.start || mon.evening?.open || '16:30';
+      const eEnd = mon.evening?.end || mon.evening?.close || '22:30';
+      const mText = `${formatTime24to12(mStart)} – ${formatTime24to12(mEnd)}`;
+      const eText = `${formatTime24to12(eStart)} – ${formatTime24to12(eEnd)}`;
       const openingHoursSummary = `Morning: ${mText} · Evening: ${eText} (Mon – Sat)`;
 
       const payload = {
@@ -234,7 +249,7 @@ export default function AdminSettings() {
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
-      alert(err.message || 'Failed to save settings.');
+      setError(err.message || 'Failed to save settings.');
     } finally {
       setSaving(false);
     }
@@ -255,6 +270,23 @@ export default function AdminSettings() {
       {saved && (
         <div className="form-success-banner mb-4">
           <CheckCircle size={16} /> Global settings saved to Supabase! Synced across all devices.
+        </div>
+      )}
+
+      {error && (
+        <div style={{
+          background: 'rgba(239, 68, 68, 0.1)',
+          border: '1px solid rgba(239, 68, 68, 0.3)',
+          borderRadius: '12px',
+          padding: '1rem 1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          marginBottom: '1.5rem',
+          color: '#EF4444'
+        }}>
+          <AlertCircle size={20} style={{ flexShrink: 0 }} />
+          <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>{error}</span>
         </div>
       )}
 

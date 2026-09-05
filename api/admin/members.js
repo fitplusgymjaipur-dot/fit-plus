@@ -160,7 +160,12 @@ export default async function handler(req, res) {
 
       if (checkErr) {
         console.error('Uniqueness check error:', checkErr);
-        return sendJson(res, 500, { error: 'Database check failed.' });
+        if (checkErr.code === 'PGRST205') {
+          return sendJson(res, 500, {
+            error: "Database table 'public.profiles' not found. Please run the SQL migration (000_complete_production_setup.sql) in your Supabase SQL Editor."
+          });
+        }
+        return sendJson(res, 500, { error: `Database check failed: ${checkErr.message}` });
       }
 
       if (existingProfiles && existingProfiles.length > 0) {
