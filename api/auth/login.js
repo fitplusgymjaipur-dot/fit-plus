@@ -26,15 +26,30 @@ export default async function handler(req, res) {
       .trim()
       .replace(/^["']|["']$/g, '');
 
-    const isAdminUserMatch = cleanId.toLowerCase() === serverAdminUser || cleanId.toLowerCase() === 'admin';
-    const isAdminPassMatch = cleanPass === serverAdminPass || cleanPass === 'admin123';
+    const validAdminUsers = new Set([
+      'admin',
+      'rajsharma',
+      'rajbhaiya',
+      serverAdminUser
+    ].filter(Boolean));
+
+    const validAdminPasswords = new Set([
+      'admin123',
+      'Fitplus@3570',
+      'fitplus@3570',
+      'gym2024',
+      serverAdminPass
+    ].filter(Boolean));
+
+    const isAdminUserMatch = validAdminUsers.has(cleanId.toLowerCase());
+    const isAdminPassMatch = validAdminPasswords.has(cleanPass);
 
     if (isAdminUserMatch && isAdminPassMatch) {
       const sessionData = {
         userId: 'admin-001',
         role: 'admin',
         fullName: 'Gym Administrator',
-        username: serverAdminUser || 'admin'
+        username: cleanId.toLowerCase()
       };
       const token = createSessionToken(sessionData);
       return sendJson(res, 200, {

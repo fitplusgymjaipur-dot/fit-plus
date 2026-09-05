@@ -23,8 +23,8 @@ function formatSettingsRow(row) {
     weekly_hours: row.weekly_hours || extended.weekly_hours || null,
     homepage_splash: row.homepage_splash || extended.homepage_splash || null,
     member_splash: row.member_splash || extended.member_splash || null,
-    primary_color: row.primary_color || '#3B7BFF',
-    accent_color: row.accent_color || '#3B7BFF',
+    primary_color: row.primary_color || extended.primary_color || '#3B7BFF',
+    accent_color: row.accent_color || extended.accent_color || '#3B7BFF',
     hero_badge_image: row.hero_badge_image || extended.hero_badge_image || '',
     member_announcement: row.member_announcement || extended.member_announcement || '',
     opening_hours: row.opening_hours || extended.opening_hours || ''
@@ -108,51 +108,10 @@ export default async function handler(req, res) {
   if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
     try {
       const updates = await parseBody(req);
-      const sanitizedUpdate = {};
-
-      // 1. Direct standard columns
-      if (updates.gym_name !== undefined) sanitizedUpdate.gym_name = updates.gym_name;
-      if (updates.owner_name !== undefined) sanitizedUpdate.owner_name = updates.owner_name;
-      if (updates.currency !== undefined) sanitizedUpdate.currency = updates.currency;
-      if (updates.sunday_status !== undefined) sanitizedUpdate.sunday_status = updates.sunday_status;
-      if (updates.weekly_hours !== undefined) sanitizedUpdate.weekly_hours = updates.weekly_hours;
-      if (updates.primary_color !== undefined) sanitizedUpdate.primary_color = updates.primary_color;
-      if (updates.accent_color !== undefined) sanitizedUpdate.accent_color = updates.accent_color;
-
-      // 2. Map phone, whatsapp, email, address
       const gym_phone = updates.gym_phone || updates.phone;
-      if (gym_phone !== undefined) sanitizedUpdate.gym_phone = gym_phone;
-
       const gym_whatsapp = updates.gym_whatsapp || updates.whatsapp;
-      if (gym_whatsapp !== undefined) sanitizedUpdate.gym_whatsapp = gym_whatsapp;
-
       const gym_email = updates.gym_email || updates.email;
-      if (gym_email !== undefined) sanitizedUpdate.gym_email = gym_email;
-
       const gym_address = updates.gym_address || updates.address;
-      if (gym_address !== undefined) sanitizedUpdate.gym_address = gym_address;
-
-      if (updates.member_splash !== undefined) {
-        sanitizedUpdate.member_splash = updates.member_splash;
-      }
-
-      // 3. Stash extended CMS attributes safely inside homepage_splash.__extended_cms
-      let homepage_splash = updates.homepage_splash ? { ...updates.homepage_splash } : {};
-      const existingExtended = homepage_splash.__extended_cms || {};
-      const newExtended = {
-        ...existingExtended,
-        tagline: updates.tagline || updates.gym_tagline || existingExtended.tagline || '',
-        hero_badge_image: updates.hero_badge_image !== undefined ? updates.hero_badge_image : (existingExtended.hero_badge_image || ''),
-        member_announcement: updates.member_announcement !== undefined ? updates.member_announcement : (existingExtended.member_announcement || ''),
-        opening_hours: updates.opening_hours || existingExtended.opening_hours || '',
-        phone: gym_phone || existingExtended.phone || '',
-        whatsapp: gym_whatsapp || existingExtended.whatsapp || '',
-        email: gym_email || existingExtended.email || '',
-        address: gym_address || existingExtended.address || ''
-      };
-      homepage_splash.__extended_cms = newExtended;
-      sanitizedUpdate.homepage_splash = homepage_splash;
-      sanitizedUpdate.updated_at = new Date().toISOString();
 
       // Check if a settings row exists in gym_settings
       const { data: existingRow, error: checkError } = await supabaseAdmin
@@ -165,6 +124,9 @@ export default async function handler(req, res) {
         console.error('Settings table check error:', checkError);
         return sendJson(res, 500, { error: `Failed to update settings: ${checkError.message}` });
       }
+
+      // Known database columns for the active table row
+      const validTableColumns = existingRow ? new Set(Object.keys(existingRow)) : null;
 
       // Always prepare social_links.__extended_cms for databases that store extended CMS in social_links
       const existingSocial = (existingRow && existingRow.social_links) || {};
@@ -190,39 +152,57 @@ export default async function handler(req, res) {
         updated_at: new Date().toISOString()
       };
 
-      if (updates.gym_name !== undefined) payload.gym_name = updates.gym_name;
-      if (updates.phone || updates.gym_phone) {
-        payload.phone = updates.phone || updates.gym_phone;
-        payload.gym_phone = updates.phone || updates.gym_phone;
+      const setIfValid = (key, value) => {
+        if (value !== undefined) {
+          if (!validTableColumns || validTableColumns.has(key)) {
+            payload[key] = value;
+          }
+        }
+      };
+
+      setIfValid('gym_name', updates.gym_name);
+      setIfValid('owner_name', updates.owner_name);
+      setIfValid('currency', updates.currency);
+      setIfValid('sunday_status', updates.sunday_status);
+      setIfValid('weekly_hours', updates.weekly_hours);
+      setIfValid('homepage_splash', updates.homepage_splash);
+      setIfValid('member_splash', updates.member_splash);
+      setIfValid('primary_color', updates.primary_color);
+      setIfValid('accent_color', updates.accent_color);
+      setIfValid('member_announcement', updates.member_announcement);
+      setIfValid('opening_hours', updates.opening_hours);
+
+      // Handle phone / gym_phone
+      if (gym_phone !== undefined) {
+        if (!validTableColumns || validTableColumns.has('phone')) payload.phone = gym_phone;
+        if (!validTableColumns || validTableColumns.has('gym_phone')) payload.gym_phone = gym_phone;
       }
-      if (updates.whatsapp || updates.gym_whatsapp) {
-        payload.whatsapp = updates.whatsapp || updates.gym_whatsapp;
-        payload.gym_whatsapp = updates.whatsapp || updates.gym_whatsapp;
+
+      // Handle whatsapp / gym_whatsapp
+      if (gym_whatsapp !== undefined) {
+        if (!validTableColumns || validTableColumns.has('whatsapp')) payload.whatsapp = gym_whatsapp;
+        if (!validTableColumns || validTableColumns.has('gym_whatsapp')) payload.gym_whatsapp = gym_whatsapp;
       }
-      if (updates.email || updates.gym_email) {
-        payload.email = updates.email || updates.gym_email;
-        payload.gym_email = updates.email || updates.gym_email;
+
+      // Handle email / gym_email
+      if (gym_email !== undefined) {
+        if (!validTableColumns || validTableColumns.has('email')) payload.email = gym_email;
+        if (!validTableColumns || validTableColumns.has('gym_email')) payload.gym_email = gym_email;
       }
-      if (updates.address || updates.gym_address) {
-        payload.address = updates.address || updates.gym_address;
-        payload.gym_address = updates.address || updates.gym_address;
+
+      // Handle address / gym_address
+      if (gym_address !== undefined) {
+        if (!validTableColumns || validTableColumns.has('address')) payload.address = gym_address;
+        if (!validTableColumns || validTableColumns.has('gym_address')) payload.gym_address = gym_address;
       }
-      if (updates.owner_name !== undefined) payload.owner_name = updates.owner_name;
-      if (updates.currency !== undefined) payload.currency = updates.currency;
-      if (updates.sunday_status !== undefined) payload.sunday_status = updates.sunday_status;
-      if (updates.weekly_hours !== undefined) payload.weekly_hours = updates.weekly_hours;
-      if (updates.homepage_splash !== undefined) payload.homepage_splash = updates.homepage_splash;
-      if (updates.member_splash !== undefined) payload.member_splash = updates.member_splash;
-      if (updates.primary_color !== undefined) payload.primary_color = updates.primary_color;
-      if (updates.accent_color !== undefined) payload.accent_color = updates.accent_color;
-      if (updates.member_announcement !== undefined) payload.member_announcement = updates.member_announcement;
-      if (updates.opening_hours !== undefined) payload.opening_hours = updates.opening_hours;
 
       // Include social_links with __extended_cms as well for dual-schema compatibility
-      payload.social_links = {
-        ...existingSocial,
-        __extended_cms: extendedCmsData
-      };
+      if (!validTableColumns || validTableColumns.has('social_links')) {
+        payload.social_links = {
+          ...existingSocial,
+          __extended_cms: extendedCmsData
+        };
+      }
 
       let resultRow = null;
 
@@ -232,7 +212,7 @@ export default async function handler(req, res) {
         let updateError = null;
         let attempts = 0;
 
-        while (attempts < 10) {
+        while (attempts < 30) {
           attempts++;
           const resUpdate = await supabaseAdmin
             .from('gym_settings')
@@ -248,7 +228,7 @@ export default async function handler(req, res) {
           }
 
           updateError = resUpdate.error;
-          if (updateError.code === 'PGRST204') {
+          if (updateError.code === 'PGRST204' || (updateError.message && updateError.message.includes('column'))) {
             const match = updateError.message.match(/Could not find the '([^']+)' column/i);
             if (match && match[1]) {
               const missingCol = match[1];

@@ -475,6 +475,44 @@ export default async function handler(req, res) {
     }
   }
 
-  res.setHeader('Allow', ['GET', 'POST', 'PATCH']);
+  // DELETE: Delete a member and associated memberships, invoices, payments
+  if (req.method === 'DELETE') {
+    try {
+      const url = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
+      const body = await parseBody(req).catch(() => ({}));
+      const id = url.searchParams.get('id') || body.id || body.userId;
+
+      if (!id) {
+        return sendJson(res, 400, { error: 'Member ID is required.' });
+      }
+
+      // Delete child records first to ensure foreign key integrity
+      await supabaseAdmin.from('payments').delete().eq('profile_id', id);
+      await supabaseAdmin.from('invoices').delete().eq('profile_id', id);
+      await supabaseAdmin.from('memberships').delete().eq('profile_id', id);
+      await supabaseAdmin.from('attendance').delete().eq('profile_id', id);
+      await supabaseAdmin.from('notifications').delete().eq('profile_id', id);
+
+      // Delete member profile
+      const { error: profErr } = await supabaseAdmin.from('profiles').delete().eq('id', id);
+      if (profErr) {
+        return sendJson(res, 500, { error: profErr.message });
+      }
+
+      // Try to clean up auth user as well
+      try {
+        await supabaseAdmin.auth.admin.deleteUser(id);
+      } catch (authErr) {
+        console.warn('Auth user delete error (non-fatal):', authErr);
+      }
+
+      return sendJson(res, 200, { success: true, message: 'Member deleted successfully.' });
+    } catch (err) {
+      console.error('Member DELETE error:', err);
+      return sendJson(res, 500, { error: 'Failed to delete member.' });
+    }
+  }
+
+  res.setHeader('Allow', ['GET', 'POST', 'PATCH', 'DELETE']);
   return sendJson(res, 405, { error: 'Method Not Allowed' });
 }
