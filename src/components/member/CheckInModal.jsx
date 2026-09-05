@@ -35,7 +35,10 @@ export default function CheckInModal({ currentUsername, onConfirm, onClose }) {
     setLoading(true);
 
     try {
-      await onConfirm(inputUsername.trim());
+      const res = await onConfirm(inputUsername.trim());
+      if (res === false) {
+        setLoading(false);
+      }
       // onClose is handled after success animation triggers
     } catch (err) {
       setError(err.message || 'Check-in verification failed.');

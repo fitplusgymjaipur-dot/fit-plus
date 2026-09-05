@@ -613,6 +613,45 @@ assert(resolvedPhotoUpdate.avatar_url === 'https://dgvkmxhumftguqenowsu.supabase
 const reloadedProfile = GymStore.findProfileById(testMemberWithPhoto.profile.id);
 assert(reloadedProfile.avatar_url === 'https://dgvkmxhumftguqenowsu.supabase.co/storage/v1/object/public/gym-assets/member-avatars/test-updated.jpg', 'findProfileById returns freshly updated avatar_url');
 
+console.log('\n--- 26. Testing makeSyncPromise & Await Resolution (No Deadlocks) ---');
+const asyncCreatedMember = await GymStore.addMember({
+  fullName: 'Async Deadlock Test User',
+  mobile: '9876500000',
+  username: 'asyncdeadlocktest',
+  planName: currentPlans[0].name,
+  originalAmount: 1500,
+  finalAmount: 1500,
+  paidAmount: 1500,
+  durationMonths: 1
+});
+assert(asyncCreatedMember && asyncCreatedMember.member, 'await GymStore.addMember resolves cleanly to member object');
+assert(typeof asyncCreatedMember.then === 'undefined', 'Resolved addMember object is a clean POJO with no .then method (no recursive deadlock)');
+assert(asyncCreatedMember.member.username === 'asyncdeadlocktest', 'Member record accessible directly on awaited result');
+
+const asyncCheckIn = await GymStore.checkInUser(asyncCreatedMember.member.id, 'asyncdeadlocktest');
+assert(asyncCheckIn && asyncCheckIn.attendance, 'await GymStore.checkInUser resolves cleanly to attendance object');
+assert(typeof asyncCheckIn.then === 'undefined', 'Resolved checkInUser object has no .then method');
+assert(asyncCheckIn.dayNumber === 1, 'Day number accessible on awaited checkIn result');
+
+const asyncRenewal = await GymStore.renewMembership({
+  userId: asyncCreatedMember.member.id,
+  planName: currentPlans[0].name,
+  originalAmount: 1500,
+  durationMonths: 1,
+  paymentStatus: 'pending',
+  paidAmount: 0
+});
+assert(asyncRenewal && asyncRenewal.membership, 'await GymStore.renewMembership resolves cleanly');
+assert(typeof asyncRenewal.then === 'undefined', 'Resolved renewMembership object has no .then method');
+
+const asyncPayment = await GymStore.collectPayment({
+  membershipId: asyncRenewal.membership.id,
+  amount: 500,
+  paymentMethod: 'Cash'
+});
+assert(asyncPayment && asyncPayment.payment, 'await GymStore.collectPayment resolves cleanly');
+assert(typeof asyncPayment.then === 'undefined', 'Resolved collectPayment object has no .then method');
+
 console.log(`\n================================`);
 console.log(`SUMMARY: ${passed} passed, ${failed} failed.`);
 console.log(`================================\n`);

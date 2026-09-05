@@ -264,6 +264,16 @@ export function generateUUID() {
   });
 }
 
+export function makeSyncPromise(syncData, apiPromise) {
+  const promise = (apiPromise || Promise.resolve()).then((res) => {
+    return (res && typeof res === 'object') ? res : syncData;
+  });
+  if (syncData && typeof syncData === 'object') {
+    Object.assign(promise, syncData);
+  }
+  return promise;
+}
+
 const isBrowser = typeof window !== 'undefined';
 
 export const GymStore = {
@@ -450,16 +460,7 @@ export const GymStore = {
       });
     }
 
-    const returnObj = {
-      ...data.settings,
-      then(resolve, reject) {
-        return apiPromise.then(resolve, reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise({ ...data.settings }, apiPromise);
   },
 
   // 2. Plans
@@ -513,17 +514,7 @@ export const GymStore = {
       });
     }
 
-    const returnObj = {
-      ...updatedPlan,
-      plans: data.plans,
-      then(resolve, reject) {
-        return apiPromise.then(resolve, reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise({ ...updatedPlan, plans: data.plans }, apiPromise);
   },
 
   addPlan(plan) {
@@ -568,16 +559,7 @@ export const GymStore = {
       });
     }
 
-    const returnObj = {
-      ...newPlan,
-      then(resolve, reject) {
-        return apiPromise.then(resolve, reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise(newPlan, apiPromise);
   },
 
   deletePlan(id) {
@@ -600,17 +582,7 @@ export const GymStore = {
       });
     }
 
-    const returnObj = {
-      success: true,
-      plans: data.plans,
-      then(resolve, reject) {
-        return apiPromise.then(resolve, reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise({ success: true, plans: data.plans }, apiPromise);
   },
 
   // 3. Homepage Custom Sections
@@ -653,16 +625,7 @@ export const GymStore = {
       });
     }
 
-    const returnObj = {
-      ...newSec,
-      then(resolve, reject) {
-        return apiPromise.then(resolve, reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise(newSec, apiPromise);
   },
 
   updateHomepageSection(id, updates) {
@@ -685,16 +648,7 @@ export const GymStore = {
       });
     }
 
-    const returnObj = {
-      sections: data.homepage_sections,
-      then(resolve, reject) {
-        return apiPromise.then(resolve, reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise({ sections: data.homepage_sections }, apiPromise);
   },
 
   deleteHomepageSection(id) {
@@ -717,16 +671,7 @@ export const GymStore = {
       });
     }
 
-    const returnObj = {
-      sections: data.homepage_sections,
-      then(resolve, reject) {
-        return apiPromise.then(resolve, reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise({ sections: data.homepage_sections }, apiPromise);
   },
 
   // 4. Dynamic Operating Hours Helpers
@@ -1110,7 +1055,14 @@ export const GymStore = {
 
     saveLocalData(data);
 
-    let apiPromise = Promise.resolve();
+    const syncData = {
+      member: newProfile,
+      profile: newProfile,
+      membership,
+      invoice
+    };
+
+    let apiPromise = Promise.resolve(syncData);
     if (isBrowser && typeof fetch !== 'undefined') {
       apiPromise = fetch('/api/admin/members', {
         method: 'POST',
@@ -1148,18 +1100,18 @@ export const GymStore = {
         if (json.member) {
           const pIdx = curData.profiles.findIndex(p => p.id === newProfile.id);
           if (pIdx >= 0) curData.profiles[pIdx] = json.member;
-          returnObj.member = json.member;
-          returnObj.profile = json.member;
+          syncData.member = json.member;
+          syncData.profile = json.member;
         }
         if (json.membership) {
           const mIdx = curData.memberships.findIndex(m => m.id === membership.id);
           if (mIdx >= 0) curData.memberships[mIdx] = json.membership;
-          returnObj.membership = json.membership;
+          syncData.membership = json.membership;
         }
         if (json.invoice) {
           const iIdx = curData.invoices.findIndex(i => i.id === invoice.id);
           if (iIdx >= 0) curData.invoices[iIdx] = json.invoice;
-          returnObj.invoice = json.invoice;
+          syncData.invoice = json.invoice;
         }
         if (json.payment) {
           const payIdx = curData.payments.findIndex(p => p.membership_id === membership.id);
@@ -1167,23 +1119,11 @@ export const GymStore = {
           else curData.payments.push(json.payment);
         }
         saveLocalData(curData);
-        return returnObj;
+        return syncData;
       });
     }
 
-    const returnObj = {
-      member: newProfile,
-      profile: newProfile,
-      membership,
-      invoice,
-      then(resolve, reject) {
-        return apiPromise.then(() => resolve(returnObj), reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise(syncData, apiPromise);
   },
 
   updateMemberProfile(userId, updates) {
@@ -1222,17 +1162,7 @@ export const GymStore = {
       });
     }
 
-    const returnObj = {
-      ...updatedProfile,
-      profile: updatedProfile,
-      then(resolve, reject) {
-        return apiPromise.then(resolve, reject);
-      },
-      catch(reject) {
-        return apiPromise.catch(reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise({ ...updatedProfile, profile: updatedProfile }, apiPromise);
   },
 
   collectPayment({
@@ -1299,7 +1229,14 @@ export const GymStore = {
 
     saveLocalData(data);
 
-    let apiPromise = Promise.resolve();
+    const syncData = {
+      membership: mem,
+      invoice: inv,
+      payment: paymentRecord,
+      isFullyPaid: newBalance <= 0
+    };
+
+    let apiPromise = Promise.resolve(syncData);
     if (isBrowser && typeof fetch !== 'undefined') {
       apiPromise = fetch('/api/admin/payments', {
         method: 'POST',
@@ -1332,22 +1269,14 @@ export const GymStore = {
           const curData = getLocalData();
           const pIdx = curData.payments.findIndex(p => p.id === paymentRecord.id);
           if (pIdx >= 0) curData.payments[pIdx] = json.payment;
+          syncData.payment = json.payment;
           saveLocalData(curData);
         }
-        return returnObj;
+        return syncData;
       });
     }
 
-    const returnObj = {
-      membership: mem,
-      invoice: inv,
-      payment: paymentRecord,
-      isFullyPaid: newBalance <= 0,
-      then(resolve, reject) {
-        return apiPromise.then(() => resolve(returnObj), reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise(syncData, apiPromise);
   },
 
   renewMembership({
@@ -1485,7 +1414,12 @@ export const GymStore = {
 
     saveLocalData(data);
 
-    let apiPromise = Promise.resolve();
+    const syncData = {
+      membership,
+      invoice
+    };
+
+    let apiPromise = Promise.resolve(syncData);
     if (isBrowser && typeof fetch !== 'undefined') {
       apiPromise = fetch('/api/admin/memberships', {
         method: 'POST',
@@ -1516,26 +1450,19 @@ export const GymStore = {
         if (json.membership) {
           const mIdx = curData.memberships.findIndex(m => m.id === membership.id);
           if (mIdx >= 0) curData.memberships[mIdx] = json.membership;
-          returnObj.membership = json.membership;
+          syncData.membership = json.membership;
         }
         if (json.invoice) {
           const iIdx = curData.invoices.findIndex(i => i.id === invoice.id);
           if (iIdx >= 0) curData.invoices[iIdx] = json.invoice;
-          returnObj.invoice = json.invoice;
+          syncData.invoice = json.invoice;
         }
         saveLocalData(curData);
-        return returnObj;
+        return syncData;
       });
     }
 
-    const returnObj = {
-      membership,
-      invoice,
-      then(resolve, reject) {
-        return apiPromise.then(() => resolve(returnObj), reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise(syncData, apiPromise);
   },
 
   // 5. Attendance Check-in with Day Number & Active Membership Validation
@@ -1579,7 +1506,12 @@ export const GymStore = {
     data.attendance.push(newAttendance);
     saveLocalData(data);
 
-    let apiPromise = Promise.resolve();
+    const syncData = {
+      attendance: newAttendance,
+      dayNumber
+    };
+
+    let apiPromise = Promise.resolve(syncData);
     if (isBrowser && typeof fetch !== 'undefined') {
       apiPromise = fetch('/api/checkin', {
         method: 'POST',
@@ -1597,21 +1529,14 @@ export const GymStore = {
           const curData = getLocalData();
           const aIdx = curData.attendance.findIndex(a => a.id === newAttendance.id);
           if (aIdx >= 0) curData.attendance[aIdx] = json.attendance;
-          returnObj.attendance = json.attendance;
+          syncData.attendance = json.attendance;
           saveLocalData(curData);
         }
-        return returnObj;
+        return syncData;
       });
     }
 
-    const returnObj = {
-      attendance: newAttendance,
-      dayNumber,
-      then(resolve, reject) {
-        return apiPromise.then(() => resolve(returnObj), reject);
-      }
-    };
-    return returnObj;
+    return makeSyncPromise(syncData, apiPromise);
   },
 
   // 6. Real-Time Admin Statistics Calculation
