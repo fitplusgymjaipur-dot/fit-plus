@@ -154,6 +154,11 @@ export default function AdminSettings() {
                 ...prev,
                 homepage_splash: { ...prev.homepage_splash, image_url: json.url }
               }));
+            } else if (target === 'hero_badge') {
+              setSettings((prev) => ({
+                ...prev,
+                hero_badge_image: json.url
+              }));
             } else {
               setSettings((prev) => ({
                 ...prev,
@@ -166,6 +171,11 @@ export default function AdminSettings() {
               setSettings((prev) => ({
                 ...prev,
                 homepage_splash: { ...prev.homepage_splash, image_url: base64 }
+              }));
+            } else if (target === 'hero_badge') {
+              setSettings((prev) => ({
+                ...prev,
+                hero_badge_image: base64
               }));
             } else {
               setSettings((prev) => ({
@@ -180,6 +190,11 @@ export default function AdminSettings() {
             setSettings((prev) => ({
               ...prev,
               homepage_splash: { ...prev.homepage_splash, image_url: base64 }
+            }));
+          } else if (target === 'hero_badge') {
+            setSettings((prev) => ({
+              ...prev,
+              hero_badge_image: base64
             }));
           } else {
             setSettings((prev) => ({
@@ -556,6 +571,75 @@ export default function AdminSettings() {
               />
             </div>
 
+            <div className="form-group full-width border-t border-line pt-4 mt-2">
+              <label>Hero Center Circle Badge Photo (Screen 1 Center Circle)</label>
+              <div className="flex gap-2 items-center flex-wrap">
+                <input
+                  type="text"
+                  placeholder="Image URL or upload a file"
+                  value={settings.hero_badge_image || ''}
+                  onChange={(e) => setSettings({ ...settings, hero_badge_image: e.target.value })}
+                  className="flex-1"
+                  disabled={saving || uploadingSplash === 'hero_badge'}
+                />
+                <label className="btn-ghost-sm cursor-pointer flex items-center gap-1.5">
+                  {uploadingSplash === 'hero_badge' ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Upload size={14} />
+                  )}
+                  <span>{uploadingSplash === 'hero_badge' ? 'Uploading...' : 'Upload Badge Photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleImageFileChange('hero_badge', e.target.files?.[0])}
+                    disabled={saving || uploadingSplash === 'hero_badge'}
+                  />
+                </label>
+              </div>
+              {settings.hero_badge_image && (
+                <div className="mt-3 p-3 rounded-xl border border-line bg-black/40 flex items-center gap-4 max-w-md">
+                  <div
+                    className="circle-image-container"
+                    style={{
+                      width: '100px',
+                      height: '100px',
+                      borderRadius: '50%',
+                      overflow: 'hidden',
+                      border: '2px solid #3B7BFF',
+                      boxShadow: '0 0 20px rgba(59, 123, 255, 0.25)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <img
+                      src={settings.hero_badge_image}
+                      alt="Hero Badge Preview"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'center',
+                        borderRadius: '50%',
+                        display: 'block',
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <div className="text-xs text-white font-bold mb-1">Center Circle Preview</div>
+                    <p className="text-xs text-muted mb-2">Auto-adjusts to 50% border radius inside hero circle.</p>
+                    <button
+                      type="button"
+                      className="btn-ghost-xs text-red hover:underline"
+                      onClick={() => setSettings({ ...settings, hero_badge_image: '' })}
+                    >
+                      Remove Photo
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="form-section-title full-width mt-4">Automations & Thresholds</div>
 
             <div className="form-group">
@@ -734,11 +818,12 @@ export default function AdminSettings() {
                   </label>
                 </div>
                 {settings.homepage_splash?.image_url && (
-                  <div className="mt-3 p-2 rounded border border-line bg-black/40 max-w-sm">
+                  <div className="image-container mt-3 p-1 rounded-xl border border-line bg-black/40 max-w-sm" style={{ width: '100%', height: '180px', overflow: 'hidden' }}>
                     <img
                       src={settings.homepage_splash.image_url}
                       alt="Public Splash Preview"
-                      className="w-full h-32 object-cover rounded"
+                      className="w-full h-full object-cover rounded-lg"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block' }}
                     />
                   </div>
                 )}
@@ -853,11 +938,12 @@ export default function AdminSettings() {
                   </label>
                 </div>
                 {settings.member_splash?.image_url && (
-                  <div className="mt-3 p-2 rounded border border-line bg-black/40 max-w-sm">
+                  <div className="image-container mt-3 p-1 rounded-xl border border-line bg-black/40 max-w-sm" style={{ width: '100%', height: '180px', overflow: 'hidden' }}>
                     <img
                       src={settings.member_splash.image_url}
                       alt="Member Splash Preview"
-                      className="w-full h-32 object-cover rounded"
+                      className="w-full h-full object-cover rounded-lg"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block' }}
                     />
                   </div>
                 )}

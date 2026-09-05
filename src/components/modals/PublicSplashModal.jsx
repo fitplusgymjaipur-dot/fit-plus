@@ -76,11 +76,12 @@ export default function PublicSplashModal({ splash, onClose }) {
 
         {/* Optional Splash Hero Image */}
         {splash.image_url && (
-          <div className="relative w-full h-48 bg-black/60 overflow-hidden">
+          <div className="image-container relative w-full bg-black/60 overflow-hidden" style={{ width: '100%', height: '200px', overflow: 'hidden' }}>
             <img
               src={splash.image_url}
               alt="Announcement"
               className="w-full h-full object-cover"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block' }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-black/30 pointer-events-none" />
           </div>

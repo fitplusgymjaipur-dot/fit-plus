@@ -272,11 +272,12 @@ export default function AdminHomepageContent() {
                 </div>
 
                 {sec.image_url && (
-                  <div className="w-28 h-20 rounded border border-line overflow-hidden flex-shrink-0 bg-black/40">
+                  <div className="image-container w-28 h-20 rounded border border-line overflow-hidden flex-shrink-0 bg-black/40" style={{ width: '112px', height: '80px', overflow: 'hidden' }}>
                     <img
                       src={sec.image_url}
                       alt={sec.title}
                       className="w-full h-full object-cover"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block' }}
                     />
                   </div>
                 )}
@@ -446,11 +447,12 @@ export default function AdminHomepageContent() {
                   </label>
                 </div>
                 {newSection.image_url && (
-                  <div className="mt-2 p-1 border border-line rounded w-32 h-20 overflow-hidden bg-black/40">
+                  <div className="image-container mt-2 p-1 border border-line rounded w-32 h-20 overflow-hidden bg-black/40" style={{ width: '128px', height: '80px', overflow: 'hidden' }}>
                     <img
                       src={newSection.image_url}
                       alt="Preview"
                       className="w-full h-full object-cover"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block' }}
                     />
                   </div>
                 )}
@@ -640,11 +642,12 @@ export default function AdminHomepageContent() {
                   </label>
                 </div>
                 {editingSection.image_url && (
-                  <div className="mt-2 p-1 border border-line rounded w-32 h-20 overflow-hidden bg-black/40">
+                  <div className="image-container mt-2 p-1 border border-line rounded w-32 h-20 overflow-hidden bg-black/40" style={{ width: '128px', height: '80px', overflow: 'hidden' }}>
                     <img
                       src={editingSection.image_url}
                       alt="Preview"
                       className="w-full h-full object-cover"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block' }}
                     />
                   </div>
                 )}

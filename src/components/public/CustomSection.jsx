@@ -82,11 +82,12 @@ export default function CustomSection({ section }) {
           {hasImage && (
             <div className="lg:col-span-5">
               <Card3D maxTilt={6} className="w-full">
-                <div className="relative rounded-2xl overflow-hidden border border-line shadow-2xl bg-black/60 aspect-[4/3] group">
+                <div className="image-container relative rounded-2xl overflow-hidden border border-line shadow-2xl bg-black/60 group" style={{ width: '100%', height: '320px', overflow: 'hidden', borderRadius: '16px' }}>
                   <img
                     src={section.image_url}
                     alt={section.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block' }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
                 </div>
