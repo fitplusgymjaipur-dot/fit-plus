@@ -19,7 +19,6 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
   const [fullName, setFullName] = useState(initialData?.name || '');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState(initialData?.mobile || '');
-  const [username, setUsername] = useState('');
   const [password, setPassword] = useState(DEFAULT_MEMBER_PASSWORD || 'gym2024');
 
   // Profile Photo State
@@ -73,11 +72,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
   };
 
   const handleNameChange = (e) => {
-    const name = e.target.value;
-    setFullName(name);
-    if (!username || username === fullName.toLowerCase().replace(/\s+/g, '.')) {
-      setUsername(name.toLowerCase().trim().replace(/\s+/g, '.'));
-    }
+    setFullName(e.target.value);
   };
 
   const handlePhotoSelect = async (e) => {
@@ -135,7 +130,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
             body: JSON.stringify({
               fileData: avatarDataUrl,
               folder: 'member-avatars',
-              fileName: `${username || 'member'}-${Date.now()}.jpg`,
+              fileName: `${mobile || 'member'}-${Date.now()}.jpg`,
               contentType: 'image/jpeg'
             })
           });
@@ -153,7 +148,6 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
         fullName,
         email: email.trim(),
         mobile,
-        username,
         password,
         planName: selectedPlan,
         originalAmount: orig,
@@ -299,23 +293,12 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
               </div>
 
               <div className="form-group">
-                <label>Email Address (Optional — default: username@fitplus.local)</label>
+                <label>Email Address (Optional)</label>
                 <input
                   type="email"
                   placeholder="e.g. member@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Unique Username *</label>
-                <input
-                  type="text"
-                  placeholder="e.g. rohit"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
                 />
               </div>
 
@@ -538,7 +521,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                 )}
                 <h2 className="modal-title">{memberProfile.full_name}</h2>
                 <p className="modal-subtitle">
-                  Account created with username <strong>@{memberProfile.username}</strong> and verified invoice <strong>{invoice.invoice_number}</strong>.
+                  Account created for <strong>{memberProfile.full_name}</strong> with mobile <strong>{memberProfile.mobile}</strong> and verified invoice <strong>{invoice.invoice_number}</strong>.
                 </p>
 
                 {/* Explicitly displays: MEMBER CREATED · MEMBERSHIP CREATED · INVOICE CREATED */}

@@ -988,13 +988,14 @@ export const GymStore = {
 
     // Validations
     const cleanPhone = normalizePhone(mobile);
-    const cleanUser = normalizeUsername(username);
+    if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 10) {
+      throw new Error('Valid 10-digit mobile number is required.');
+    }
+    const phoneDigits = cleanPhone.replace(/\D/g, '').slice(-10);
+    const cleanUser = normalizeUsername(username) || `m${phoneDigits}`;
 
     if (data.profiles.some(p => p.mobile === cleanPhone)) {
       throw new Error('A member with this mobile number already exists.');
-    }
-    if (data.profiles.some(p => p.username.toLowerCase() === cleanUser.toLowerCase())) {
-      throw new Error('This username is already taken. Please choose another.');
     }
 
     const orig = Number(originalAmount) || 0;

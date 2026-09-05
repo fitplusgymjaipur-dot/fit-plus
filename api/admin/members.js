@@ -139,13 +139,15 @@ export default async function handler(req, res) {
       if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 12) {
         return sendJson(res, 400, { error: 'Valid 10-digit mobile number is required.' });
       }
-      const cleanUser = normalizeUsername(username);
+      const phoneDigits = cleanPhone.replace(/\D/g, '').slice(-10);
+      let cleanUser = normalizeUsername(username);
       if (!cleanUser || cleanUser.length < 3) {
-        return sendJson(res, 400, { error: 'Valid username (minimum 3 characters) is required.' });
+        cleanUser = `m${phoneDigits}`;
       }
-      if (!password || String(password).trim().length < 4) {
-        return sendJson(res, 400, { error: 'Password must be at least 4 characters.' });
-      }
+
+      const resolvedPassword = (password && String(password).trim().length >= 4)
+        ? String(password).trim()
+        : 'gym2024';
 
       // Email calculation (user provided or auto-generated fallback)
       const userEmail = (email && String(email).trim())
@@ -220,7 +222,7 @@ export default async function handler(req, res) {
         try {
           const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.createUser({
             email: userEmail,
-            password: String(password).trim(),
+            password: resolvedPassword,
             email_confirm: true,
             user_metadata: {
               full_name: String(fullName).trim(),
@@ -269,7 +271,7 @@ export default async function handler(req, res) {
       const invoiceNumber = `FP-${currentYear}-${String(seqNum).padStart(6, '0')}`;
 
       // 5. Create Profile (with hashed password)
-      const passwordHash = hashPassword(password);
+      const passwordHash = hashPassword(resolvedPassword);
       const profileRow = {
         id: userId,
         full_name: String(fullName).trim(),
