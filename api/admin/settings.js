@@ -157,7 +157,7 @@ export default async function handler(req, res) {
       // Check if a settings row exists in gym_settings
       const { data: existingRow, error: checkError } = await supabaseAdmin
         .from('gym_settings')
-        .select('id')
+        .select('*')
         .limit(1)
         .maybeSingle();
 
@@ -166,54 +166,141 @@ export default async function handler(req, res) {
         return sendJson(res, 500, { error: `Failed to update settings: ${checkError.message}` });
       }
 
+      // Always prepare social_links.__extended_cms for databases that store extended CMS in social_links
+      const existingSocial = (existingRow && existingRow.social_links) || {};
+      const existingExt = existingSocial.__extended_cms || {};
+
+      const extendedCmsData = {
+        ...existingExt,
+        owner_name: updates.owner_name !== undefined ? updates.owner_name : (existingExt.owner_name || ''),
+        currency: updates.currency !== undefined ? updates.currency : (existingExt.currency || '₹'),
+        sunday_status: updates.sunday_status !== undefined ? updates.sunday_status : (existingExt.sunday_status || 'closed'),
+        weekly_hours: updates.weekly_hours !== undefined ? updates.weekly_hours : (existingExt.weekly_hours || null),
+        homepage_splash: updates.homepage_splash !== undefined ? updates.homepage_splash : (existingExt.homepage_splash || null),
+        member_splash: updates.member_splash !== undefined ? updates.member_splash : (existingExt.member_splash || null),
+        primary_color: updates.primary_color || existingExt.primary_color || '#3B7BFF',
+        accent_color: updates.accent_color || existingExt.accent_color || '#3B7BFF',
+        tagline: updates.tagline || updates.gym_tagline || existingExt.tagline || 'DO IT ACCORDING TO YOU',
+        hero_badge_image: updates.hero_badge_image !== undefined ? updates.hero_badge_image : (existingExt.hero_badge_image || ''),
+        member_announcement: updates.member_announcement !== undefined ? updates.member_announcement : (existingExt.member_announcement || ''),
+        opening_hours: updates.opening_hours || existingExt.opening_hours || ''
+      };
+
+      const payload = {
+        updated_at: new Date().toISOString()
+      };
+
+      if (updates.gym_name !== undefined) payload.gym_name = updates.gym_name;
+      if (updates.phone || updates.gym_phone) {
+        payload.phone = updates.phone || updates.gym_phone;
+        payload.gym_phone = updates.phone || updates.gym_phone;
+      }
+      if (updates.whatsapp || updates.gym_whatsapp) {
+        payload.whatsapp = updates.whatsapp || updates.gym_whatsapp;
+        payload.gym_whatsapp = updates.whatsapp || updates.gym_whatsapp;
+      }
+      if (updates.email || updates.gym_email) {
+        payload.email = updates.email || updates.gym_email;
+        payload.gym_email = updates.email || updates.gym_email;
+      }
+      if (updates.address || updates.gym_address) {
+        payload.address = updates.address || updates.gym_address;
+        payload.gym_address = updates.address || updates.gym_address;
+      }
+      if (updates.owner_name !== undefined) payload.owner_name = updates.owner_name;
+      if (updates.currency !== undefined) payload.currency = updates.currency;
+      if (updates.sunday_status !== undefined) payload.sunday_status = updates.sunday_status;
+      if (updates.weekly_hours !== undefined) payload.weekly_hours = updates.weekly_hours;
+      if (updates.homepage_splash !== undefined) payload.homepage_splash = updates.homepage_splash;
+      if (updates.member_splash !== undefined) payload.member_splash = updates.member_splash;
+      if (updates.primary_color !== undefined) payload.primary_color = updates.primary_color;
+      if (updates.accent_color !== undefined) payload.accent_color = updates.accent_color;
+      if (updates.member_announcement !== undefined) payload.member_announcement = updates.member_announcement;
+      if (updates.opening_hours !== undefined) payload.opening_hours = updates.opening_hours;
+
+      // Include social_links with __extended_cms as well for dual-schema compatibility
+      payload.social_links = {
+        ...existingSocial,
+        __extended_cms: extendedCmsData
+      };
+
       let resultRow = null;
 
       if (existingRow && existingRow.id) {
-        // UPDATE existing row
-        let { data: updatedData, error: updateError } = await supabaseAdmin
-          .from('gym_settings')
-          .update(sanitizedUpdate)
-          .eq('id', existingRow.id)
-          .select()
-          .single();
+        // UPDATE existing row with adaptive retry
+        let currentPayload = { ...payload };
+        let updateError = null;
+        let attempts = 0;
 
-        // Resilient fallback: if column not in schema cache (PGRST204), remove offending column and retry
-        if (updateError && updateError.code === 'PGRST204') {
-          console.warn('PGRST204 error detected, retrying with safe subset:', updateError.message);
-          const safeSubset = {};
-          for (const key of Object.keys(sanitizedUpdate)) {
-            if (KNOWN_SETTINGS_COLUMNS.has(key)) {
-              safeSubset[key] = sanitizedUpdate[key];
-            }
-          }
-          const retryRes = await supabaseAdmin
+        while (attempts < 10) {
+          attempts++;
+          const resUpdate = await supabaseAdmin
             .from('gym_settings')
-            .update(safeSubset)
+            .update(currentPayload)
             .eq('id', existingRow.id)
             .select()
             .single();
-          updatedData = retryRes.data;
-          updateError = retryRes.error;
+
+          if (!resUpdate.error) {
+            resultRow = resUpdate.data;
+            updateError = null;
+            break;
+          }
+
+          updateError = resUpdate.error;
+          if (updateError.code === 'PGRST204') {
+            const match = updateError.message.match(/Could not find the '([^']+)' column/i);
+            if (match && match[1]) {
+              const missingCol = match[1];
+              console.warn(`Removing nonexistent column '${missingCol}' from gym_settings update and retrying...`);
+              delete currentPayload[missingCol];
+              continue;
+            }
+          }
+          break;
         }
 
         if (updateError) {
-          console.error('Settings update error:', updateError);
+          console.error('Settings update error after retries:', updateError);
           return sendJson(res, 500, { error: `Failed to update settings: ${updateError.message}` });
         }
-        resultRow = updatedData;
       } else {
-        // INSERT new row if none exists yet
-        const { data: insertedData, error: insertError } = await supabaseAdmin
-          .from('gym_settings')
-          .insert([sanitizedUpdate])
-          .select()
-          .single();
+        // INSERT new row with adaptive retry
+        let currentPayload = { ...payload };
+        let insertError = null;
+        let attempts = 0;
+
+        while (attempts < 10) {
+          attempts++;
+          const resInsert = await supabaseAdmin
+            .from('gym_settings')
+            .insert([currentPayload])
+            .select()
+            .single();
+
+          if (!resInsert.error) {
+            resultRow = resInsert.data;
+            insertError = null;
+            break;
+          }
+
+          insertError = resInsert.error;
+          if (insertError.code === 'PGRST204') {
+            const match = insertError.message.match(/Could not find the '([^']+)' column/i);
+            if (match && match[1]) {
+              const missingCol = match[1];
+              console.warn(`Removing nonexistent column '${missingCol}' from gym_settings insert and retrying...`);
+              delete currentPayload[missingCol];
+              continue;
+            }
+          }
+          break;
+        }
 
         if (insertError) {
-          console.error('Settings insert error:', insertError);
+          console.error('Settings insert error after retries:', insertError);
           return sendJson(res, 500, { error: `Failed to update settings: ${insertError.message}` });
         }
-        resultRow = insertedData;
       }
 
       return sendJson(res, 200, {
