@@ -288,7 +288,16 @@ export const GymStore = {
 
   // Backend initialization: Load shared production database state
   async init() {
-    if (!isBrowser || typeof fetch === 'undefined') return getLocalData();
+    if (!isBrowser) return getLocalData();
+
+    // Fresh settings fetch from Supabase on page load (via VITE_ anon key, NO localStorage caching)
+    try {
+      await this.fetchSettings();
+    } catch (e) {
+      console.warn('Initial settings load error:', e);
+    }
+
+    if (typeof fetch === 'undefined') return getLocalData();
     try {
       const res = await fetch('/api/admin/members');
       if (res.ok) {
@@ -431,6 +440,49 @@ export const GymStore = {
   },
 
   // 1. Settings
+  // Fetches fresh settings directly from Supabase via public client anon key (no localStorage)
+  async fetchSettings() {
+    // 1. Fresh fetch directly from Supabase (using VITE_ anon key)
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('gym_settings')
+          .select('*')
+          .limit(1)
+          .maybeSingle();
+
+        if (!error && data) {
+          const cur = getLocalData();
+          cur.settings = { ...cur.settings, ...data };
+          saveLocalData(cur);
+          return cur.settings;
+        }
+      } catch (err) {
+        console.warn('Supabase fresh settings fetch skipped:', err);
+      }
+    }
+
+    // 2. Fallback to API route if direct Supabase client is unavailable
+    if (isBrowser && typeof fetch !== 'undefined') {
+      try {
+        const res = await fetch('/api/admin/settings');
+        if (res.ok) {
+          const json = await res.json().catch(() => ({}));
+          if (json.success && json.settings) {
+            const cur = getLocalData();
+            cur.settings = { ...cur.settings, ...json.settings };
+            saveLocalData(cur);
+            return cur.settings;
+          }
+        }
+      } catch (e) {
+        console.warn('API settings fallback skipped:', e);
+      }
+    }
+
+    return getLocalData().settings;
+  },
+
   getSettings() {
     return getLocalData().settings;
   },

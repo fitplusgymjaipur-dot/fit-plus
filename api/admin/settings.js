@@ -1,41 +1,83 @@
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
 import { parseBody, sendJson } from '../_lib/helpers.js';
 
+function formatSettingsRow(row) {
+  if (!row) return {};
+  const extended = row.social_links?.__extended_cms || {};
+  return {
+    ...row,
+    gym_name: row.gym_name || 'FIT PLUS',
+    gym_tagline: row.gym_tagline || row.tagline || 'DO IT ACCORDING TO YOU',
+    tagline: row.tagline || row.gym_tagline || 'DO IT ACCORDING TO YOU',
+    gym_phone: row.gym_phone || row.phone || '+91 8078 624 048',
+    phone: row.phone || row.gym_phone || '+91 8078 624 048',
+    gym_whatsapp: row.gym_whatsapp || row.whatsapp || '918078624048',
+    whatsapp: row.whatsapp || row.gym_whatsapp || '918078624048',
+    gym_email: row.gym_email || row.email || 'contact@fitplus.in',
+    email: row.email || row.gym_email || 'contact@fitplus.in',
+    gym_address: row.gym_address || row.address || 'MANGLAM CITY KALWAR ROAD JAIPUR',
+    address: row.address || row.gym_address || 'MANGLAM CITY KALWAR ROAD JAIPUR',
+    owner_name: row.owner_name || extended.owner_name || 'Gym Owner',
+    currency: row.currency || extended.currency || '₹',
+    sunday_status: row.sunday_status || extended.sunday_status || 'closed',
+    weekly_hours: row.weekly_hours || extended.weekly_hours || null,
+    homepage_splash: row.homepage_splash || extended.homepage_splash || null,
+    member_splash: row.member_splash || extended.member_splash || null,
+    primary_color: row.primary_color || '#3B7BFF',
+    accent_color: row.accent_color || '#3B7BFF',
+    hero_badge_image: row.hero_badge_image || ''
+  };
+}
+
 export default async function handler(req, res) {
   if (!supabaseAdmin) {
-    return sendJson(res, 500, { error: 'Database service is not configured.' });
+    return sendJson(res, 500, { error: 'Database service is not configured. Missing SUPABASE_SERVICE_ROLE_KEY or SUPABASE_URL.' });
   }
 
   // GET: Fetch gym settings
   if (req.method === 'GET') {
     try {
-      const { data: settings, error } = await supabaseAdmin
+      let { data: row, error } = await supabaseAdmin
         .from('gym_settings')
         .select('*')
-        .limit(1);
+        .limit(1)
+        .maybeSingle();
 
       if (error) {
         console.error('Settings fetch error:', error);
-        return sendJson(res, 500, { error: 'Failed to fetch settings.' });
+        return sendJson(res, 500, { error: `Failed to fetch settings: ${error.message}` });
       }
 
-      const row = settings && settings.length > 0 ? settings[0] : {};
-      const extended = row.social_links?.__extended_cms || {};
+      // If no row exists yet in fresh database, auto-insert initial baseline row
+      if (!row) {
+        const { data: newRow, error: insertError } = await supabaseAdmin
+          .from('gym_settings')
+          .insert([{
+            gym_name: 'FIT PLUS',
+            gym_tagline: 'DO IT ACCORDING TO YOU',
+            gym_phone: '+91 8078 624 048',
+            gym_whatsapp: '918078624048',
+            gym_email: 'contact@fitplus.in',
+            gym_address: 'MANGLAM CITY KALWAR ROAD JAIPUR',
+            owner_name: 'Gym Owner',
+            currency: '₹',
+            sunday_status: 'closed',
+            primary_color: '#3B7BFF',
+            accent_color: '#3B7BFF'
+          }])
+          .select()
+          .single();
 
-      // Merge first-class columns with extended JSON fields
-      const mergedSettings = {
-        ...row,
-        owner_name: row.owner_name || extended.owner_name || 'Gym Owner',
-        currency: row.currency || extended.currency || '₹',
-        sunday_status: row.sunday_status || extended.sunday_status || 'closed',
-        weekly_hours: row.weekly_hours || extended.weekly_hours || null,
-        homepage_splash: row.homepage_splash || extended.homepage_splash || null,
-        member_splash: row.member_splash || extended.member_splash || null
-      };
+        if (insertError) {
+          console.error('Settings default insert error:', insertError);
+        } else {
+          row = newRow;
+        }
+      }
 
       return sendJson(res, 200, {
         success: true,
-        settings: mergedSettings
+        settings: formatSettingsRow(row)
       });
     } catch (err) {
       console.error('Settings fetch exception:', err);
@@ -47,75 +89,71 @@ export default async function handler(req, res) {
   if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
     try {
       const updates = await parseBody(req);
-      const updateData = {
-        ...updates,
-        updated_at: new Date().toISOString()
-      };
+      const updateData = { ...updates };
 
-      // 1. Try updating with native columns
-      let { data, error } = await supabaseAdmin
+      // Ensure id is not accidentally overwritten with string/int if not a valid uuid
+      delete updateData.id;
+
+      // Keep column aliases synchronized
+      if (updateData.phone && !updateData.gym_phone) updateData.gym_phone = updateData.phone;
+      if (updateData.gym_phone && !updateData.phone) updateData.phone = updateData.gym_phone;
+      if (updateData.whatsapp && !updateData.gym_whatsapp) updateData.gym_whatsapp = updateData.whatsapp;
+      if (updateData.gym_whatsapp && !updateData.whatsapp) updateData.whatsapp = updateData.gym_whatsapp;
+      if (updateData.email && !updateData.gym_email) updateData.gym_email = updateData.email;
+      if (updateData.gym_email && !updateData.email) updateData.email = updateData.gym_email;
+      if (updateData.address && !updateData.gym_address) updateData.gym_address = updateData.address;
+      if (updateData.gym_address && !updateData.address) updateData.address = updateData.gym_address;
+      if (updateData.tagline && !updateData.gym_tagline) updateData.gym_tagline = updateData.tagline;
+      if (updateData.gym_tagline && !updateData.tagline) updateData.tagline = updateData.gym_tagline;
+
+      updateData.updated_at = new Date().toISOString();
+
+      // Check if a settings row exists in gym_settings
+      const { data: existingRow, error: checkError } = await supabaseAdmin
         .from('gym_settings')
-        .upsert({ id: 1, ...updateData })
-        .select();
+        .select('id')
+        .limit(1)
+        .maybeSingle();
 
-      // 2. If new columns not in schema cache yet (pending migration execution), store safely in social_links.__extended_cms
-      if (error && error.code === 'PGRST204') {
-        const fallbackData = { ...updateData };
-        const extendedFields = {};
-        for (const key of ['weekly_hours', 'homepage_splash', 'member_splash', 'owner_name', 'currency', 'sunday_status']) {
-          if (fallbackData[key] !== undefined) {
-            extendedFields[key] = fallbackData[key];
-            delete fallbackData[key];
-          }
-        }
+      if (checkError) {
+        console.error('Settings table check error:', checkError);
+        return sendJson(res, 500, { error: `Failed to update settings: ${checkError.message}` });
+      }
 
-        const existingSocial = typeof fallbackData.social_links === 'object' && fallbackData.social_links !== null
-          ? fallbackData.social_links
-          : {};
+      let resultRow = null;
 
-        fallbackData.social_links = {
-          ...existingSocial,
-          __extended_cms: {
-            ...(existingSocial.__extended_cms || {}),
-            ...extendedFields
-          }
-        };
-
-        const fallbackRes = await supabaseAdmin
+      if (existingRow && existingRow.id) {
+        // UPDATE existing row
+        const { data: updatedData, error: updateError } = await supabaseAdmin
           .from('gym_settings')
-          .upsert({ id: 1, ...fallbackData })
-          .select();
+          .update(updateData)
+          .eq('id', existingRow.id)
+          .select()
+          .single();
 
-        if (fallbackRes.error) {
-          console.error('Settings fallback update error:', fallbackRes.error);
-          return sendJson(res, 500, { error: `Failed to update settings: ${fallbackRes.error.message}` });
+        if (updateError) {
+          console.error('Settings update error:', updateError);
+          return sendJson(res, 500, { error: `Failed to update settings: ${updateError.message}` });
         }
+        resultRow = updatedData;
+      } else {
+        // INSERT new row if none exists yet
+        const { data: insertedData, error: insertError } = await supabaseAdmin
+          .from('gym_settings')
+          .insert([updateData])
+          .select()
+          .single();
 
-        data = fallbackRes.data;
-        error = null;
+        if (insertError) {
+          console.error('Settings insert error:', insertError);
+          return sendJson(res, 500, { error: `Failed to update settings: ${insertError.message}` });
+        }
+        resultRow = insertedData;
       }
-
-      if (error) {
-        console.error('Settings update error:', error);
-        return sendJson(res, 500, { error: `Failed to update settings: ${error.message}` });
-      }
-
-      const row = data && data.length > 0 ? data[0] : updateData;
-      const extended = row.social_links?.__extended_cms || {};
-
-      const finalSettings = {
-        ...row,
-        owner_name: row.owner_name || extended.owner_name || updateData.owner_name || 'Gym Owner',
-        currency: row.currency || extended.currency || updateData.currency || '₹',
-        sunday_status: row.sunday_status || extended.sunday_status || updateData.sunday_status || 'closed',
-        weekly_hours: row.weekly_hours || extended.weekly_hours || updateData.weekly_hours || null,
-        homepage_splash: row.homepage_splash || extended.homepage_splash || updateData.homepage_splash || null,
-        member_splash: row.member_splash || extended.member_splash || updateData.member_splash || null
-      };
 
       return sendJson(res, 200, {
         success: true,
-        settings: finalSettings
+        settings: formatSettingsRow(resultRow)
       });
     } catch (err) {
       console.error('Settings update exception:', err);

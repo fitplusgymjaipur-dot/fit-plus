@@ -12,7 +12,7 @@ export const config = {
 // Fallback persistence for homepage sections
 async function getFallbackSections() {
   try {
-    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').eq('id', 1).single();
+    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').limit(1).maybeSingle();
     return data?.social_links?.__homepage_sections || [];
   } catch {
     return [];
@@ -21,13 +21,14 @@ async function getFallbackSections() {
 
 async function saveFallbackSections(sections) {
   try {
-    const { data: cur } = await supabaseAdmin.from('gym_settings').select('social_links').eq('id', 1).single();
+    const { data: cur } = await supabaseAdmin.from('gym_settings').select('id, social_links').limit(1).maybeSingle();
+    if (!cur?.id) return false;
     const existingSocial = cur?.social_links || {};
     const updatedSocial = {
       ...existingSocial,
       __homepage_sections: sections
     };
-    await supabaseAdmin.from('gym_settings').update({ social_links: updatedSocial }).eq('id', 1);
+    await supabaseAdmin.from('gym_settings').update({ social_links: updatedSocial }).eq('id', cur.id);
     return true;
   } catch (err) {
     console.error('Save fallback sections error:', err);
@@ -37,7 +38,7 @@ async function saveFallbackSections(sections) {
 
 async function getPlanOrdersFromSettings() {
   try {
-    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').eq('id', 1).single();
+    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').limit(1).maybeSingle();
     return data?.social_links?.__plan_orders || {};
   } catch {
     return {};
@@ -46,12 +47,13 @@ async function getPlanOrdersFromSettings() {
 
 async function savePlanOrderToSettings(planId, order) {
   try {
-    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').eq('id', 1).single();
-    const existingSocial = data?.social_links || {};
+    const { data: cur } = await supabaseAdmin.from('gym_settings').select('id, social_links').limit(1).maybeSingle();
+    if (!cur?.id) return false;
+    const existingSocial = cur?.social_links || {};
     const planOrders = { ...(existingSocial.__plan_orders || {}), [planId]: Number(order) || 1 };
     await supabaseAdmin.from('gym_settings').update({
       social_links: { ...existingSocial, __plan_orders: planOrders }
-    }).eq('id', 1);
+    }).eq('id', cur.id);
     return true;
   } catch (err) {
     console.error('Save plan order fallback error:', err);
@@ -61,13 +63,14 @@ async function savePlanOrderToSettings(planId, order) {
 
 async function removePlanOrderFromSettings(planId) {
   try {
-    const { data } = await supabaseAdmin.from('gym_settings').select('social_links').eq('id', 1).single();
-    const existingSocial = data?.social_links || {};
+    const { data: cur } = await supabaseAdmin.from('gym_settings').select('id, social_links').limit(1).maybeSingle();
+    if (!cur?.id) return false;
+    const existingSocial = cur?.social_links || {};
     const planOrders = { ...(existingSocial.__plan_orders || {}) };
     delete planOrders[planId];
     await supabaseAdmin.from('gym_settings').update({
       social_links: { ...existingSocial, __plan_orders: planOrders }
-    }).eq('id', 1);
+    }).eq('id', cur.id);
     return true;
   } catch (err) {
     console.error('Remove plan order fallback error:', err);
