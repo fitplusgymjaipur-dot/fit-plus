@@ -20,7 +20,15 @@ export default function Hero({ navigate }) {
 
   const scrollToMemberships = () => {
     const el = document.getElementById('memberships');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    } else if (navigate) {
+      navigate('public');
+      setTimeout(() => {
+        const target = document.getElementById('memberships');
+        if (target) target.scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    }
   };
 
   return (
@@ -118,32 +126,47 @@ export default function Hero({ navigate }) {
         </motion.p>
       </div>
 
-      {/* CENTER BADGE: Minimal Metric Indicator */}
+      {/* CENTER BADGE: Clickable "Start Your Journey Today" Badge */}
       <motion.div
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.6, delay: 0.3 }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={scrollToMemberships}
+        role="button"
+        tabIndex={0}
+        aria-label="Start Your Journey Today — View Membership Plans"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            scrollToMemberships();
+          }
+        }}
         style={{
           position: 'relative',
           zIndex: 10,
           margin: 'auto 0',
           padding: '1.5rem 0',
+          cursor: 'pointer',
+          outline: 'none',
         }}
       >
         <div
           style={{
             position: 'relative',
-            width: '144px',
-            height: '144px',
+            width: '148px',
+            height: '148px',
             borderRadius: '50%',
-            border: '1px solid rgba(255, 255, 255, 0.05)',
-            background: 'linear-gradient(to bottom, rgba(255,255,255,0.04), transparent)',
+            border: '1px solid rgba(59, 123, 255, 0.25)',
+            background: 'linear-gradient(145deg, rgba(20, 20, 20, 0.95), rgba(10, 10, 10, 0.85))',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             padding: '12px',
             backdropFilter: 'blur(8px)',
-            boxShadow: '0 0 50px rgba(59, 123, 255, 0.12)',
+            boxShadow: '0 0 45px rgba(59, 123, 255, 0.16)',
+            transition: 'all 0.2s ease',
           }}
         >
           <div
@@ -151,24 +174,26 @@ export default function Hero({ navigate }) {
               width: '100%',
               height: '100%',
               borderRadius: '50%',
-              border: '1px dashed rgba(255, 255, 255, 0.12)',
+              border: '1px dashed rgba(59, 123, 255, 0.35)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
               textAlign: 'center',
+              padding: '6px',
             }}
           >
             <span
               style={{
-                fontSize: '9px',
-                letterSpacing: '0.2em',
-                color: 'rgba(255, 255, 255, 0.45)',
+                fontSize: '9.5px',
+                letterSpacing: '0.14em',
+                color: '#9CA3AF',
                 textTransform: 'uppercase',
-                fontWeight: 600,
+                fontWeight: 700,
+                lineHeight: 1.2,
               }}
             >
-              STATE OF THE ART
+              Start Your
             </span>
             <span
               style={{
@@ -176,22 +201,25 @@ export default function Hero({ navigate }) {
                 fontSize: '24px',
                 fontWeight: 900,
                 letterSpacing: '0.04em',
-                color: 'rgba(255, 255, 255, 0.95)',
-                marginTop: '2px',
+                color: '#ffffff',
+                textTransform: 'uppercase',
                 lineHeight: 1,
+                margin: '2px 0',
               }}
             >
-              24 / 7 VIP
+              JOURNEY
             </span>
             <span
               style={{
-                fontSize: '10px',
+                fontSize: '11px',
                 color: '#3B7BFF',
-                fontWeight: 600,
-                marginTop: '2px',
+                fontWeight: 800,
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase',
+                lineHeight: 1.2,
               }}
             >
-              Access Ready
+              TODAY
             </span>
           </div>
           {/* Blue Glowing Dot top-right */}

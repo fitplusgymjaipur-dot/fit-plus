@@ -63,172 +63,10 @@ export default function Navbar({ navigate, currentView }) {
           justifyContent: 'space-between',
         }}
       >
-        {/* Brand Logo */}
-        <div
-          onClick={() => handleNavClick('home')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.6rem',
-            cursor: 'pointer',
-            userSelect: 'none',
-          }}
-        >
-          <span
-            style={{
-              fontFamily: "'Barlow Condensed', sans-serif",
-              fontSize: '30px',
-              fontWeight: 900,
-              letterSpacing: '0.02em',
-              color: '#ffffff',
-              lineHeight: 1,
-              textShadow: '0 2px 12px rgba(255,255,255,0.12)',
-            }}
-          >
-            {gymName}
-          </span>
-          <span
-            style={{
-              fontSize: '10px',
-              fontWeight: 800,
-              letterSpacing: '0.14em',
-              color: '#3B7BFF',
-              backgroundColor: 'rgba(59, 123, 255, 0.12)',
-              border: '1px solid rgba(59, 123, 255, 0.25)',
-              borderRadius: '999px',
-              padding: '2px 8px',
-              textTransform: 'uppercase',
-            }}
-          >
-            VIP
-          </span>
-        </div>
+        {/* Left placeholder to preserve flex layout */}
+        <div />
 
-        {/* Desktop Navigation Links */}
-        <div
-          className="hidden md:flex"
-          style={{
-            alignItems: 'center',
-            gap: '2rem',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => handleNavClick('home')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#888888',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              transition: 'color 0.2s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
-          >
-            Home
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('memberships')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#888888',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              transition: 'color 0.2s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
-          >
-            Plans
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('hours')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#888888',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              transition: 'color 0.2s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
-          >
-            Schedule
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('about')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#888888',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              transition: 'color 0.2s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
-          >
-            About
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('facilities')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#888888',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              transition: 'color 0.2s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
-          >
-            Facilities
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('contact')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#888888',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              transition: 'color 0.2s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
-          >
-            Contact
-          </button>
-        </div>
-
-        {/* Right Action Button */}
+        {/* Right Action Cluster: Portal/Login Button + 3-Panel Hamburger Icon */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           {session && session.role === 'member' ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
@@ -239,7 +77,7 @@ export default function Navbar({ navigate, currentView }) {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.4rem',
-                  backgroundColor: '#3B82F6',
+                  backgroundColor: '#3B7BFF',
                   color: '#ffffff',
                   fontSize: '13px',
                   fontWeight: 700,
@@ -247,7 +85,7 @@ export default function Navbar({ navigate, currentView }) {
                   borderRadius: '10px',
                   border: 'none',
                   cursor: 'pointer',
-                  boxShadow: '0 0 16px rgba(59, 130, 246, 0.4)',
+                  boxShadow: '0 0 16px rgba(59, 123, 255, 0.35)',
                 }}
               >
                 <LayoutDashboard size={14} /> My Dashboard
@@ -282,7 +120,7 @@ export default function Navbar({ navigate, currentView }) {
                   gap: '0.4rem',
                   backgroundColor: '#1E1E1E',
                   color: '#60A5FA',
-                  border: '1px solid rgba(59, 130, 246, 0.3)',
+                  border: '1px solid rgba(59, 123, 255, 0.3)',
                   fontSize: '13px',
                   fontWeight: 700,
                   padding: '7px 14px',
@@ -319,186 +157,190 @@ export default function Navbar({ navigate, currentView }) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.4rem',
-                backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                backgroundColor: 'rgba(59, 123, 255, 0.12)',
                 color: '#ffffff',
-                border: '1px solid rgba(59, 130, 246, 0.35)',
+                border: '1px solid rgba(59, 123, 255, 0.35)',
                 fontSize: '13px',
                 fontWeight: 700,
                 padding: '7px 16px',
                 borderRadius: '10px',
                 cursor: 'pointer',
-                boxShadow: '0 0 16px rgba(59, 130, 246, 0.25)',
+                boxShadow: '0 0 16px rgba(59, 123, 255, 0.25)',
                 transition: 'all 0.2s',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#3B82F6';
-                e.currentTarget.style.boxShadow = '0 0 24px rgba(59, 130, 246, 0.5)';
+                e.currentTarget.style.backgroundColor = '#3B7BFF';
+                e.currentTarget.style.boxShadow = '0 0 24px rgba(59, 123, 255, 0.5)';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.12)';
-                e.currentTarget.style.boxShadow = '0 0 16px rgba(59, 130, 246, 0.25)';
+                e.currentTarget.style.backgroundColor = 'rgba(59, 123, 255, 0.12)';
+                e.currentTarget.style.boxShadow = '0 0 16px rgba(59, 123, 255, 0.25)';
               }}
             >
               Member Login <ArrowRight size={14} />
             </button>
           )}
 
-          {/* Mobile Menu Button */}
+          {/* 3-Panel Hamburger Menu Button (Kept visible as requested) */}
           <button
             type="button"
-            className="md:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label="Navigation Menu"
             style={{
-              background: 'rgba(255,255,255,0.05)',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: mobileOpen ? 'rgba(59, 123, 255, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+              border: mobileOpen ? '1px solid #3B7BFF' : '1px solid rgba(255, 255, 255, 0.1)',
               borderRadius: '10px',
-              padding: '6px',
-              color: '#ffffff',
+              width: '42px',
+              height: '42px',
+              color: mobileOpen ? '#3B7BFF' : '#ffffff',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              transition: 'all 0.2s ease',
             }}
           >
-            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            {mobileOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer (Matches Stitch Dark Theme) */}
+      {/* 3-Panel Side Menu Drawer with Backdrop Blur */}
       {mobileOpen && (
         <div
           style={{
             position: 'fixed',
+            inset: 0,
             top: '68px',
-            left: 0,
-            right: 0,
-            backgroundColor: '#0A0A0A',
-            borderBottom: '1px solid rgba(255,255,255,0.08)',
-            padding: '1.5rem',
+            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            zIndex: 99,
             display: 'flex',
-            flexDirection: 'column',
-            gap: '1rem',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.8)',
+            justifyContent: 'flex-end',
           }}
+          onClick={() => setMobileOpen(false)}
         >
-          <button
-            type="button"
-            onClick={() => handleNavClick('home')}
+          <div
             style={{
-              background: 'none',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '16px',
-              fontWeight: 600,
-              textAlign: 'left',
-              padding: '8px 0',
-              cursor: 'pointer',
+              width: '100%',
+              maxWidth: '320px',
+              height: '100%',
+              backgroundColor: '#0E0E0E',
+              borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
+              padding: '1.75rem 1.25rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.6rem',
+              boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.8)',
+              overflowY: 'auto',
             }}
+            onClick={(e) => e.stopPropagation()}
           >
-            Home
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('memberships')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '16px',
-              fontWeight: 600,
-              textAlign: 'left',
-              padding: '8px 0',
-              cursor: 'pointer',
-            }}
-          >
-            Membership Plans
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('hours')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '16px',
-              fontWeight: 600,
-              textAlign: 'left',
-              padding: '8px 0',
-              cursor: 'pointer',
-            }}
-          >
-            Operating Hours
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('about')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '16px',
-              fontWeight: 600,
-              textAlign: 'left',
-              padding: '8px 0',
-              cursor: 'pointer',
-            }}
-          >
-            About
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('facilities')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '16px',
-              fontWeight: 600,
-              textAlign: 'left',
-              padding: '8px 0',
-              cursor: 'pointer',
-            }}
-          >
-            Facilities
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('contact')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: '16px',
-              fontWeight: 600,
-              textAlign: 'left',
-              padding: '8px 0',
-              cursor: 'pointer',
-            }}
-          >
-            Contact
-          </button>
-          <div style={{ height: '1px', background: 'rgba(255,255,255,0.06)', margin: '0.5rem 0' }} />
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              navigate(session ? (session.role === 'admin' ? 'admin' : 'dashboard') : 'login');
-            }}
-            style={{
-              backgroundColor: '#3B82F6',
-              color: '#ffffff',
-              border: 'none',
-              padding: '12px',
-              borderRadius: '12px',
-              fontWeight: 700,
-              fontSize: '14px',
-              cursor: 'pointer',
-              textAlign: 'center',
-            }}
-          >
-            {session ? 'Open Portal' : 'Member Login'}
-          </button>
+            {/* Header / Label */}
+            <div style={{ padding: '0 0.5rem 0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  letterSpacing: '0.15em',
+                  color: '#3B7BFF',
+                  textTransform: 'uppercase',
+                }}
+              >
+                MENU
+              </span>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  color: '#6B7280',
+                  letterSpacing: '0.05em',
+                }}
+              >
+                4 SECTIONS
+              </span>
+            </div>
+
+            {/* Exactly 4 Clean, Properly Spaced & Aligned Items: Home | Memberships | Plans | Operating Hours */}
+            {[
+              { id: 'home', label: 'Home', target: 'home' },
+              { id: 'memberships', label: 'Memberships', target: 'memberships' },
+              { id: 'plans', label: 'Plans', target: 'memberships' },
+              { id: 'hours', label: 'Operating Hours', target: 'hours' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavClick(item.target)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  width: '100%',
+                  padding: '0.85rem 1.1rem',
+                  borderRadius: '12px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  color: '#ffffff',
+                  fontFamily: "'Barlow Condensed', sans-serif",
+                  fontSize: '20px',
+                  fontWeight: 800,
+                  letterSpacing: '0.04em',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                  minHeight: '48px',
+                  textAlign: 'left',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'rgba(59, 123, 255, 0.12)';
+                  e.currentTarget.style.borderColor = 'rgba(59, 123, 255, 0.35)';
+                  e.currentTarget.style.color = '#3B7BFF';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.03)';
+                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.06)';
+                  e.currentTarget.style.color = '#ffffff';
+                }}
+              >
+                <span>{item.label}</span>
+                <span style={{ fontSize: '15px', color: '#6B7280' }}>→</span>
+              </button>
+            ))}
+
+            {/* Subtle Divider */}
+            <div style={{ height: '1px', background: 'rgba(255, 255, 255, 0.08)', margin: '0.5rem 0' }} />
+
+            {/* Portal / Member Login CTA */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                navigate(session ? (session.role === 'admin' ? 'admin' : 'dashboard') : 'login');
+              }}
+              style={{
+                width: '100%',
+                minHeight: '48px',
+                backgroundColor: '#3B7BFF',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '12px',
+                fontWeight: 700,
+                fontSize: '14px',
+                letterSpacing: '0.03em',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem',
+                boxShadow: '0 4px 16px rgba(59, 123, 255, 0.35)',
+              }}
+            >
+              <span>{session ? (session.role === 'admin' ? 'Admin Console' : 'My Dashboard') : 'Member Login'}</span>
+              <ArrowRight size={16} />
+            </button>
+          </div>
         </div>
       )}
     </nav>
