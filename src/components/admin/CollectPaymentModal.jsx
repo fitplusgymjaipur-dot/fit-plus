@@ -46,10 +46,10 @@ export default function CollectPaymentModal({ pendingItem, onSuccess, onClose })
         paidAt: paymentDate
       });
       setResult(res);
-      setSubmitting(false);
       if (onSuccess) onSuccess(res);
     } catch (err) {
       setError(err.message || 'Payment collection failed.');
+    } finally {
       setSubmitting(false);
     }
   };

@@ -93,10 +93,10 @@ export default function RenewModal({ member, onSuccess, onSelectMember, onClose 
       });
 
       setRenewalSuccess(result);
-      setSubmitting(false);
       if (onSuccess) onSuccess(result);
     } catch (err) {
       setError(err.message || 'Renewal failed.');
+    } finally {
       setSubmitting(false);
     }
   };

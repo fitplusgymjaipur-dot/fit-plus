@@ -45,6 +45,7 @@ export default function MemberLogin({ onLoginSuccess, navigate }) {
       }
     } catch (err) {
       setError(err.message || 'Login failed. Please check your credentials.');
+    } finally {
       setLoading(false);
     }
   };

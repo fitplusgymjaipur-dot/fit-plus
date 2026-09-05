@@ -5,6 +5,7 @@ import { toISODateString } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { buildWelcomeWhatsAppUrl } from '../../lib/whatsapp.js';
 import { compressAndResizeImage } from '../../lib/image.js';
+import { DEFAULT_MEMBER_PASSWORD } from '../../config/gym.config.js';
 
 const PLAN_PRESETS = [
   { name: '1 MONTH', months: 1, original: 1200, discount: 200, defaultFinal: 1000 },
@@ -16,9 +17,10 @@ const PLAN_PRESETS = [
 
 export default function AddMemberModal({ initialData = null, onSuccess, onSelectMember, onClose }) {
   const [fullName, setFullName] = useState(initialData?.name || '');
+  const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState(initialData?.mobile || '');
   const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('fitplus123');
+  const [password, setPassword] = useState(DEFAULT_MEMBER_PASSWORD || 'gym2024');
 
   // Profile Photo State
   const [avatarPreview, setAvatarPreview] = useState(null);
@@ -149,6 +151,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       // 2. Atomically create member profile, membership, invoice, and payment
       const result = await GymStore.addMember({
         fullName,
+        email: email.trim(),
         mobile,
         username,
         password,
@@ -172,10 +175,10 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       }
 
       setCreatedResult(result);
-      setSubmitting(false);
       if (onSuccess) onSuccess(result);
     } catch (err) {
       setError(err.message || 'Failed to create member account.');
+    } finally {
       setSubmitting(false);
     }
   };
@@ -292,6 +295,16 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value)}
                   required
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Email Address (Optional — default: username@fitplus.local)</label>
+                <input
+                  type="email"
+                  placeholder="e.g. member@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
 
@@ -616,8 +629,15 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                     <Eye size={16} /> VIEW MEMBER
                   </button>
 
-                  <button type="button" className="btn-ghost" onClick={onClose}>
-                    CLOSE
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => {
+                      if (onSuccess) onSuccess(createdResult);
+                      onClose();
+                    }}
+                  >
+                    CLOSE & REFRESH
                   </button>
                 </div>
               </div>

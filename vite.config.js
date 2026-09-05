@@ -25,6 +25,24 @@ export default defineConfig(({ mode }) => {
             }
 
             try {
+              // Pre-buffer request body stream immediately before any async imports
+              if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
+                const buffers = [];
+                for await (const chunk of req) {
+                  buffers.push(chunk);
+                }
+                const rawBody = Buffer.concat(buffers).toString('utf8');
+                req.rawBody = rawBody;
+                try {
+                  req.body = JSON.parse(rawBody);
+                } catch {
+                  req.body = {};
+                }
+              }
+
+              const searchParamsObj = Object.fromEntries(url.searchParams.entries());
+              req.query = { ...searchParamsObj };
+
               let handlerModule = null;
               if (pathname === '/api/auth/login' || pathname === '/api/admin/login') {
                 handlerModule = await import('./api/auth/login.js');
@@ -47,18 +65,19 @@ export default defineConfig(({ mode }) => {
               } else if (pathname === '/api/member/data') {
                 handlerModule = await import('./api/member/data.js');
               } else if (pathname === '/api/admin/plans') {
-                req.query = { ...req.query, type: 'plans' };
+                req.query.type = 'plans';
                 handlerModule = await import('./api/admin/cms.js');
               } else if (pathname === '/api/admin/homepage-sections') {
-                req.query = { ...req.query, type: 'sections' };
+                req.query.type = 'sections';
                 handlerModule = await import('./api/admin/cms.js');
               } else if (pathname === '/api/admin/upload') {
-                req.query = { ...req.query, type: 'upload' };
+                req.query.type = 'upload';
+                handlerModule = await import('./api/admin/cms.js');
+              } else if (pathname === '/api/admin/cms') {
                 handlerModule = await import('./api/admin/cms.js');
               }
 
               if (handlerModule && handlerModule.default) {
-                req.query = Object.fromEntries(url.searchParams.entries());
                 await handlerModule.default(req, res);
                 return;
               }

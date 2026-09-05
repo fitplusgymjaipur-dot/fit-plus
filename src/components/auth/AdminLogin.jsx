@@ -35,6 +35,7 @@ export default function AdminLogin({ onLoginSuccess, navigate }) {
       }
     } catch (err) {
       setError(err.message || 'Invalid administrator credentials.');
+    } finally {
       setLoading(false);
     }
   };

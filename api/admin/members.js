@@ -113,6 +113,7 @@ export default async function handler(req, res) {
       const body = await parseBody(req);
       const {
         fullName,
+        email,
         mobile,
         username,
         password,
@@ -146,7 +147,12 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { error: 'Password must be at least 4 characters.' });
       }
 
-      // 2. Check Uniqueness in Supabase
+      // Email calculation (user provided or auto-generated fallback)
+      const userEmail = (email && String(email).trim())
+        ? String(email).trim().toLowerCase()
+        : `${cleanUser}@fitplus.local`;
+
+      // 2. Check Uniqueness in Supabase profiles
       const { data: existingProfiles, error: checkErr } = await supabaseAdmin
         .from('profiles')
         .select('id, mobile, username')
@@ -203,8 +209,48 @@ export default async function handler(req, res) {
       const start = startDate ? String(startDate).slice(0, 10) : new Date().toISOString().slice(0, 10);
       const end = addMonthsToDate(start, duration);
 
-      // 4. Generate IDs
-      const userId = generateUUID();
+      // 4. Create user in Supabase Auth (auth.users)
+      let userId = null;
+      if (supabaseAdmin?.auth?.admin?.createUser) {
+        try {
+          const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.createUser({
+            email: userEmail,
+            password: String(password).trim(),
+            email_confirm: true,
+            user_metadata: {
+              full_name: String(fullName).trim(),
+              username: cleanUser,
+              mobile: cleanPhone,
+              role: 'member'
+            }
+          });
+
+          if (authErr) {
+            console.error('Supabase Auth createUser error:', authErr);
+            const msg = authErr.message?.toLowerCase() || '';
+            if (msg.includes('already') || authErr.status === 422) {
+              const { data: listData } = await supabaseAdmin.auth.admin.listUsers();
+              const existingAuth = listData?.users?.find(u => u.email?.toLowerCase() === userEmail);
+              if (existingAuth) {
+                userId = existingAuth.id;
+              } else {
+                return sendJson(res, 400, { error: `An authentication account with this email (${userEmail}) already exists.` });
+              }
+            } else {
+              return sendJson(res, 400, { error: `Auth account creation failed: ${authErr.message}` });
+            }
+          } else if (authData?.user) {
+            userId = authData.user.id;
+          }
+        } catch (authException) {
+          console.warn('Supabase Auth createUser exception:', authException);
+        }
+      }
+
+      if (!userId) {
+        userId = generateUUID();
+      }
+
       const membershipId = generateUUID();
       const invoiceId = generateUUID();
       const secureToken = 'inv_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
@@ -232,7 +278,13 @@ export default async function handler(req, res) {
         created_at: new Date().toISOString()
       };
 
-      const { error: profErr } = await supabaseAdmin.from('profiles').insert([profileRow]);
+      let { error: profErr } = await supabaseAdmin.from('profiles').insert([{ ...profileRow, email: userEmail }]);
+      if (profErr && (profErr.message?.includes('email') || profErr.code === '42703')) {
+        // Fallback retry without email column if table doesn't have email column
+        const { error: retryErr } = await supabaseAdmin.from('profiles').insert([profileRow]);
+        profErr = retryErr;
+      }
+
       if (profErr) {
         console.error('Profile insert error:', profErr);
         return sendJson(res, 500, { error: `Failed to create profile: ${profErr.message}` });

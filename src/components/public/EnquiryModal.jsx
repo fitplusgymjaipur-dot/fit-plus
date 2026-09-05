@@ -54,6 +54,7 @@ export default function EnquiryModal({ plan, onClose }) {
     } catch (err) {
       console.error('Enquiry error:', err);
       setError('Failed to record enquiry. Please try reaching out directly on WhatsApp.');
+    } finally {
       setSubmitting(false);
     }
   };

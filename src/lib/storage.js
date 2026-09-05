@@ -951,6 +951,7 @@ export const GymStore = {
   addMember({
     fullName,
     full_name,
+    email = '',
     mobile,
     username,
     password,
@@ -1126,6 +1127,7 @@ export const GymStore = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName,
+          email,
           mobile: cleanPhone,
           username: cleanUser,
           password: password || DEFAULT_MEMBER_PASSWORD,

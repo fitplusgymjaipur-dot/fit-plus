@@ -9,17 +9,34 @@ export async function parseBody(req) {
     }
     return req.body;
   }
+  if (req.rawBody) {
+    try {
+      return JSON.parse(req.rawBody);
+    } catch {
+      return {};
+    }
+  }
+  if (req.readableEnded) {
+    return {};
+  }
   return new Promise((resolve) => {
     let data = '';
+    const timer = setTimeout(() => {
+      resolve({});
+    }, 4000); // 4 second safety timeout prevents hanging forever
     req.on('data', chunk => { data += chunk; });
     req.on('end', () => {
+      clearTimeout(timer);
       try {
         resolve(JSON.parse(data || '{}'));
       } catch {
         resolve({});
       }
     });
-    req.on('error', () => resolve({}));
+    req.on('error', () => {
+      clearTimeout(timer);
+      resolve({});
+    });
   });
 }
 
