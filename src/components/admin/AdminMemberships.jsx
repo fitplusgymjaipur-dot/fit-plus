@@ -1,134 +1,221 @@
-import React, { useState } from 'react';
-import { ClipboardList, Filter } from 'lucide-react';
+﻿import React, { useState } from 'react';
+import { Search } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
-import { formatDate, getMembershipStatus } from '../../lib/dates.js';
-import { formatCurrency } from '../../lib/invoice.js';
+import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates.js';
+import { PageHeader, EmptyState } from './AdminCommon.jsx';
 
-export default function AdminMemberships() {
+export default function AdminMemberships({ onSelectMember }) {
   const memberships = GymStore.getAllMembershipsWithDetails();
+  const allMembers = GymStore.getMembers();
   const [filterPlan, setFilterPlan] = useState('ALL');
   const [filterPayment, setFilterPayment] = useState('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
 
   const filtered = memberships.filter((m) => {
-    if (filterPlan !== 'ALL' && !m.plan_name_snapshot.includes(filterPlan)) return false;
+    if (filterPlan !== 'ALL' && !m.plan_name_snapshot?.toUpperCase().includes(filterPlan)) return false;
     if (filterPayment !== 'ALL' && m.payment_status !== filterPayment) return false;
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase();
+      const matchName = m.member_name?.toLowerCase().includes(q);
+      const matchUser = m.member_username?.toLowerCase().includes(q);
+      const matchMobile = m.member_mobile?.includes(q);
+      if (!matchName && !matchUser && !matchMobile) return false;
+    }
     return true;
   });
 
+  const handleDetailsClick = (m) => {
+    if (onSelectMember) {
+      const target = allMembers.find((mem) => mem.id === m.user_id || mem.id === m.member_id) || {
+        id: m.user_id || m.member_id,
+        full_name: m.member_name,
+        username: m.member_username,
+        mobile: m.member_mobile,
+      };
+      onSelectMember(target);
+    }
+  };
+
   return (
-    <div className="admin-content-section">
-      <div className="admin-page-header">
-        <div>
-          <span className="eyebrow">TRANSACTION LEDGER</span>
-          <h1 className="admin-page-title">Memberships Registry</h1>
-          <p className="admin-page-sub">
-            Complete historical record of all membership subscriptions and renewals. Prior records are permanently preserved.
-          </p>
+    <div style={{ padding: '0 0 24px', minHeight: '100%', boxSizing: 'border-box' }}>
+      <PageHeader title="Memberships" count={filtered.length} />
+
+      {/* Search Bar */}
+      <div style={{ padding: '0 16px 12px' }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          background: '#0E1424',
+          border: '1px solid rgba(59, 130, 246, 0.15)',
+          borderRadius: '10px',
+          padding: '0 12px',
+          height: '44px',
+        }}>
+          <Search size={16} color="#5B6E8A" />
+          <input
+            type="text"
+            placeholder="Search member, username or phone..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{
+              flex: 1,
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: '#F0F6FC',
+              fontSize: '13px',
+            }}
+          />
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="admin-controls-bar">
-        <div className="filter-select-group">
-          <label className="text-xs text-muted mr-2">Plan Type:</label>
-          <select value={filterPlan} onChange={(e) => setFilterPlan(e.target.value)}>
-            <option value="ALL">All Plans</option>
-            <option value="1 MONTH">1 Month</option>
-            <option value="3 MONTHS">3 Months</option>
-            <option value="6 MONTHS">6 Months</option>
-            <option value="12 MONTHS">12 Months</option>
-            <option value="CUSTOM">Custom</option>
-          </select>
-        </div>
-
-        <div className="filter-select-group">
-          <label className="text-xs text-muted mr-2">Payment Status:</label>
-          <select value={filterPayment} onChange={(e) => setFilterPayment(e.target.value)}>
-            <option value="ALL">All Statuses</option>
-            <option value="paid">Paid</option>
-            <option value="partially_paid">Partially Paid</option>
-            <option value="pending">Pending</option>
-          </select>
-        </div>
+      {/* Filter Pills - Plan */}
+      <div style={{ display: 'flex', gap: 8, padding: '0 16px 10px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+        {['ALL', '1 MONTH', '3 MONTHS', '6 MONTHS', '12 MONTHS', 'CUSTOM'].map((p) => {
+          const isActive = filterPlan === p;
+          return (
+            <button
+              key={p}
+              onClick={() => setFilterPlan(p)}
+              style={{
+                flexShrink: 0,
+                height: 32,
+                padding: '0 12px',
+                borderRadius: 20,
+                background: isActive ? '#3B82F6' : '#0E1424',
+                border: `1px solid ${isActive ? '#3B82F6' : 'rgba(59,130,246,0.18)'}`,
+                color: isActive ? 'white' : '#8CA0BA',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {p}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Table */}
-      <div className="admin-panel-card mt-4">
+      {/* Cards List */}
+      <div style={{ padding: '0 16px' }}>
         {filtered.length > 0 ? (
-          <div className="admin-table-responsive">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>MEMBER</th>
-                  <th>PLAN</th>
-                  <th>ORIGINAL</th>
-                  <th>DISCOUNT</th>
-                  <th>FINAL</th>
-                  <th>PAID / BALANCE</th>
-                  <th>VALIDITY</th>
-                  <th>PAYMENT</th>
-                  <th>MEMBERSHIP</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((m) => {
-                  const status = getMembershipStatus(m.end_date);
-                  const bal = Number(m.balance_amount || 0);
+          filtered.map((m) => {
+            const daysLeft = getDaysRemaining(m.end_date);
+            const status = getMembershipStatus(m.end_date);
+            const cleanMobile = (m.member_mobile || '').replace(/\D/g, '');
+            const initials = (m.member_name || 'Member')
+              .split(' ')
+              .map((n) => n[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase();
 
-                  return (
-                    <tr key={m.id}>
-                      <td>
-                        <strong>{m.member_name}</strong>
-                        <small className="text-muted block">@{m.member_username} · {m.member_mobile}</small>
-                      </td>
-                      <td>
-                        <strong>{m.plan_name_snapshot}</strong>
-                        <small className="text-muted block">{m.duration_months} Month(s)</small>
-                      </td>
-                      <td className="font-mono text-muted">{formatCurrency(m.original_amount || m.final_amount || m.amount_snapshot)}</td>
-                      <td className="font-mono text-green">
-                        {Number(m.discount_amount) > 0 ? `- ${formatCurrency(m.discount_amount)}` : '₹0'}
-                      </td>
-                      <td className="font-mono font-bold">{formatCurrency(m.final_amount || m.amount_snapshot)}</td>
-                      <td>
-                        <div>
-                          <span className="text-green font-mono font-bold block">
-                            Paid: {formatCurrency(m.paid_amount ?? (m.final_amount || m.amount_snapshot))}
-                          </span>
-                          {bal > 0 ? (
-                            <span className="text-orange font-mono text-xs block">
-                              Bal: {formatCurrency(bal)}
-                            </span>
-                          ) : (
-                            <span className="text-muted text-xs block">Settled</span>
-                          )}
-                        </div>
-                      </td>
-                      <td>
-                        <small className="text-muted block">
-                          {formatDate(m.start_date)} to {formatDate(m.end_date)}
-                        </small>
-                      </td>
-                      <td>
-                        <span className={`status-pill pill-${m.payment_status || 'paid'}`}>
-                          {(m.payment_status || 'PAID').replace('_', ' ').toUpperCase()}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={`status-pill pill-${status}`}>
-                          {status.toUpperCase()}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            return (
+              <div key={m.id} className="section-card">
+                {/* Top row: avatar + name + status */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      background: '#1e3a5f',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: '#3B82F6',
+                    }}
+                  >
+                    {initials}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 15,
+                        fontWeight: 700,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        color: '#F0F6FC',
+                      }}
+                    >
+                      {m.member_name}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#5B6E8A', marginTop: 2 }}>
+                      @{m.member_username}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      flexShrink: 0,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      letterSpacing: 0.5,
+                      background: status === 'active' ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
+                      color: status === 'active' ? '#10B981' : '#EF4444',
+                    }}
+                  >
+                    {status.toUpperCase()}
+                  </span>
+                </div>
+
+                {/* Info grid: 2 columns */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+                  <div>
+                    <span className="field-label">Plan</span>
+                    <span className="field-value">{m.plan_name_snapshot}</span>
+                  </div>
+                  <div>
+                    <span className="field-label">Validity</span>
+                    <span className="field-value" style={{ color: daysLeft < 7 ? '#F59E0B' : '#F0F6FC' }}>
+                      {daysLeft < 0 ? 'Expired' : `${daysLeft} days left`}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="field-label">Started</span>
+                    <span className="field-value">{formatDate(m.start_date)}</span>
+                  </div>
+                  <div>
+                    <span className="field-label">Expires</span>
+                    <span className="field-value">{formatDate(m.end_date)}</span>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="action-btn btn-ghost"
+                    style={{ flex: 1, height: 40 }}
+                    onClick={() => handleDetailsClick(m)}
+                  >
+                    Details
+                  </button>
+                  <a
+                    href={`https://wa.me/91${cleanMobile}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="action-btn btn-whatsapp"
+                    style={{ flex: 1, height: 40 }}
+                  >
+                    WhatsApp
+                  </a>
+                </div>
+              </div>
+            );
+          })
         ) : (
-          <div className="empty-panel-state">
-            <p>No memberships found matching the selected filter criteria.</p>
-          </div>
+          <EmptyState
+            icon="📋"
+            title="No Memberships Found"
+            subtitle="No membership records match the current filter or search criteria."
+          />
         )}
       </div>
     </div>

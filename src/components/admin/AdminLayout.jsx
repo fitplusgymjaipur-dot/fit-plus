@@ -352,7 +352,9 @@ export default function AdminLayout({ navigate }) {
             onRenewMember={setRenewingMember}
           />
         )}
-        {activeTab === 'Memberships' && <AdminMemberships />}
+        {activeTab === 'Memberships' && (
+          <AdminMemberships onSelectMember={setSelectedMember} />
+        )}
         {activeTab === 'Pending Payments' && (
           <AdminPendingPayments onSelectMember={setSelectedMember} />
         )}

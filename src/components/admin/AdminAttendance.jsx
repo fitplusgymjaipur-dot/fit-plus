@@ -1,109 +1,148 @@
-import React, { useState } from 'react';
-import { Calendar, Search, Activity, CheckCircle } from 'lucide-react';
-import { GymStore } from '../../lib/storage';
-import { toISODateString, formatDate } from '../../lib/dates';
+﻿import React, { useState } from 'react';
+import { GymStore } from '../../lib/storage.js';
+import { toISODateString, formatDate } from '../../lib/dates.js';
+import { PageHeader, EmptyState } from './AdminCommon.jsx';
 
 export default function AdminAttendance() {
-  const [selectedDate, setSelectedDate] = useState(toISODateString(new Date()));
-  const [searchTerm, setSearchTerm] = useState('');
-
+  const [activeFilter, setActiveFilter] = useState('Today'); // 'Today', 'This Week', 'This Month'
   const allAttendance = GymStore.getAllAttendanceWithDetails();
+  const today = new Date();
+  const todayStr = toISODateString(today);
+
+  // Compute start of week (last 7 days) and start of month
+  const sevenDaysAgo = new Date(today.getTime() - 7 * 86400000);
+  const thirtyDaysAgo = new Date(today.getTime() - 30 * 86400000);
 
   const filtered = allAttendance.filter((att) => {
-    if (selectedDate && att.check_in_date !== selectedDate) return false;
-    if (!searchTerm) return true;
-    const q = searchTerm.toLowerCase();
-    return (
-      att.member_name.toLowerCase().includes(q) ||
-      att.member_username.toLowerCase().includes(q)
-    );
+    const attDate = new Date(att.check_in_time || att.check_in_date);
+    if (activeFilter === 'Today') {
+      return att.check_in_date === todayStr;
+    }
+    if (activeFilter === 'This Week') {
+      return attDate >= sevenDaysAgo;
+    }
+    if (activeFilter === 'This Month') {
+      return attDate >= thirtyDaysAgo;
+    }
+    return true;
   });
 
+  const formatDateTime = (dateStr, timeStr) => {
+    try {
+      const d = timeStr ? new Date(timeStr) : new Date(dateStr);
+      const datePart = formatDate(dateStr || d);
+      const timePart = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `${datePart}, ${timePart}`;
+    } catch {
+      return dateStr;
+    }
+  };
+
   return (
-    <div className="admin-content-section">
-      <div className="admin-page-header">
-        <div>
-          <span className="eyebrow">FLOOR ACTIVITY</span>
-          <h1 className="admin-page-title">Attendance & Check-Ins</h1>
-          <p className="admin-page-sub">
-            Verified check-in timestamps. Enforced at maximum 1 check-in per member per calendar date.
-          </p>
-        </div>
-        <div className="attendance-counter-badge">
-          <strong>{filtered.length}</strong> Visits Logged
-        </div>
-      </div>
+    <div style={{ padding: '0 0 24px', minHeight: '100%', boxSizing: 'border-box' }}>
+      <PageHeader title="Attendance" count={filtered.length} />
 
-      <div className="admin-controls-bar">
-        <div className="filter-select-group">
-          <label className="text-xs text-muted mr-2">Filter by Date:</label>
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="date-input-clean"
-          />
-          {selectedDate !== toISODateString(new Date()) && (
+      {/* Filter Pills */}
+      <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+        {['Today', 'This Week', 'This Month'].map((f) => {
+          const isActive = activeFilter === f;
+          return (
             <button
-              className="btn-link-sm ml-2"
-              onClick={() => setSelectedDate(toISODateString(new Date()))}
+              key={f}
+              onClick={() => setActiveFilter(f)}
+              style={{
+                flexShrink: 0,
+                height: 34,
+                padding: '0 14px',
+                borderRadius: 20,
+                background: isActive ? '#3B82F6' : '#0E1424',
+                border: `1px solid ${isActive ? '#3B82F6' : 'rgba(59,130,246,0.2)'}`,
+                color: isActive ? 'white' : '#8CA0BA',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
             >
-              Today
+              {f}
             </button>
-          )}
-        </div>
-
-        <div className="search-input-wrap">
-          <Search size={16} className="search-icon" />
-          <input
-            type="text"
-            placeholder="Search member name or username..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
+          );
+        })}
       </div>
 
-      <div className="admin-panel-card mt-4">
+      {/* Cards List (Zero tables) */}
+      <div style={{ padding: '0 16px' }}>
         {filtered.length > 0 ? (
-          <div className="admin-table-responsive">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>MEMBER</th>
-                  <th>USERNAME</th>
-                  <th>DATE</th>
-                  <th>TIME OF CHECK-IN</th>
-                  <th>STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((att) => (
-                  <tr key={att.id}>
-                    <td>
-                      <strong>{att.member_name}</strong>
-                    </td>
-                    <td>@{att.member_username}</td>
-                    <td>{formatDate(att.check_in_date)}</td>
-                    <td>
-                      <span className="font-mono text-xs">
-                        {new Date(att.check_in_time).toLocaleTimeString()}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="text-green text-xs font-bold inline-flex items-center gap-1">
-                        <CheckCircle size={14} /> Attended
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          filtered.map((entry) => {
+            const initials = (entry.member_name || 'Member')
+              .split(' ')
+              .map((n) => n[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase();
+
+            const streak = entry.streak ?? entry.day_streak ?? (GymStore.getMemberStreak ? GymStore.getMemberStreak(entry.user_id) : 1);
+
+            return (
+              <div key={entry.id} className="section-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      background: 'rgba(59,130,246,0.15)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: '#3B82F6',
+                    }}
+                  >
+                    {initials}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 15,
+                        fontWeight: 700,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        color: '#F0F6FC',
+                      }}
+                    >
+                      {entry.member_name}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#5B6E8A', marginTop: 2 }}>
+                      Check-in: {formatDateTime(entry.check_in_date, entry.check_in_time)}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: '#F59E0B',
+                        marginTop: 4,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontWeight: 600,
+                      }}
+                    >
+                      🔥 Day Streak: {streak}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })
         ) : (
-          <div className="empty-panel-state">
-            <p>No check-in entries found for {formatDate(selectedDate)}.</p>
-          </div>
+          <EmptyState
+            icon="🏃"
+            title="No Check-Ins"
+            subtitle={`No attendance records found for ${activeFilter.toLowerCase()}.`}
+          />
         )}
       </div>
     </div>

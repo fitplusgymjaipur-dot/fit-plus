@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
-import { ReceiptText, Search, Eye, Download, MessageCircle, ExternalLink } from 'lucide-react';
+﻿import React, { useState } from 'react';
+import { Search } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { formatDate } from '../../lib/dates.js';
-import { formatCurrency, downloadInvoiceHtml } from '../../lib/invoice.js';
-import { buildInvoiceWhatsAppUrl, getInvoiceWebUrl } from '../../lib/whatsapp.js';
+import { PageHeader, EmptyState } from './AdminCommon.jsx';
 import InvoiceModal from '../modals/InvoiceModal.jsx';
 
 export default function AdminInvoices() {
@@ -15,193 +14,159 @@ export default function AdminInvoices() {
     const q = searchTerm.toLowerCase().trim();
     if (!q) return true;
     return (
-      inv.invoice_number.toLowerCase().includes(q) ||
-      inv.member_name.toLowerCase().includes(q) ||
-      inv.member_mobile.includes(q)
+      inv.invoice_number?.toLowerCase().includes(q) ||
+      inv.member_name?.toLowerCase().includes(q) ||
+      inv.member_mobile?.includes(q) ||
+      inv.plan_name_snapshot?.toLowerCase().includes(q)
     );
   });
 
-  const handleShareWhatsApp = (inv) => {
-    GymStore.addNotification({
-      userId: inv.user_id,
-      type: 'invoice',
-      title: 'Invoice Issued',
-      message: `Invoice ${inv.invoice_number} for ${inv.plan_name_snapshot} (${formatCurrency(inv.final_amount || inv.amount)}) is ready in your transaction history.`
-    });
-
-    const url = buildInvoiceWhatsAppUrl({
-      memberName: inv.member_name,
-      memberMobile: inv.member_mobile,
-      planName: inv.plan_name_snapshot,
-      originalAmount: inv.original_amount || inv.final_amount || inv.amount,
-      discountAmount: inv.discount_amount || 0,
-      finalAmount: inv.final_amount || inv.amount,
-      paidAmount: inv.paid_amount ?? inv.final_amount ?? inv.amount,
-      balanceAmount: inv.balance_amount || 0,
-      startDate: inv.start_date_snapshot,
-      endDate: inv.end_date_snapshot,
-      invoiceNumber: inv.invoice_number,
-      invoiceIdOrToken: inv.secure_token || inv.id
-    });
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
   return (
-    <div className="admin-content-section">
-      <div className="admin-page-header">
-        <div>
-          <span className="eyebrow">FINANCIAL LEDGER</span>
-          <h1 className="admin-page-title">Invoice Records ({invoices.length})</h1>
-          <p className="admin-page-sub">
-            Immutable snapshots of every membership transaction. Invoice numbers follow the standardized FP-YYYY-XXXXXX sequence with web-accessible URLs.
-          </p>
-        </div>
-      </div>
+    <div style={{ padding: '0 0 24px', minHeight: '100%', boxSizing: 'border-box' }}>
+      <PageHeader title="Invoices" count={filtered.length} />
 
-      <div className="admin-controls-bar">
-        <div className="search-input-wrap">
-          <Search size={16} className="search-icon" />
+      {/* Search Bar */}
+      <div style={{ padding: '0 16px 12px' }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          background: '#0E1424',
+          border: '1px solid rgba(59, 130, 246, 0.15)',
+          borderRadius: '10px',
+          padding: '0 12px',
+          height: '44px',
+        }}>
+          <Search size={16} color="#5B6E8A" />
           <input
             type="text"
-            placeholder="Search by invoice number, member name, or phone..."
+            placeholder="Search invoice number, member, phone..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            style={{
+              flex: 1,
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: '#F0F6FC',
+              fontSize: '13px',
+            }}
           />
         </div>
       </div>
 
-      <div className="admin-panel-card mt-4">
+      {/* Cards List */}
+      <div style={{ padding: '0 16px' }}>
         {filtered.length > 0 ? (
-          <div className="admin-table-responsive">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>INVOICE NUMBER</th>
-                  <th>MEMBER</th>
-                  <th>PLAN</th>
-                  <th>ORIGINAL</th>
-                  <th>DISCOUNT</th>
-                  <th>FINAL</th>
-                  <th>PAID / BALANCE</th>
-                  <th>STATUS</th>
-                  <th>DATE</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((inv) => {
-                  const bal = Number(inv.balance_amount || 0);
-                  const webUrl = getInvoiceWebUrl(inv.secure_token || inv.id);
+          filtered.map((inv) => {
+            const orig = Number(inv.original_amount || inv.final_amount || inv.amount || 0);
+            const paid = Number(inv.paid_amount ?? (inv.final_amount || inv.amount || 0));
+            const disc = Number(inv.discount_amount || 0);
+            const bal = Number(inv.balance_amount || 0);
+            const isPaid = bal <= 0;
+            const cleanMobile = (inv.member_mobile || '').replace(/\D/g, '');
+            const token = inv.secure_token || inv.id;
+            const invoiceUrl = `${window.location.origin}/invoice/${token}`;
 
-                  return (
-                    <tr key={inv.id}>
-                      <td>
-                        <strong className="sheet-inv-no-badge">{inv.invoice_number}</strong>
-                      </td>
-                      <td>
-                        <strong>{inv.member_name}</strong>
-                        <small className="text-muted block">@{inv.member_username} · {inv.member_mobile}</small>
-                      </td>
-                      <td>
-                        <strong>{inv.plan_name_snapshot}</strong>
-                        <small className="text-muted block">{inv.duration_months} Month(s)</small>
-                      </td>
-                      <td className="font-mono text-muted">{formatCurrency(inv.original_amount || inv.final_amount || inv.amount)}</td>
-                      <td className="font-mono text-green">
-                        {Number(inv.discount_amount) > 0 ? `- ${formatCurrency(inv.discount_amount)}` : '₹0'}
-                      </td>
-                      <td className="font-mono font-bold">{formatCurrency(inv.final_amount || inv.amount)}</td>
-                      <td>
-                        <span className="text-green font-mono font-bold block">
-                          Paid: {formatCurrency(inv.paid_amount ?? (inv.final_amount || inv.amount))}
-                        </span>
-                        {bal > 0 ? (
-                          <span className="text-orange font-mono text-xs block">
-                            Bal: {formatCurrency(bal)}
-                          </span>
-                        ) : (
-                          <span className="text-muted text-xs block">Settled</span>
-                        )}
-                      </td>
-                      <td>
-                        <span className={`status-pill pill-${inv.payment_status || 'paid'}`}>
-                          {(inv.payment_status || 'PAID').replace('_', ' ').toUpperCase()}
-                        </span>
-                      </td>
-                      <td>
-                        <small className="text-muted">{formatDate(inv.generated_at)}</small>
-                      </td>
-                      <td>
-                        <div className="table-actions-cell">
-                          <button
-                            className="btn-table-action"
-                            onClick={() => setSelectedInvoice(inv)}
-                            title="View / Print Invoice"
-                          >
-                            <Eye size={14} />
-                          </button>
-                          <a
-                            href={webUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-table-action"
-                            title="Open Web Invoice Link"
-                          >
-                            <ExternalLink size={14} />
-                          </a>
-                          <button
-                            className="btn-table-action"
-                            onClick={() => downloadInvoiceHtml(inv, { full_name: inv.member_name, mobile: inv.member_mobile, username: inv.member_username }, GymStore.getSettings())}
-                            title="Download Invoice"
-                          >
-                            <Download size={14} />
-                          </button>
-                          <a
-                            href={buildInvoiceWhatsAppUrl({
-                              memberName: inv.member_name,
-                              memberMobile: inv.member_mobile,
-                              planName: inv.plan_name_snapshot,
-                              originalAmount: inv.original_amount || inv.final_amount || inv.amount,
-                              discountAmount: inv.discount_amount || 0,
-                              finalAmount: inv.final_amount || inv.amount,
-                              paidAmount: inv.paid_amount ?? inv.final_amount ?? inv.amount,
-                              balanceAmount: inv.balance_amount || 0,
-                              startDate: inv.start_date_snapshot,
-                              endDate: inv.end_date_snapshot,
-                              invoiceNumber: inv.invoice_number,
-                              invoiceIdOrToken: inv.secure_token || inv.id
-                            })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-table-action"
-                            title="Send to WhatsApp"
-                          >
-                            <MessageCircle size={14} className="text-green" />
-                          </a>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            const waMsg = encodeURIComponent(
+              `Hello ${inv.member_name},\n\nYour FIT PLUS invoice is ready.\n` +
+              `Plan: ${inv.plan_name_snapshot}\nAmount: ₹${orig.toLocaleString('en-IN')}\nPaid: ₹${paid.toLocaleString('en-IN')}\nBalance: ₹${bal.toLocaleString('en-IN')}\n\n` +
+              `View invoice: ${invoiceUrl}\n\nThank you,\nFIT PLUS Gym`
+            );
+
+            return (
+              <div key={inv.id} className="section-card">
+                {/* Invoice ID + status */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: 0.3, color: '#F0F6FC' }}>
+                      {inv.invoice_number}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#8CA0BA', marginTop: 2 }}>
+                      {inv.member_name} · {inv.plan_name_snapshot}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#5B6E8A', marginTop: 1 }}>
+                      {formatDate(inv.generated_at || inv.created_at)}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      flexShrink: 0,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: isPaid ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
+                      color: isPaid ? '#10B981' : '#F59E0B',
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    {isPaid ? 'PAID' : 'PARTIAL'}
+                  </span>
+                </div>
+
+                {/* 4-column Amount grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, margin: '12px 0' }}>
+                  {[
+                    { l: 'Amount', v: `₹${orig.toLocaleString('en-IN')}`, c: '#F0F6FC' },
+                    { l: 'Paid', v: `₹${paid.toLocaleString('en-IN')}`, c: '#10B981' },
+                    { l: 'Disc', v: `₹${disc.toLocaleString('en-IN')}`, c: '#F0F6FC' },
+                    { l: 'Balance', v: `₹${bal.toLocaleString('en-IN')}`, c: bal > 0 ? '#F59E0B' : '#5B6E8A' },
+                  ].map((item, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        textAlign: 'center',
+                        background: '#080C16',
+                        borderRadius: 6,
+                        padding: '6px 4px',
+                      }}
+                    >
+                      <div style={{ fontSize: 9, color: '#5B6E8A', letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 2 }}>
+                        {item.l}
+                      </div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: item.c }}>
+                        {item.v}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Actions */}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="action-btn btn-ghost"
+                    style={{ flex: 1, height: 40 }}
+                    onClick={() => setSelectedInvoice(inv)}
+                  >
+                    View
+                  </button>
+                  <a
+                    href={`https://wa.me/91${cleanMobile}?text=${waMsg}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="action-btn btn-whatsapp"
+                    style={{ flex: 1, height: 40 }}
+                  >
+                    WhatsApp
+                  </a>
+                </div>
+              </div>
+            );
+          })
         ) : (
-          <div className="empty-panel-state">
-            <p>No invoices matched your search.</p>
-          </div>
+          <EmptyState
+            icon="🧾"
+            title="No Invoices Found"
+            subtitle="No invoices match your search query."
+          />
         )}
       </div>
 
+      {/* Invoice Detail Modal */}
       {selectedInvoice && (
         <InvoiceModal
           invoice={selectedInvoice}
-          member={{
-            full_name: selectedInvoice.member_name,
-            mobile: selectedInvoice.member_mobile,
-            username: selectedInvoice.member_username
-          }}
-          isAdmin={true}
           onClose={() => setSelectedInvoice(null)}
         />
       )}

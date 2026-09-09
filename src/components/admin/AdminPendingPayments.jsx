@@ -1,199 +1,157 @@
-import React, { useState } from 'react';
-import { CreditCard, MessageCircle, Phone, Eye, Search, AlertCircle } from 'lucide-react';
+﻿import React, { useState } from 'react';
 import { GymStore } from '../../lib/storage.js';
-import { formatDate } from '../../lib/dates.js';
-import { formatCurrency } from '../../lib/invoice.js';
-import { buildPaymentReminderWhatsAppUrl } from '../../lib/whatsapp.js';
+import { PageHeader, EmptyState } from './AdminCommon.jsx';
 import CollectPaymentModal from './CollectPaymentModal.jsx';
 
 export default function AdminPendingPayments({ onSelectMember }) {
-  const [pendingList, setPendingList] = useState(GymStore.getPendingPayments());
-  const [searchTerm, setSearchTerm] = useState('');
+  const [pendingList, setPendingList] = useState(() => GymStore.getPendingPayments());
   const [activeCollectItem, setActiveCollectItem] = useState(null);
-
-  const settings = GymStore.getSettings();
 
   const reload = () => {
     setPendingList(GymStore.getPendingPayments());
   };
 
-  const filtered = pendingList.filter((item) => {
-    const q = searchTerm.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      item.member.full_name.toLowerCase().includes(q) ||
-      item.member.mobile.includes(q) ||
-      item.member.username.toLowerCase().includes(q) ||
-      item.membership.plan_name_snapshot.toLowerCase().includes(q)
-    );
-  });
-
-  const totalOutstanding = pendingList.reduce((acc, cur) => acc + (Number(cur.membership.balance_amount) || 0), 0);
-
   return (
-    <div className="admin-content-section">
-      <div className="admin-page-header">
-        <div>
-          <span className="eyebrow text-orange">RECEIVABLES & DUES</span>
-          <h1 className="admin-page-title">Pending Payments ({pendingList.length})</h1>
-          <p className="admin-page-sub">
-            Track members with outstanding balances. Collect partial payments and dispatch dynamic WhatsApp payment reminders with official invoice URLs.
-          </p>
-        </div>
+    <div style={{ padding: '0 0 24px', minHeight: '100%', boxSizing: 'border-box' }}>
+      <PageHeader title="Pending Dues" count={pendingList.length} />
 
-        <div className="outstanding-balance-banner">
-          <span className="text-xs text-muted block">TOTAL OUTSTANDING BALANCE</span>
-          <strong className="text-2xl text-orange font-mono">{formatCurrency(totalOutstanding)}</strong>
-          <small className="text-xs text-dim block mt-1">
-            Reminder policy window: <strong>{settings.pending_payment_reminder_days || 5} days</strong>
-          </small>
-        </div>
-      </div>
+      <div style={{ padding: '0 16px' }}>
+        {pendingList.length > 0 ? (
+          pendingList.map((item) => {
+            const { membership, member } = item;
+            const total = Number(membership.final_amount || membership.amount_snapshot || 0);
+            const paid = Number(membership.paid_amount || 0);
+            const balance = Number(membership.balance_amount || (total - paid));
+            const cleanMobile = (member.mobile || '').replace(/\D/g, '');
+            const initials = (member.full_name || 'Member')
+              .split(' ')
+              .map((n) => n[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase();
 
-      <div className="admin-controls-bar">
-        <div className="search-input-wrap">
-          <Search size={16} className="search-icon" />
-          <input
-            type="text"
-            placeholder="Search by member name, phone, or plan..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-      </div>
+            const waMsg = encodeURIComponent(
+              `Hi ${member.full_name}, you have a pending balance of ₹${balance.toLocaleString('en-IN')} for your FIT PLUS membership. Please clear the dues at your earliest convenience. Thank you!`
+            );
 
-      <div className="admin-panel-card mt-4">
-        {filtered.length > 0 ? (
-          <div className="admin-table-responsive">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>MEMBER</th>
-                  <th>PLAN</th>
-                  <th>ORIGINAL</th>
-                  <th>DISCOUNT</th>
-                  <th>FINAL</th>
-                  <th>PAID</th>
-                  <th>BALANCE DUE</th>
-                  <th>VALIDITY</th>
-                  <th>LAST PAYMENT</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((item) => {
-                  const { membership, invoice, member, lastPayment } = item;
-                  const bal = Number(membership.balance_amount || 0);
+            return (
+              <div
+                key={membership.id}
+                className="section-card"
+                style={{ borderColor: 'rgba(245,158,11,0.25)' }}
+              >
+                {/* Header: avatar + name + plan + partial badge */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      background: 'rgba(245,158,11,0.15)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: '#F59E0B',
+                    }}
+                  >
+                    {initials}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 15,
+                        fontWeight: 700,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        color: '#F0F6FC',
+                      }}
+                    >
+                      {member.full_name}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#5B6E8A', marginTop: 2 }}>
+                      {membership.plan_name_snapshot}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      flexShrink: 0,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: 'rgba(245,158,11,0.15)',
+                      color: '#F59E0B',
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    PARTIAL
+                  </span>
+                </div>
 
-                  return (
-                    <tr key={membership.id}>
-                      <td>
-                        <strong>{member.full_name}</strong>
-                        <small className="text-muted block">@{member.username} · {member.mobile}</small>
-                      </td>
-                      <td>
-                        <strong>{membership.plan_name_snapshot}</strong>
-                      </td>
-                      <td className="font-mono text-muted">
-                        {formatCurrency(membership.original_amount || membership.final_amount)}
-                      </td>
-                      <td className="font-mono text-green">
-                        {Number(membership.discount_amount) > 0 ? `- ${formatCurrency(membership.discount_amount)}` : '₹0'}
-                      </td>
-                      <td className="font-mono font-bold">
-                        {formatCurrency(membership.final_amount)}
-                      </td>
-                      <td className="font-mono text-green font-bold">
-                        {formatCurrency(membership.paid_amount || 0)}
-                      </td>
-                      <td>
-                        <strong className="font-mono text-orange font-bold text-sm">
-                          {formatCurrency(bal)}
-                        </strong>
-                      </td>
-                      <td>
-                        <small className="text-muted block">
-                          {formatDate(membership.start_date)} to {formatDate(membership.end_date)}
-                        </small>
-                      </td>
-                      <td>
-                        <small className="text-muted block">
-                          {lastPayment ? formatDate(lastPayment.paid_at) : 'None'}
-                        </small>
-                      </td>
-                      <td>
-                        <div className="table-actions-cell">
-                          <button
-                            className="btn-primary-sm"
-                            onClick={() => setActiveCollectItem(item)}
-                            title="Collect Payment"
-                          >
-                            <CreditCard size={13} /> Collect
-                          </button>
-                          <a
-                            href={buildPaymentReminderWhatsAppUrl({
-                              memberName: member.full_name,
-                              memberMobile: member.mobile,
-                              planName: membership.plan_name_snapshot,
-                              finalAmount: membership.final_amount,
-                              paidAmount: membership.paid_amount || 0,
-                              balanceAmount: bal,
-                              startDate: membership.start_date,
-                              endDate: membership.end_date,
-                              invoiceIdOrToken: invoice?.secure_token || invoice?.id || membership.id
-                            })}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-ghost-sm text-green flex items-center gap-1"
-                            onClick={() => {
-                              GymStore.sendMemberSplashMessage({
-                                userId: member.id,
-                                type: 'payment_reminder',
-                                title: 'Payment Reminder',
-                                message: `You have a remaining balance of ${formatCurrency(bal)} on your ${membership.plan_name_snapshot} membership. Please complete the payment at the front desk.`
-                              });
-                            }}
-                            title="SEND TO WHATSAPP"
-                          >
-                            <MessageCircle size={13} />
-                            <span>SEND TO WHATSAPP</span>
-                          </a>
-                          <a
-                            href={`tel:${member.mobile}`}
-                            className="btn-table-action"
-                            title="Call Member"
-                          >
-                            <Phone size={14} />
-                          </a>
-                          <button
-                            className="btn-table-action"
-                            onClick={() => onSelectMember(member)}
-                            title="View Member Dossier"
-                          >
-                            <Eye size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                {/* Amount breakdown: 3 columns */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+                  <div style={{ textAlign: 'center', background: '#080C16', borderRadius: 8, padding: '8px 4px' }}>
+                    <div className="field-label">Total</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: '#F0F6FC' }}>
+                      ₹{total.toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'center', background: '#080C16', borderRadius: 8, padding: '8px 4px' }}>
+                    <div className="field-label">Paid</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: '#10B981' }}>
+                      ₹{paid.toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'center', background: '#080C16', borderRadius: 8, padding: '8px 4px' }}>
+                    <div className="field-label">Balance</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: '#F59E0B' }}>
+                      ₹{balance.toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Action buttons */}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="action-btn btn-primary"
+                    style={{ flex: 1, height: 44 }}
+                    onClick={() => setActiveCollectItem(item)}
+                  >
+                    Record Payment
+                  </button>
+                  <a
+                    href={`https://wa.me/91${cleanMobile}?text=${waMsg}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="action-btn btn-whatsapp"
+                    style={{ flex: 1, height: 44 }}
+                  >
+                    WhatsApp
+                  </a>
+                </div>
+              </div>
+            );
+          })
         ) : (
-          <div className="empty-panel-state">
-            <span className="text-green text-xl font-bold">✓</span>
-            <p className="mt-2">No pending balances found! All member accounts are fully settled.</p>
-          </div>
+          <EmptyState
+            icon="✅"
+            title="No Pending Dues"
+            subtitle="All members are fully paid"
+          />
         )}
       </div>
 
+      {/* Collect Payment Modal */}
       {activeCollectItem && (
         <CollectPaymentModal
           pendingItem={activeCollectItem}
           onSuccess={() => {
-            setActiveCollectItem(null);
             reload();
+            setActiveCollectItem(null);
           }}
           onClose={() => setActiveCollectItem(null)}
         />

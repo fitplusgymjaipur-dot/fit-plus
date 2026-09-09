@@ -3940,5 +3940,100 @@ input, select, textarea {
   }
 }
 
+/* ==========================================================================
+   DRAWER SECTIONS & ADMIN SUB-PAGES SURGICAL MOBILE OPTIMIZATION
+   ========================================================================== */
 
+/* Universal Section Card */
+.section-card {
+  background: #0E1424;
+  border: 1px solid rgba(59, 130, 246, 0.12);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
 
+/* Universal Field Label */
+.field-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #5B6E8A;
+  margin-bottom: 3px;
+  display: block;
+}
+
+/* Universal Field Value */
+.field-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #F0F6FC;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Universal Action Button */
+.action-btn {
+  height: 40px;           /* minimum — never less */
+  min-width: 80px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+.action-btn:active {
+  transform: scale(0.98);
+}
+
+.btn-primary { 
+  background: #3B82F6; 
+  color: white !important; 
+  border: none;
+}
+.btn-primary:hover {
+  background: #2563EB;
+}
+
+.btn-ghost { 
+  background: transparent; 
+  border: 1px solid rgba(59, 130, 246, 0.3); 
+  color: #3B82F6 !important; 
+}
+.btn-ghost:hover {
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.btn-danger { 
+  background: rgba(239, 68, 68, 0.15); 
+  border: 1px solid rgba(239, 68, 68, 0.3); 
+  color: #EF4444 !important; 
+}
+.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+.btn-whatsapp { 
+  background: rgba(59, 130, 246, 0.12); 
+  border: 1px solid rgba(59, 130, 246, 0.25); 
+  color: #3B82F6 !important; 
+}
+.btn-whatsapp:hover {
+  background: rgba(59, 130, 246, 0.2);
+}
