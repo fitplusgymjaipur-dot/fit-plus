@@ -10,8 +10,8 @@ export default function Intro({ onComplete }) {
       onComplete();
       return;
     }
-    const timerFade = setTimeout(() => setFading(true), 2400);
-    const timerComplete = setTimeout(() => onComplete(), 2900);
+    const timerFade = setTimeout(() => setFading(true), 2000);
+    const timerComplete = setTimeout(() => onComplete(), 2500);
     return () => {
       clearTimeout(timerFade);
       clearTimeout(timerComplete);
@@ -44,7 +44,7 @@ export default function Intro({ onComplete }) {
           <h1 className="intro-title">
             {GYM_NAME.split(' ').map((word, i) =>
               i === GYM_NAME.split(' ').length - 1
-                ? <span key={i} className="text-green">{word}</span>
+                ? <span key={i} style={{ color: 'var(--blue)' }}>{word}</span>
                 : <span key={i}>{word} </span>
             )}
           </h1>

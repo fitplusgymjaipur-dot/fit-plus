@@ -23,7 +23,7 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
         userSelect: 'none',
       }}
     >
-      {/* 4 Tabs Container */}
+      {/* 3 Tabs Container */}
       <div
         style={{
           width: '100%',
@@ -31,7 +31,7 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
           paddingLeft: '8px',
           paddingRight: '8px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
+          gridTemplateColumns: 'repeat(3, 1fr)',
           alignItems: 'center',
         }}
       >
@@ -58,7 +58,7 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
                 top: '-4px',
                 width: '38px',
                 height: '38px',
-                backgroundColor: 'rgba(59, 123, 255, 0.25)',
+                backgroundColor: 'rgba(59, 130, 246, 0.25)',
                 borderRadius: '50%',
                 filter: 'blur(8px)',
                 pointerEvents: 'none',
@@ -70,8 +70,8 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
               style={{
                 width: '24px',
                 height: '24px',
-                color: activeTab === 'home' ? '#3B7BFF' : '#555555',
-                filter: activeTab === 'home' ? 'drop-shadow(0 0 8px rgba(59,123,255,0.6))' : 'none',
+                color: activeTab === 'home' ? 'var(--blue)' : 'var(--text-muted)',
+                filter: activeTab === 'home' ? 'drop-shadow(0 0 8px rgba(59,130,246,0.6))' : 'none',
               }}
               viewBox="0 0 24 24"
               fill={activeTab === 'home' ? 'currentColor' : 'none'}
@@ -86,8 +86,8 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
             style={{
               fontSize: '10px',
               fontWeight: activeTab === 'home' ? 700 : 500,
-              color: activeTab === 'home' ? '#3B7BFF' : '#555555',
-              letterSpacing: '-0.01em',
+              color: activeTab === 'home' ? 'var(--blue)' : 'var(--text-muted)',
+              letterSpacing: '0.3px',
               marginTop: '4px',
             }}
           >
@@ -118,7 +118,7 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
                 top: '-4px',
                 width: '38px',
                 height: '38px',
-                backgroundColor: 'rgba(59, 123, 255, 0.25)',
+                backgroundColor: 'rgba(59, 130, 246, 0.25)',
                 borderRadius: '50%',
                 filter: 'blur(8px)',
                 pointerEvents: 'none',
@@ -130,8 +130,8 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
               style={{
                 width: '24px',
                 height: '24px',
-                color: activeTab === 'plans' ? '#3B7BFF' : '#555555',
-                filter: activeTab === 'plans' ? 'drop-shadow(0 0 8px rgba(59,123,255,0.6))' : 'none',
+                color: activeTab === 'plans' ? 'var(--blue)' : 'var(--text-muted)',
+                filter: activeTab === 'plans' ? 'drop-shadow(0 0 8px rgba(59,130,246,0.6))' : 'none',
               }}
               viewBox="0 0 24 24"
               fill="none"
@@ -149,8 +149,8 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
             style={{
               fontSize: '10px',
               fontWeight: activeTab === 'plans' ? 700 : 500,
-              color: activeTab === 'plans' ? '#3B7BFF' : '#555555',
-              letterSpacing: '-0.01em',
+              color: activeTab === 'plans' ? 'var(--blue)' : 'var(--text-muted)',
+              letterSpacing: '0.3px',
               marginTop: '4px',
             }}
           >
@@ -158,69 +158,7 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
           </span>
         </button>
 
-        {/* TAB 3: CHECK-IN */}
-        <button
-          type="button"
-          onClick={() => onTabChange && onTabChange('checkin')}
-          style={{
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            position: 'relative',
-            padding: 0,
-            transform: 'translateY(-2px)',
-          }}
-        >
-          {activeTab === 'checkin' && (
-            <div
-              style={{
-                position: 'absolute',
-                top: '-4px',
-                width: '38px',
-                height: '38px',
-                backgroundColor: 'rgba(59, 123, 255, 0.25)',
-                borderRadius: '50%',
-                filter: 'blur(8px)',
-                pointerEvents: 'none',
-              }}
-            />
-          )}
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '28px', height: '28px' }}>
-            <svg
-              style={{
-                width: '24px',
-                height: '24px',
-                color: activeTab === 'checkin' ? '#3B7BFF' : '#555555',
-                filter: activeTab === 'checkin' ? 'drop-shadow(0 0 8px rgba(59,123,255,0.6))' : 'none',
-              }}
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path
-                fillRule="evenodd"
-                d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm13.36-1.814a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </div>
-          <span
-            style={{
-              fontSize: '10px',
-              fontWeight: activeTab === 'checkin' ? 700 : 500,
-              color: activeTab === 'checkin' ? '#3B7BFF' : '#555555',
-              letterSpacing: '-0.01em',
-              marginTop: '4px',
-            }}
-          >
-            Check-in
-          </span>
-        </button>
-
-        {/* TAB 4: PROFILE */}
+        {/* TAB 3: PROFILE */}
         <button
           type="button"
           onClick={() => onTabChange && onTabChange('profile')}
@@ -243,7 +181,7 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
                 top: '-4px',
                 width: '38px',
                 height: '38px',
-                backgroundColor: 'rgba(59, 123, 255, 0.25)',
+                backgroundColor: 'rgba(59, 130, 246, 0.25)',
                 borderRadius: '50%',
                 filter: 'blur(8px)',
                 pointerEvents: 'none',
@@ -255,8 +193,8 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
               style={{
                 width: '24px',
                 height: '24px',
-                color: activeTab === 'profile' ? '#3B7BFF' : '#555555',
-                filter: activeTab === 'profile' ? 'drop-shadow(0 0 8px rgba(59,123,255,0.6))' : 'none',
+                color: activeTab === 'profile' ? 'var(--blue)' : 'var(--text-muted)',
+                filter: activeTab === 'profile' ? 'drop-shadow(0 0 8px rgba(59,130,246,0.6))' : 'none',
               }}
               viewBox="0 0 24 24"
               fill="none"
@@ -273,8 +211,8 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
             style={{
               fontSize: '10px',
               fontWeight: activeTab === 'profile' ? 700 : 500,
-              color: activeTab === 'profile' ? '#3B7BFF' : '#555555',
-              letterSpacing: '-0.01em',
+              color: activeTab === 'profile' ? 'var(--blue)' : 'var(--text-muted)',
+              letterSpacing: '0.3px',
               marginTop: '4px',
             }}
           >

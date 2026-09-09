@@ -8,230 +8,463 @@ import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
 export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMember }) {
   const stats = GymStore.getAdminStats();
   const members = GymStore.getMembers();
+  const [activeFilter, setActiveFilter] = React.useState('ALL');
 
-  // Expiring soon members list
-  const expiringSoonList = members.filter(m => {
+  // Expiring in 3 days calculation
+  const exp3Members = members.filter(m => {
+    const mem = GymStore.getCurrentMembershipForUser(m.id);
+    if (!mem) return false;
+    const days = getDaysRemaining(mem.end_date);
+    return days >= 0 && days <= 3;
+  });
+
+  // Expired members
+  const expiredMembersList = members.filter(m => {
+    const mem = GymStore.getCurrentMembershipForUser(m.id);
+    if (!mem) return false;
+    return getDaysRemaining(mem.end_date) < 0;
+  });
+
+  // Expiring soon (<= 7 days)
+  const expiring7List = members.filter(m => {
     const mem = GymStore.getCurrentMembershipForUser(m.id);
     if (!mem) return false;
     const days = getDaysRemaining(mem.end_date);
     return days >= 0 && days <= 7;
   });
 
+  // Pending balance members
+  const pendingMembers = members.filter(m => {
+    const mem = GymStore.getCurrentMembershipForUser(m.id);
+    return Number(mem?.balance_amount || 0) > 0;
+  });
+
+  // Filtered recent members
+  const filteredRecentMembers = React.useMemo(() => {
+    let list = members;
+    if (activeFilter === 'ACTIVE') {
+      list = members.filter(m => {
+        const mem = GymStore.getCurrentMembershipForUser(m.id);
+        return mem && getMembershipStatus(mem.end_date) === 'active';
+      });
+    } else if (activeFilter === 'EXPIRING') {
+      list = members.filter(m => {
+        const mem = GymStore.getCurrentMembershipForUser(m.id);
+        if (!mem) return false;
+        const days = getDaysRemaining(mem.end_date);
+        return days >= 0 && days <= 15;
+      });
+    } else if (activeFilter === 'PENDING') {
+      list = pendingMembers;
+    }
+    return list.slice(0, 10);
+  }, [members, activeFilter, pendingMembers]);
+
+  const getInitials = (name) => {
+    if (!name) return 'FP';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  };
+
+  const getAvatarGradient = (idx) => {
+    const gradients = [
+      'linear-gradient(135deg, #2563EB, #4F46E5)',
+      'linear-gradient(135deg, #0284C7, #2563EB)',
+      'linear-gradient(135deg, #7C3AED, #2563EB)',
+      'linear-gradient(135deg, #0D9488, #0284C7)',
+    ];
+    return gradients[idx % gradients.length];
+  };
+
   return (
-    <div className="admin-content-section">
-      <div className="admin-page-header">
-        <div>
-          <span className="eyebrow">EXECUTIVE OVERVIEW</span>
-          <h1 className="admin-page-title">Gym Operations Dashboard</h1>
-        </div>
-        <div className="admin-live-indicator">
-          <span className="live-dot" />
-          <span>Live Data Feed</span>
-        </div>
+    <div className="admin-dashboard-container" style={{ maxWidth: '480px', margin: '0 auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Title & Live Floor Indicator */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.02em', margin: 0 }}>
+          Dashboard Overview
+        </h1>
+        <span
+          style={{
+            fontSize: '11px',
+            fontWeight: 600,
+            padding: '2px 10px',
+            borderRadius: '999px',
+            backgroundColor: 'rgba(30, 41, 59, 0.8)',
+            color: '#94A3B8',
+            border: '1px solid rgba(51, 65, 85, 0.6)',
+          }}
+        >
+          Live Gym Floor
+        </span>
       </div>
 
-      {/* Metrics Row: 100% real calculations, 0 if empty! */}
-      <div className="admin-metrics-grid">
-        <article className="metric-card">
-          <div className="metric-icon-wrap">
-            <Users size={20} className="text-green" />
+      {/* 2-Column KPI Metrics Grid (from screenshot) */}
+      <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+        {/* Total Members */}
+        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>Total Members</div>
+          <div style={{ fontSize: '30px', fontWeight: 800, color: '#ffffff', margin: '4px 0', lineHeight: 1 }}>{stats.totalMembers}</div>
+          <div style={{ fontSize: '10px', color: '#5B6E8A', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3B82F6', flexShrink: 0 }} />
+            <span>Full directory headcount</span>
           </div>
-          <span className="metric-label">Total Registered Members</span>
-          <strong className="metric-value">{stats.totalMembers}</strong>
-          <small className="metric-sub">Full directory headcount</small>
-        </article>
+        </div>
 
-        <article className="metric-card">
-          <div className="metric-icon-wrap">
-            <Activity size={20} className="text-green" />
+        {/* Active Memberships */}
+        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>Active Memberships</div>
+          <div style={{ fontSize: '30px', fontWeight: 800, color: '#ffffff', margin: '4px 0', lineHeight: 1 }}>{stats.activeMembers}</div>
+          <div style={{ fontSize: '10px', color: '#60A5FA', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3B82F6', flexShrink: 0 }} />
+            <span>Valid floor access</span>
           </div>
-          <span className="metric-label">Active Memberships</span>
-          <strong className="metric-value">{stats.activeMembers}</strong>
-          <small className="metric-sub">Valid floor access today</small>
-        </article>
+        </div>
 
-        <article className="metric-card">
-          <div className="metric-icon-wrap">
-            <Clock3 size={20} className="text-orange" />
+        {/* Paid Revenue */}
+        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
+            <span>Paid Revenue</span>
+            <ReceiptText size={14} color="#60A5FA" />
           </div>
-          <span className="metric-label">Expiring Soon (≤ 7 Days)</span>
-          <strong className="metric-value text-orange">{stats.expiringSoon}</strong>
-          <small className="metric-sub">Actionable renewal targets</small>
-        </article>
-
-        <article className="metric-card">
-          <div className="metric-icon-wrap">
-            <AlertOctagon size={20} className="text-red" />
+          <div style={{ fontSize: '24px', fontWeight: 900, color: '#ffffff', margin: '4px 0', lineHeight: 1 }}>
+            ₹{Number(stats.paidRevenue || 0).toLocaleString('en-IN')}
           </div>
-          <span className="metric-label">Expired Memberships</span>
-          <strong className="metric-value">{stats.expiredMembers}</strong>
-          <small className="metric-sub">Past validity threshold</small>
-        </article>
-
-        <article className="metric-card">
-          <div className="metric-icon-wrap">
-            <ReceiptText size={20} className="text-green" />
+          <div style={{ fontSize: '10px', color: '#5B6E8A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Strictly confirmed payments
           </div>
-          <span className="metric-label">Confirmed Paid Revenue</span>
-          <strong className="metric-value">{formatCurrency(stats.paidRevenue)}</strong>
-          <small className="metric-sub">Strictly confirmed payments</small>
-        </article>
+        </div>
 
-        <article className="metric-card cursor-pointer" onClick={() => onNavigateTo('Pending Payments')}>
-          <div className="metric-icon-wrap">
-            <AlertOctagon size={20} className="text-orange" />
+        {/* Receivables */}
+        <div style={{ background: '#0E1424', border: '1px solid rgba(245, 158, 11, 0.25)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
+            <span>Receivables</span>
+            <AlertOctagon size={14} color="#F59E0B" />
           </div>
-          <span className="metric-label">Pending Receivables</span>
-          <strong className="metric-value text-orange">{formatCurrency(stats.totalBalanceDue)}</strong>
-          <small className="metric-sub">{stats.pendingPaymentsCount} member(s) with balance due</small>
-        </article>
-
-        <article className="metric-card">
-          <div className="metric-icon-wrap">
-            <CalendarCheck size={20} className="text-green" />
+          <div style={{ fontSize: '24px', fontWeight: 900, color: '#F59E0B', margin: '4px 0', lineHeight: 1 }}>
+            ₹{Number(stats.totalBalanceDue || 0).toLocaleString('en-IN')}
           </div>
-          <span className="metric-label">Today's Check-Ins</span>
-          <strong className="metric-value">{stats.todayAttendanceCount}</strong>
-          <small className="metric-sub">Attended floor sessions</small>
-        </article>
-      </div>
+          <div style={{ fontSize: '10px', color: '#F59E0B', opacity: 0.9, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {stats.pendingPaymentsCount} member(s) with balance
+          </div>
+        </div>
 
-      {/* Grid: Recent Members & Urgent Renewals */}
-      <div className="admin-two-col-grid mt-6">
-        {/* Recent Members */}
-        <article className="admin-panel-card">
-          <div className="card-header-bar">
-            <div>
-              <span className="eyebrow">DIRECTORY SNAPSHOT</span>
-              <h3 className="card-title">Recent Members</h3>
-            </div>
-            <button className="btn-link-sm" onClick={() => onNavigateTo('Members')}>
-              View All Members ({stats.totalMembers}) →
+        {/* Today's Check-Ins */}
+        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
+            <span>Today's Check-Ins</span>
+            <CalendarCheck size={14} color="#60A5FA" />
+          </div>
+          <div style={{ fontSize: '30px', fontWeight: 800, color: '#ffffff', margin: '4px 0', lineHeight: 1 }}>{stats.todayAttendanceCount}</div>
+          <div style={{ fontSize: '10px', color: '#5B6E8A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Attended floor sessions
+          </div>
+        </div>
+
+        {/* Expiring Soon */}
+        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
+            <span>Expiring Soon</span>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#3B82F6' }} />
+          </div>
+          <div style={{ fontSize: '30px', fontWeight: 800, color: '#E2E8F0', margin: '4px 0', lineHeight: 1 }}>{stats.expiringSoon}</div>
+          <div style={{ fontSize: '10px', color: '#5B6E8A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Renewal targets
+          </div>
+        </div>
+
+        {/* Expiring in 3 Days (AMBER CARD) */}
+        <div
+          onClick={() => onNavigateTo('Members', 'exp3')}
+          style={{
+            background: '#0E1424',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, color: '#F59E0B' }}>
+            <span>Expiring in 3 Days</span>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#F59E0B', boxShadow: '0 0 6px #F59E0B' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', margin: '4px 0' }}>
+            <span style={{ fontSize: '30px', fontWeight: 900, color: '#F59E0B', lineHeight: 1 }}>
+              {String(exp3Members.length).padStart(2, '0')}
+            </span>
+            <span style={{ fontSize: '10px', fontWeight: 700, color: '#F59E0B', textTransform: 'uppercase' }}>
+              Urgent
+            </span>
+          </div>
+          <div style={{ fontSize: '10px', color: '#8CA0BA', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Action required
+          </div>
+        </div>
+
+        {/* Expired (RED CARD) */}
+        <div
+          onClick={() => onNavigateTo('Members', 'expired')}
+          style={{
+            background: '#0E1424',
+            border: '1px solid rgba(239, 68, 68, 0.4)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, color: '#EF4444' }}>
+            <span>Expired</span>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#EF4444', boxShadow: '0 0 6px #EF4444' }} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', margin: '4px 0' }}>
+            <span style={{ fontSize: '30px', fontWeight: 900, color: '#EF4444', lineHeight: 1 }}>
+              {String(expiredMembersList.length).padStart(2, '0')}
+            </span>
+            <span style={{ fontSize: '10px', fontWeight: 700, color: '#EF4444', textTransform: 'uppercase' }}>
+              Inactive
+            </span>
+          </div>
+          <div style={{ fontSize: '10px', color: '#8CA0BA', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Immediate follow-up
+          </div>
+        </div>
+      </section>
+
+      {/* Renewal Queue Banner (from screenshot) */}
+      <section style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.15)', borderRadius: '14px', padding: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+          <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--blue, #3B82F6)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+            Renewal Queue
+          </span>
+          <button
+            type="button"
+            onClick={() => onNavigateTo('Renewals')}
+            style={{ background: 'none', border: 'none', color: 'var(--blue, #3B82F6)', fontSize: '11px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+          >
+            All Renewals →
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'rgba(8, 12, 22, 0.8)', padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(59, 130, 246, 0.08)' }}>
+          <div style={{ width: '24px', height: '24px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', color: '#10B981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: '13px', fontWeight: 800 }}>
+            ✓
+          </div>
+          <p style={{ fontSize: '12px', color: '#F0F6FC', margin: 0, lineHeight: 1.4 }}>
+            <strong>Needs Attention (≤7 Days):</strong>{' '}
+            <span style={{ color: '#8CA0BA' }}>
+              {expiring7List.length > 0
+                ? `${expiring7List.length} membership(s) need renewal attention.`
+                : 'All active memberships have > 7 days remaining.'}
+            </span>
+          </p>
+        </div>
+      </section>
+
+      {/* Directory Snapshot Section (Recent Members from screenshot) */}
+      <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--blue, #3B82F6)', letterSpacing: '0.1em', textTransform: 'uppercase', display: 'block' }}>
+              Directory Snapshot
+            </span>
+            <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', margin: '2px 0 0' }}>
+              Recent Members
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTo('Members')}
+            style={{ background: 'none', border: 'none', color: 'var(--blue, #3B82F6)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: 0 }}
+          >
+            <span>View All ({stats.totalMembers})</span>
+            <span>→</span>
+          </button>
+        </div>
+
+        {/* Filter Chips */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', paddingBottom: '4px', scrollbarWidth: 'none' }}>
+          {[
+            { id: 'ALL', label: `All (${members.length})` },
+            { id: 'ACTIVE', label: 'Active' },
+            { id: 'EXPIRING', label: 'Expiring' },
+            { id: 'PENDING', label: `Pending Due (${pendingMembers.length})` },
+          ].map(chip => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => setActiveFilter(chip.id)}
+              style={{
+                padding: '6px 12px',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+                backgroundColor: activeFilter === chip.id ? 'var(--blue, #3B82F6)' : '#0E1424',
+                color: activeFilter === chip.id ? '#ffffff' : '#8CA0BA',
+                border: activeFilter === chip.id ? 'none' : '1px solid rgba(59, 130, 246, 0.12)',
+              }}
+            >
+              {chip.label}
             </button>
-          </div>
+          ))}
+        </div>
 
-          {stats.recentMembers.length > 0 ? (
-            <div className="admin-table-responsive">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>MEMBER</th>
-                    <th>PLAN</th>
-                    <th>DAYS REMAINING</th>
-                    <th>STATUS</th>
-                    <th>ACTION</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stats.recentMembers.map((m) => {
-                    const mem = GymStore.getCurrentMembershipForUser(m.id);
-                    const days = mem ? getDaysRemaining(mem.end_date) : 0;
-                    const status = mem ? getMembershipStatus(mem.end_date) : 'none';
+        {/* Stacked Member Cards matching screenshot */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {filteredRecentMembers.map((m, idx) => {
+            const mem = GymStore.getCurrentMembershipForUser(m.id);
+            const days = mem ? getDaysRemaining(mem.end_date) : 0;
+            const status = mem ? getMembershipStatus(mem.end_date) : 'none';
+            const isActive = status === 'active';
+            const isExpired = days < 0;
 
-                    return (
-                      <tr key={m.id}>
-                        <td>
-                          <strong>{m.full_name}</strong>
-                          <small className="text-muted block">@{m.username}</small>
-                        </td>
-                        <td>{mem?.plan_name_snapshot || 'None'}</td>
-                        <td>
-                          {mem ? (
-                            days < 0 ? (
-                              <span className="text-red font-bold">Expired</span>
-                            ) : (
-                              <strong>{days} days</strong>
-                            )
-                          ) : '—'}
-                        </td>
-                        <td>
-                          <span className={`status-pill pill-${status}`}>
-                            {status.toUpperCase()}
-                          </span>
-                        </td>
-                        <td>
-                          <button
-                            className="btn-link-sm"
-                            onClick={() => onSelectMember(m)}
-                          >
-                            Details
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="empty-panel-state">
-              <p>No members registered yet. Click <strong>Add New Member</strong> to begin.</p>
-            </div>
-          )}
-        </article>
+            const whatsAppUrl = buildRenewalWhatsAppUrl({
+              memberName: m.full_name,
+              memberMobile: m.mobile,
+              planName: mem?.plan_name_snapshot || 'Standard Plan',
+              finalAmount: mem?.final_amount || mem?.amount_snapshot || 0,
+              expiryDate: mem?.end_date || ''
+            });
 
-        {/* Urgent Renewals */}
-        <article className="admin-panel-card renewal-urgent-card">
-          <div className="card-header-bar">
-            <div>
-              <span className="eyebrow text-orange">RENEWAL QUEUE</span>
-              <h3 className="card-title">Needs Attention (≤ 7 Days)</h3>
-            </div>
-            <button className="btn-link-sm" onClick={() => onNavigateTo('Renewals')}>
-              All Renewals →
-            </button>
-          </div>
-
-          {expiringSoonList.length > 0 ? (
-            <div className="urgent-renewals-list">
-              {expiringSoonList.slice(0, 4).map((m) => {
-                const mem = GymStore.getCurrentMembershipForUser(m.id);
-                const days = getDaysRemaining(mem.end_date);
-
-                return (
-                  <div key={m.id} className="urgent-renewal-item">
+            return (
+              <article
+                key={m.id}
+                style={{
+                  backgroundColor: '#0E1424',
+                  border: '1px solid rgba(59, 130, 246, 0.12)',
+                  borderRadius: '14px',
+                  padding: '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                }}
+              >
+                {/* Member Header */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div
+                      style={{
+                        width: '40px',
+                        height: '40px',
+                        borderRadius: '50%',
+                        background: getAvatarGradient(idx),
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontWeight: 800,
+                        color: '#ffffff',
+                        fontSize: '13px',
+                        flexShrink: 0,
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                      }}
+                    >
+                      {getInitials(m.full_name)}
+                    </div>
                     <div>
-                      <strong>{m.full_name}</strong>
-                      <span className="text-xs text-muted block">
-                        {mem.plan_name_snapshot} · <span className="text-orange font-bold">{days} days left</span>
+                      <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', margin: 0, letterSpacing: '-0.01em' }}>
+                        {m.full_name}
+                      </h3>
+                      <span style={{ fontSize: '12px', color: '#8CA0BA', fontFamily: 'monospace' }}>
+                        @{m.username}
                       </span>
                     </div>
-
-                    <div className="urgent-action-btns">
-                      <a
-                        href={buildRenewalWhatsAppUrl({
-                          memberName: m.full_name,
-                          memberMobile: m.mobile,
-                          planName: mem.plan_name_snapshot,
-                          finalAmount: mem.final_amount || mem.amount_snapshot,
-                          expiryDate: mem.end_date
-                        })}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-ghost-icon"
-                        title="Send Renewal WhatsApp"
-                      >
-                        <MessageCircle size={15} />
-                      </a>
-                      <button
-                        className="btn-primary-sm"
-                        onClick={() => onRenewMember(m)}
-                      >
-                        Renew
-                      </button>
-                    </div>
                   </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="empty-panel-state">
-              <span className="text-green text-lg">✓</span>
-              <p className="mt-1">All active memberships have more than 7 days remaining.</p>
-            </div>
-          )}
-        </article>
-      </div>
+
+                  <span
+                    style={{
+                      padding: '2px 8px',
+                      borderRadius: '6px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      backgroundColor: isExpired ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                      color: isExpired ? '#EF4444' : '#60A5FA',
+                      border: isExpired ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(59, 130, 246, 0.3)',
+                    }}
+                  >
+                    {isExpired ? 'Expired' : 'Active'}
+                  </span>
+                </div>
+
+                {/* Plan & Validity Grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', paddingTop: '8px', borderTop: '1px solid rgba(59, 130, 246, 0.08)' }}>
+                  <div>
+                    <span style={{ fontSize: '10px', color: '#8CA0BA', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
+                      Plan
+                    </span>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#F0F6FC' }}>
+                      {mem?.plan_name_snapshot || 'Custom Plan'}
+                    </span>
+                  </div>
+                  <div>
+                    <span style={{ fontSize: '10px', color: '#8CA0BA', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
+                      Validity
+                    </span>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: isExpired ? '#EF4444' : '#10B981' }}>
+                      {isExpired ? 'Expired' : `${days} days remaining`}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Action Buttons: Details + WhatsApp */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '4px' }}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectMember(m)}
+                    style={{
+                      flex: 1,
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      color: '#F0F6FC',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Details
+                  </button>
+                  <a
+                    href={whatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      padding: '8px 16px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                      border: '1px solid rgba(16, 185, 129, 0.3)',
+                      color: '#10B981',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      textDecoration: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    WhatsApp
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

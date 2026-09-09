@@ -564,12 +564,6 @@ export default function MemberDashboard({ navigate }) {
             navigate('public');
           } else if (tabId === 'plans') {
             navigate('public');
-            setTimeout(() => {
-              const el = document.getElementById('memberships');
-              if (el) el.scrollIntoView({ behavior: 'smooth' });
-            }, 100);
-          } else if (tabId === 'checkin') {
-            handleCheckIn();
           } else if (tabId === 'profile') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }

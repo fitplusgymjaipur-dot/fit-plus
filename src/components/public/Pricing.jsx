@@ -25,314 +25,243 @@ export default function Pricing({ isOpen, onClose }) {
 
   return (
     <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 9999,
-          backgroundColor: 'rgba(10, 10, 10, 0.95)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.25rem',
-          overflowY: 'auto'
-        }}
-      >
-        <button
+      <div style={{ position: 'fixed', inset: 0, zIndex: 9999 }}>
+        {/* Backdrop */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           onClick={onClose}
           style={{
-            position: 'absolute',
-            top: '1.5rem',
-            right: '1.5rem',
-            background: 'rgba(255,255,255,0.1)',
-            border: 'none',
-            borderRadius: '50%',
-            width: '40px',
-            height: '40px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#fff',
-            cursor: 'pointer',
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(4, 7, 17, 0.92)',
             zIndex: 10000,
-            transition: 'background 0.2s'
-          }}
-          onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.2)'}
-          onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
-          aria-label="Close plans"
-        >
-          <X size={24} />
-        </button>
-
-        {/* Ambient Blue Glow */}
-        <div
-          style={{
-            position: 'absolute',
-            top: '10%',
-            right: '0',
-            width: '500px',
-            height: '500px',
-            background: 'radial-gradient(circle at 80% 15%, rgba(59, 123, 255, 0.18) 0%, rgba(37, 99, 235, 0.1) 35%, transparent 70%)',
-            pointerEvents: 'none',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
           }}
         />
 
-        <div style={{ maxWidth: '960px', width: '100%', margin: '0 auto', position: 'relative', zIndex: 10, marginTop: '2rem' }}>
-          {/* Top Header */}
-          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.75rem' }}>
-              <span
-                style={{
-                  fontSize: '11px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.14em',
-                  color: '#3B7BFF',
-                  fontWeight: 700,
-                  padding: '4px 12px',
-                  borderRadius: '999px',
-                  backgroundColor: 'rgba(59, 123, 255, 0.12)',
-                  border: '1px solid rgba(59, 123, 255, 0.25)',
-                }}
-              >
-                {gymName} VIP
-              </span>
-            </div>
+        {/* Bottom Sheet */}
+        <motion.div
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%' }}
+          transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+          style={{
+            position: 'fixed',
+            bottom: 0,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: '100%',
+            maxWidth: '480px',
+            maxHeight: '92vh',
+            background: 'var(--bg-card, #0E1424)',
+            borderRadius: '20px 20px 0 0',
+            border: '1px solid var(--border-bright, rgba(59, 130, 246, 0.25))',
+            overflowY: 'auto',
+            zIndex: 10001,
+            padding: '0 0 83px',
+            boxShadow: '0 -20px 40px rgba(0, 0, 0, 0.8)',
+          }}
+        >
+          {/* Drag handle */}
+          <div
+            style={{
+              width: 40,
+              height: 4,
+              background: 'var(--border-bright, rgba(59, 130, 246, 0.35))',
+              borderRadius: 2,
+              margin: '12px auto 0',
+            }}
+          />
 
+          {/* Close button */}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close plans"
+            style={{
+              position: 'absolute',
+              top: 16,
+              right: 16,
+              width: 36,
+              height: 36,
+              borderRadius: '50%',
+              background: 'var(--bg-surface, #080C16)',
+              border: '1px solid var(--border-dim, rgba(59, 130, 246, 0.15))',
+              color: 'var(--text-primary, #F0F6FC)',
+              fontSize: 20,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10,
+              transition: 'all 0.2s',
+            }}
+          >
+            <X size={18} />
+          </button>
+
+          {/* FIT PLUS VIP badge & Header */}
+          <div style={{ textAlign: 'center', padding: '20px 20px 0' }}>
+            <span
+              style={{
+                background: 'var(--blue, #3B82F6)',
+                color: 'white',
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: 1,
+                padding: '4px 12px',
+                borderRadius: 20,
+                display: 'inline-block',
+              }}
+            >
+              {gymName} VIP
+            </span>
             <h2
               style={{
                 fontFamily: "'Barlow Condensed', sans-serif",
-                fontSize: 'clamp(2.5rem, 8vw, 3.8rem)',
+                fontSize: 40,
                 fontWeight: 900,
-                lineHeight: 1,
-                color: '#ffffff',
-                letterSpacing: '0.02em',
                 textTransform: 'uppercase',
-                margin: '0 0 0.5rem',
-                textShadow: '0 2px 16px rgba(255,255,255,0.1)',
+                margin: '8px 0 4px',
+                letterSpacing: -0.5,
+                color: 'var(--text-primary, #F0F6FC)',
+                lineHeight: 1.1,
               }}
             >
               MEMBERSHIP PLANS
             </h2>
-            <p
-              style={{
-                fontSize: '14px',
-                color: '#888888',
-                letterSpacing: '0.04em',
-                margin: 0,
-              }}
-            >
+            <p style={{ color: 'var(--text-secondary, #8CA0BA)', fontSize: 14, margin: 0 }}>
               Choose your journey
             </p>
           </div>
 
-          {/* Horizontal scrollable cards container */}
-          <div
-            style={{
-              display: 'flex',
-              gap: '1.25rem',
-              overflowX: 'auto',
-              scrollSnapType: 'x mandatory',
-              paddingBottom: '1rem',
-              paddingTop: '1rem',
-              scrollbarWidth: 'none',
-              msOverflowStyle: 'none',
-              justifyContent: 'flex-start',
-            }}
-          >
+          {/* Plans — stacked vertically on mobile, each full width */}
+          <div style={{ padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {plans.map((plan, idx) => {
               const isFeatured = Boolean(plan.featured) || plan.duration_months === 3 || plan.name.includes('3 MONTH');
               return (
-                <motion.div
+                <div
                   key={plan.id || idx}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: idx * 0.08 }}
                   style={{
-                    minWidth: '275px',
-                    maxWidth: '300px',
-                    flex: '0 0 275px',
-                    scrollSnapAlign: 'center',
-                    backgroundColor: '#141414',
-                    border: isFeatured ? '1.5px solid #3B7BFF' : '1px solid rgba(255, 255, 255, 0.07)',
-                    borderRadius: '24px',
-                    padding: '1.6rem',
+                    background: 'var(--bg-surface, #080C16)',
+                    border: `1px solid ${isFeatured ? 'var(--blue, #3B82F6)' : 'var(--border-dim, rgba(59, 130, 246, 0.15))'}`,
+                    borderRadius: 16,
+                    padding: '20px',
                     position: 'relative',
-                    boxShadow: isFeatured
-                      ? '0 0 32px -4px rgba(59, 123, 255, 0.45), 0 0 12px -2px rgba(59, 123, 255, 0.35)'
-                      : '0 10px 30px rgba(0,0,0,0.5)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
+                    boxShadow: isFeatured ? '0 0 20px rgba(59, 130, 246, 0.2)' : 'none',
                   }}
                 >
-                  {/* Star Badge for featured */}
                   {isFeatured && (
-                    <div
+                    <span
                       style={{
                         position: 'absolute',
-                        top: '-12px',
-                        right: '18px',
-                        width: '28px',
-                        height: '28px',
-                        borderRadius: '50%',
-                        backgroundColor: '#3B7BFF',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxShadow: '0 0 16px rgba(59, 123, 255, 0.8)',
+                        top: -10,
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        background: 'var(--blue, #3B82F6)',
+                        color: 'white',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        letterSpacing: 1,
+                        padding: '3px 10px',
+                        borderRadius: 10,
+                        textTransform: 'uppercase',
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      <Star size={13} fill="#ffffff" color="#ffffff" />
-                    </div>
+                      {plan.tag || 'MOST POPULAR'}
+                    </span>
                   )}
 
-                  <div>
-                    {/* Tag Pill */}
-                    <div
-                      style={{
-                        fontSize: '10px',
-                        fontWeight: 800,
-                        letterSpacing: '0.12em',
-                        color: isFeatured ? '#3B7BFF' : '#888888',
-                        textTransform: 'uppercase',
-                        marginBottom: '0.4rem',
-                      }}
-                    >
-                      {plan.tag || (isFeatured ? 'BEST VALUE' : 'FLEXIBLE')}
-                    </div>
+                  <p
+                    style={{
+                      color: 'var(--text-muted, #5B6E8A)',
+                      fontSize: 11,
+                      textTransform: 'uppercase',
+                      letterSpacing: 1,
+                      margin: '0 0 4px',
+                    }}
+                  >
+                    {plan.tag || 'BEST FOR ATHLETES'}
+                  </p>
 
-                    {/* Plan Name */}
-                    <h3
-                      style={{
-                        fontFamily: "'Barlow Condensed', sans-serif",
-                        fontSize: '30px',
-                        fontWeight: 900,
-                        color: '#ffffff',
-                        letterSpacing: '0.02em',
-                        margin: '0 0 0.8rem',
-                        lineHeight: 1,
-                      }}
-                    >
-                      {plan.name}
-                    </h3>
+                  <h3
+                    style={{
+                      fontFamily: "'Barlow Condensed', sans-serif",
+                      fontSize: 28,
+                      fontWeight: 900,
+                      textTransform: 'uppercase',
+                      margin: '0 0 8px',
+                      color: 'var(--text-primary, #F0F6FC)',
+                    }}
+                  >
+                    {plan.name}
+                  </h3>
 
-                    {/* Price Row */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        gap: '0.25rem',
-                        marginBottom: '1.25rem',
-                      }}
-                    >
-                      {plan.amount > 0 ? (
-                        <>
-                          <span style={{ fontSize: '18px', color: '#888888', fontWeight: 600 }}>{currencySymbol}</span>
-                          <span
-                            style={{
-                              fontFamily: "'Barlow Condensed', sans-serif",
-                              fontSize: '48px',
-                              fontWeight: 900,
-                              color: '#ffffff',
-                              lineHeight: 1,
-                              letterSpacing: '0.02em',
-                            }}
-                          >
-                            {Number(plan.amount).toLocaleString('en-IN')}
-                          </span>
-                          <span style={{ fontSize: '12px', color: '#888888', marginLeft: '0.25rem' }}>
-                            /{plan.duration_months} mo{plan.duration_months > 1 ? 's' : ''}
-                          </span>
-                        </>
-                      ) : (
-                        <span style={{ fontSize: '24px', fontWeight: 700, color: '#ffffff' }}>Custom</span>
-                      )}
-                    </div>
-
-                    <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.07)', marginBottom: '1.2rem' }} />
-
-                    {/* Feature Checklist */}
-                    <ul
-                      style={{
-                        listStyle: 'none',
-                        padding: 0,
-                        margin: '0 0 1.5rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.65rem',
-                      }}
-                    >
-                      {(plan.features || []).map((feat, fIdx) => (
-                        <li
-                          key={fIdx}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.6rem',
-                            fontSize: '12.5px',
-                            color: '#cccccc',
-                          }}
-                        >
-                          <Check size={14} color="#3B7BFF" strokeWidth={2.5} style={{ flexShrink: 0 }} />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginBottom: 16 }}>
+                    <span style={{ color: 'var(--text-secondary, #8CA0BA)', fontSize: 16 }}>{currencySymbol}</span>
+                    <span style={{ fontSize: 36, fontWeight: 800, color: 'var(--text-primary, #F0F6FC)', lineHeight: 1 }}>
+                      {Number(plan.amount || 0).toLocaleString('en-IN')}
+                    </span>
+                    <span style={{ color: 'var(--text-secondary, #8CA0BA)', fontSize: 13 }}>
+                      /{plan.duration_months} mo{plan.duration_months > 1 ? 's' : ''}
+                    </span>
                   </div>
 
-                  {/* JOIN NOW Button */}
+                  <div style={{ borderTop: '1px solid var(--border-dim, rgba(59, 130, 246, 0.15))', paddingTop: 14, marginBottom: 16 }}>
+                    {(plan.features || []).map((f, i) => (
+                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                        <Check size={14} color="var(--blue, #3B82F6)" strokeWidth={2.5} style={{ flexShrink: 0 }} />
+                        <span style={{ fontSize: 13, color: 'var(--text-secondary, #8CA0BA)' }}>{f}</span>
+                      </div>
+                    ))}
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => setSelectedPlan(plan)}
                     style={{
                       width: '100%',
-                      padding: '0.85rem',
-                      borderRadius: '14px',
-                      backgroundColor: isFeatured ? '#3B7BFF' : 'transparent',
-                      border: isFeatured ? 'none' : '1px solid rgba(255, 255, 255, 0.14)',
-                      color: '#ffffff',
+                      height: 48,
+                      background: isFeatured ? 'var(--blue, #3B82F6)' : 'transparent',
+                      border: `1px solid ${isFeatured ? 'var(--blue, #3B82F6)' : 'var(--border-bright, rgba(59, 130, 246, 0.35))'}`,
+                      color: 'white',
+                      borderRadius: 10,
                       fontWeight: 700,
-                      fontSize: '13px',
-                      letterSpacing: '0.08em',
+                      fontSize: 14,
+                      letterSpacing: 0.5,
                       textTransform: 'uppercase',
                       cursor: 'pointer',
-                      boxShadow: isFeatured ? '0 0 20px rgba(59, 123, 255, 0.5)' : 'none',
                       transition: 'all 0.2s',
                     }}
                   >
-                    JOIN NOW
+                    SELECT PLAN
                   </button>
-                </motion.div>
+                </div>
               );
             })}
           </div>
-          
+
           <p
             style={{
               textAlign: 'center',
-              color: '#666666',
-              fontSize: '12px',
-              marginTop: '1.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.4rem',
+              color: 'var(--text-muted, #5B6E8A)',
+              fontSize: 12,
+              marginTop: '4px',
+              padding: '0 16px',
             }}
           >
-            <span>🛡</span> Cancel anytime • No hidden registration fees
+            🛡 Cancel anytime • No hidden registration fees
           </p>
-        </div>
+        </motion.div>
 
         {selectedPlan && (
           <EnquiryModal plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
         )}
-      </motion.div>
+      </div>
     </AnimatePresence>
   );
 }

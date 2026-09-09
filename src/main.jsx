@@ -243,7 +243,11 @@ function App() {
   // 6. Default: Public Website Experience
   return (
     <div className="public-app-shell">
-      <Navbar navigate={navigate} currentView={currentView} />
+      <Navbar
+        navigate={navigate}
+        currentView={currentView}
+        onOpenPlans={() => setShowPlansModal(true)}
+      />
       <main>
         <Hero navigate={navigate} onOpenPlans={() => setShowPlansModal(true)} />
         {renderSectionsAt(1)}
@@ -267,13 +271,6 @@ function App() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           } else if (tabId === 'plans') {
             setShowPlansModal(true);
-          } else if (tabId === 'checkin') {
-            const activeSession = AuthService.getSession();
-            if (activeSession && activeSession.role === 'member') {
-              navigate('dashboard');
-            } else {
-              navigate('login');
-            }
           } else if (tabId === 'profile') {
             const activeSession = AuthService.getSession();
             if (activeSession) {

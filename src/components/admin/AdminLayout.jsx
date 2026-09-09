@@ -51,6 +51,7 @@ const NAV_ITEMS = [
 
 export default function AdminLayout({ navigate }) {
   const [activeTab, setActiveTab] = useState('Dashboard');
+  const [memberFilter, setMemberFilter] = useState('ALL');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [dataVersion, setDataVersion] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -65,7 +66,11 @@ export default function AdminLayout({ navigate }) {
     setDataVersion((v) => v + 1);
   };
 
-  // Subscribe to GymStore updates so all admin views refresh reactively without browser refresh
+  const handleNavigateTo = (tab, filter = 'ALL') => {
+    setActiveTab(tab);
+    if (filter) setMemberFilter(filter);
+  };
+
   useEffect(() => {
     const unsubscribe = GymStore.subscribe(() => {
       triggerRefresh();
@@ -87,33 +92,215 @@ export default function AdminLayout({ navigate }) {
   };
 
   return (
-    <div className="admin-app-layout">
-      {/* Admin Sidebar */}
-      <aside className={`admin-sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
-        <div className="sidebar-brand" onClick={() => navigate('public')}>
-          <Dumbbell className="text-green" size={24} />
-          <span>FIT <em className="text-green">{GYM_NAME.split(' ').slice(1).join(' ') || 'PLUS'}</em></span>
+    <div className="admin-app-layout" style={{ minHeight: '100dvh', backgroundColor: 'var(--bg-canvas, #040711)', position: 'relative' }}>
+      {/* Admin Mobile Top Bar (56px Fixed Header as in screenshot) */}
+      <header
+        style={{
+          height: '56px',
+          display: 'flex',
+          alignItems: 'center',
+          padding: '0 16px',
+          gap: '12px',
+          backgroundColor: 'rgba(7, 9, 14, 0.95)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          borderBottom: '1px solid rgba(59, 130, 246, 0.12)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 60,
+        }}
+      >
+        {/* Hamburger — TOP LEFT, always visible */}
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(true)}
+          aria-label="Open Navigation Menu"
+          style={{
+            height: '36px',
+            width: '36px',
+            borderRadius: '8px',
+            backgroundColor: 'rgba(30, 41, 59, 0.8)',
+            border: '1px solid rgba(51, 65, 85, 0.6)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#CBD5E1',
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          <Menu size={18} />
+        </button>
+
+        {/* Dumbbell Icon in Blue Square */}
+        <div
+          style={{
+            height: '36px',
+            width: '36px',
+            borderRadius: '8px',
+            backgroundColor: 'rgba(59, 130, 246, 0.15)',
+            border: '1px solid rgba(59, 130, 246, 0.4)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#3B82F6',
+            fontWeight: 900,
+            flexShrink: 0,
+            boxShadow: '0 0 15px rgba(59, 130, 246, 0.25)',
+          }}
+        >
+          <Dumbbell size={18} />
         </div>
 
-        <div className="sidebar-badge">OWNER CONSOLE</div>
+        {/* Brand & Owner Tag */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '15px', fontWeight: 900, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '-0.01em' }}>
+              FIT <span style={{ color: '#3B82F6' }}>PLUS</span>
+            </span>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                fontSize: '10px',
+                fontWeight: 700,
+                backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                color: '#60A5FA',
+                border: '1px solid rgba(59, 130, 246, 0.25)',
+              }}
+            >
+              PRO
+            </span>
+          </div>
+          <p style={{ fontSize: '10px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>
+            Owner Console
+          </p>
+        </div>
 
-        <nav className="sidebar-nav-menu">
+        {/* Header Action Button: Add Member */}
+        <button
+          type="button"
+          onClick={() => {
+            setAddModalInitialData(null);
+            setShowAddModal(true);
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '6px 12px',
+            borderRadius: '8px',
+            backgroundColor: 'var(--blue, #3B82F6)',
+            color: '#ffffff',
+            border: 'none',
+            fontSize: '12px',
+            fontWeight: 700,
+            cursor: 'pointer',
+            boxShadow: '0 0 12px rgba(59, 130, 246, 0.35)',
+            flexShrink: 0,
+          }}
+        >
+          <Plus size={14} strokeWidth={3} />
+          <span>Add Member</span>
+        </button>
+      </header>
+
+      {/* Left-side Drawer with Backdrop */}
+      {mobileNavOpen && (
+        <div
+          onClick={() => setMobileNavOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(4, 7, 17, 0.85)',
+            zIndex: 300,
+            backdropFilter: 'blur(4px)',
+            WebkitBackdropFilter: 'blur(4px)',
+          }}
+        />
+      )}
+
+      <aside
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '280px',
+          height: '100dvh',
+          backgroundColor: '#0E1424',
+          borderRight: '1px solid rgba(59, 130, 246, 0.25)',
+          zIndex: 301,
+          transform: mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)',
+          transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: '10px 0 30px rgba(0,0,0,0.8)',
+        }}
+      >
+        {/* Drawer Header */}
+        <div style={{ padding: '20px', borderBottom: '1px solid rgba(59, 130, 246, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '22px', fontWeight: 900, color: '#ffffff' }}>
+              FIT <span style={{ color: '#3B82F6' }}>PLUS</span>
+            </div>
+            <div style={{ fontSize: '11px', color: '#8CA0BA', letterSpacing: '1px' }}>
+              OWNER CONSOLE
+            </div>
+          </div>
+          <button
+            onClick={() => setMobileNavOpen(false)}
+            style={{ background: 'none', border: 'none', color: '#8CA0BA', cursor: 'pointer', padding: 4 }}
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Drawer Navigation List */}
+        <nav style={{ flex: 1, padding: '12px 8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
-                className={`sidebar-nav-item ${isActive ? 'nav-item-active' : ''}`}
                 onClick={() => {
                   setActiveTab(item.id);
+                  if (item.id === 'Members') setMemberFilter('ALL');
                   setMobileNavOpen(false);
                 }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  width: '100%',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: isActive ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
+                  color: isActive ? '#3B82F6' : '#E2E8F0',
+                  fontSize: '14px',
+                  fontWeight: isActive ? 700 : 500,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  transition: 'all 0.15s ease',
+                }}
               >
-                <Icon size={18} />
-                <span className="flex-1 text-left">{item.label}</span>
+                <Icon size={18} color={isActive ? '#3B82F6' : '#8CA0BA'} />
+                <span style={{ flex: 1 }}>{item.label}</span>
                 {item.hasBadge && pendingPaymentsCount > 0 && (
-                  <span className={`sidebar-count-badge ${isActive ? 'count-badge-inverted' : ''}`}>
+                  <span
+                    style={{
+                      background: '#F59E0B',
+                      color: '#000',
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      padding: '2px 6px',
+                      borderRadius: '999px',
+                    }}
+                  >
                     {pendingPaymentsCount}
                   </span>
                 )}
@@ -122,73 +309,163 @@ export default function AdminLayout({ navigate }) {
           })}
         </nav>
 
-        <div className="sidebar-footer">
-          <button className="sidebar-logout-btn" onClick={handleLogout} disabled={loggingOut}>
+        {/* Drawer Footer / Sign Out */}
+        <div style={{ padding: '16px', borderTop: '1px solid rgba(59, 130, 246, 0.12)' }}>
+          <button
+            onClick={handleLogout}
+            disabled={loggingOut}
+            style={{
+              width: '100%',
+              padding: '12px',
+              borderRadius: '8px',
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              border: '1px solid rgba(239, 68, 68, 0.3)',
+              color: '#EF4444',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+            }}
+          >
             {loggingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
             <span>{loggingOut ? 'Signing Out...' : 'Sign Out'}</span>
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="admin-body-area">
-        {/* Top Header Bar */}
-        <header className="admin-top-bar">
-          <div className="flex items-center gap-3">
-            <button
-              className="admin-mobile-toggle"
-              onClick={() => setMobileNavOpen(!mobileNavOpen)}
-            >
-              {mobileNavOpen ? <X size={22} /> : <Menu size={22} />}
-            </button>
-            <div className="admin-current-title">{activeTab}</div>
-          </div>
+      {/* Main Dynamic View Content */}
+      <main style={{ paddingBottom: '90px' }} key={dataVersion}>
+        {activeTab === 'Dashboard' && (
+          <AdminDashboard
+            onNavigateTo={handleNavigateTo}
+            onSelectMember={setSelectedMember}
+            onRenewMember={setRenewingMember}
+          />
+        )}
+        {activeTab === 'Members' && (
+          <AdminMembers
+            initialFilter={memberFilter}
+            onSelectMember={setSelectedMember}
+            onRenewMember={setRenewingMember}
+          />
+        )}
+        {activeTab === 'Memberships' && <AdminMemberships />}
+        {activeTab === 'Pending Payments' && (
+          <AdminPendingPayments onSelectMember={setSelectedMember} />
+        )}
+        {activeTab === 'Renewals' && (
+          <AdminRenewals onRenewMember={setRenewingMember} />
+        )}
+        {activeTab === 'Invoices' && <AdminInvoices />}
+        {activeTab === 'Attendance' && <AdminAttendance />}
+        {activeTab === 'Enquiries' && (
+          <AdminEnquiries onConvertToMember={handleConvertToMember} />
+        )}
+        {activeTab === 'Plans' && <AdminPlans />}
+        {activeTab === 'Homepage CMS' && <AdminHomepageContent />}
+        {activeTab === 'Settings' && <AdminSettings />}
+      </main>
 
-          <div className="admin-top-actions">
-            <button
-              className="btn-primary"
-              onClick={() => {
-                setAddModalInitialData(null);
-                setShowAddModal(true);
-              }}
-            >
-              <Plus size={16} /> Add New Member
-            </button>
-          </div>
-        </header>
+      {/* Admin Mobile Bottom Navigation (Strict 3-Tab Console Bar from screenshot) */}
+      <nav
+        style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: 50,
+          backgroundColor: 'rgba(9, 13, 22, 0.96)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderTop: '1px solid rgba(30, 41, 59, 0.9)',
+          padding: '8px 24px 20px',
+        }}
+      >
+        <div style={{ maxWidth: '448px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', textAlign: 'center', alignItems: 'center' }}>
+          {/* Tab 1: Dashboard */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('Dashboard')}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '4px',
+              color: activeTab === 'Dashboard' ? '#3B82F6' : '#64748B',
+            }}
+          >
+            <div style={{ position: 'relative' }}>
+              <LayoutDashboard size={22} strokeWidth={activeTab === 'Dashboard' ? 2.4 : 1.8} />
+              {activeTab === 'Dashboard' && (
+                <span style={{ position: 'absolute', bottom: '-4px', left: '50%', transform: 'translateX(-50%)', width: '5px', height: '5px', backgroundColor: '#3B82F6', borderRadius: '50%', boxShadow: '0 0 6px #3B82F6' }} />
+              )}
+            </div>
+            <span style={{ fontSize: '11px', fontWeight: activeTab === 'Dashboard' ? 700 : 500 }}>Dashboard</span>
+          </button>
 
-        {/* Dynamic Tab Page */}
-        <main className="admin-view-content" key={dataVersion}>
-          {activeTab === 'Dashboard' && (
-            <AdminDashboard
-              onNavigateTo={setActiveTab}
-              onSelectMember={setSelectedMember}
-              onRenewMember={setRenewingMember}
-            />
-          )}
-          {activeTab === 'Members' && (
-            <AdminMembers
-              onSelectMember={setSelectedMember}
-              onRenewMember={setRenewingMember}
-            />
-          )}
-          {activeTab === 'Memberships' && <AdminMemberships />}
-          {activeTab === 'Pending Payments' && (
-            <AdminPendingPayments onSelectMember={setSelectedMember} />
-          )}
-          {activeTab === 'Renewals' && (
-            <AdminRenewals onRenewMember={setRenewingMember} />
-          )}
-          {activeTab === 'Invoices' && <AdminInvoices />}
-          {activeTab === 'Attendance' && <AdminAttendance />}
-          {activeTab === 'Enquiries' && (
-            <AdminEnquiries onConvertToMember={handleConvertToMember} />
-          )}
-          {activeTab === 'Plans' && <AdminPlans />}
-          {activeTab === 'Homepage CMS' && <AdminHomepageContent />}
-          {activeTab === 'Settings' && <AdminSettings />}
-        </main>
-      </div>
+          {/* Tab 2: Plans CMS */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('Plans')}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '4px',
+              color: activeTab === 'Plans' ? '#3B82F6' : '#64748B',
+            }}
+          >
+            <div style={{ position: 'relative' }}>
+              <ClipboardList size={22} strokeWidth={activeTab === 'Plans' ? 2.4 : 1.8} />
+              {activeTab === 'Plans' && (
+                <span style={{ position: 'absolute', bottom: '-4px', left: '50%', transform: 'translateX(-50%)', width: '5px', height: '5px', backgroundColor: '#3B82F6', borderRadius: '50%', boxShadow: '0 0 6px #3B82F6' }} />
+              )}
+            </div>
+            <span style={{ fontSize: '11px', fontWeight: activeTab === 'Plans' ? 700 : 500 }}>Plans CMS</span>
+          </button>
+
+          {/* Tab 3: Members */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('Members');
+              setMemberFilter('ALL');
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '4px',
+              color: activeTab === 'Members' ? '#3B82F6' : '#64748B',
+            }}
+          >
+            <div style={{ position: 'relative' }}>
+              <Users size={22} strokeWidth={activeTab === 'Members' ? 2.4 : 1.8} />
+              {activeTab === 'Members' && (
+                <span style={{ position: 'absolute', bottom: '-4px', left: '50%', transform: 'translateX(-50%)', width: '5px', height: '5px', backgroundColor: '#3B82F6', borderRadius: '50%', boxShadow: '0 0 6px #3B82F6' }} />
+              )}
+            </div>
+            <span style={{ fontSize: '11px', fontWeight: activeTab === 'Members' ? 700 : 500 }}>Members</span>
+          </button>
+        </div>
+
+        {/* iOS Home Indicator Bar */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
+          <div style={{ width: '128px', height: '4px', backgroundColor: 'rgba(100, 116, 139, 0.4)', borderRadius: '999px' }} />
+        </div>
+      </nav>
 
       {/* Add New Member Modal */}
       {showAddModal && (
