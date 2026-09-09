@@ -64,6 +64,7 @@ function App() {
   const [currentView, setCurrentView] = useState(determineInitialView);
   const [customSections, setCustomSections] = useState(() => GymStore.getHomepageSections());
   const [publicSplash, setPublicSplash] = useState(() => GymStore.getSettings().homepage_splash);
+  const [showPlansModal, setShowPlansModal] = useState(false);
   const [showSplash, setShowSplash] = useState(() => {
     try {
       return !sessionStorage.getItem(SPLASH_SESSION_KEY);
@@ -244,13 +245,12 @@ function App() {
     <div className="public-app-shell">
       <Navbar navigate={navigate} currentView={currentView} />
       <main>
-        <Hero navigate={navigate} />
+        <Hero navigate={navigate} onOpenPlans={() => setShowPlansModal(true)} />
         {renderSectionsAt(1)}
         <About />
         {renderSectionsAt(2)}
         <Facilities />
         {renderSectionsAt(3)}
-        <Pricing />
         {renderSectionsAt(4)}
         <OperatingHours />
         <Gallery />
@@ -266,8 +266,7 @@ function App() {
           if (tabId === 'home') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           } else if (tabId === 'plans') {
-            const el = document.getElementById('memberships');
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
+            setShowPlansModal(true);
           } else if (tabId === 'checkin') {
             const activeSession = AuthService.getSession();
             if (activeSession && activeSession.role === 'member') {
@@ -285,6 +284,8 @@ function App() {
           }
         }}
       />
+
+      <Pricing isOpen={showPlansModal} onClose={() => setShowPlansModal(false)} />
 
       {/* Public Homepage Promotional Splash Modal */}
       {showSplash && publicSplash?.active && (

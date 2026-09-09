@@ -175,14 +175,16 @@ export default function AdminMessageModal({ member, onClose }) {
         {/* Dual Actions: Send to WhatsApp & Send to Website */}
         <div className="flex flex-col gap-2 pt-2 border-t border-border-color">
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
+            <a
+              href={`https://wa.me/${cleanPhoneForWhatsApp(member.mobile)}?text=${encodeURIComponent(messageText)}`}
+              target="_blank"
+              rel="noopener noreferrer"
               className="btn-primary flex items-center justify-center gap-2 text-sm"
-              onClick={handleSendToWhatsApp}
+              onClick={() => handleSendToWebsite()}
               title="Open WhatsApp with message pre-filled"
             >
               <MessageCircle size={16} /> SEND TO WHATSAPP
-            </button>
+            </a>
 
             <button
               type="button"

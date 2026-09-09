@@ -372,21 +372,15 @@ export default function AdminSettings() {
                         <span style={{ fontSize: '0.7rem', color: '#6B7280' }}>• {isClosed ? 'Closed' : 'Standard'}</span>
                       </div>
                       {/* Toggle */}
-                      <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <input
-                          type="checkbox"
-                          checked={!isClosed}
-                          onChange={(e) => handleClosedToggle(key, !e.target.checked)}
-                          disabled={saving}
-                          style={{ display: 'none' }}
-                        />
+                      <div
+                        onClick={() => !saving && handleClosedToggle(key, !isClosed)}
+                        style={{ cursor: saving ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                      >
                         <div
-                          onClick={() => !saving && handleClosedToggle(key, !isClosed)}
                           style={{
                             width: '48px', height: '26px', borderRadius: '999px',
                             background: isClosed ? '#374151' : '#3B7BFF',
                             position: 'relative',
-                            cursor: saving ? 'not-allowed' : 'pointer',
                             transition: 'background 0.2s',
                           }}
                         >
@@ -401,7 +395,7 @@ export default function AdminSettings() {
                             boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
                           }} />
                         </div>
-                      </label>
+                      </div>
                     </div>
 
                     {!isClosed && (

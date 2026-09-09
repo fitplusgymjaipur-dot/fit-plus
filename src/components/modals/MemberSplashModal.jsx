@@ -4,7 +4,7 @@ import { X, Dumbbell, Sparkles, AlertCircle, RefreshCw, CreditCard } from 'lucid
 export default function MemberSplashModal({ splash, onClose }) {
   const [fading, setFading] = useState(false);
 
-  const durationSec = Number(splash?.duration) || 7;
+  const durationSec = Number(splash?.duration) || 6;
   const durationMs = durationSec * 1000;
 
   useEffect(() => {

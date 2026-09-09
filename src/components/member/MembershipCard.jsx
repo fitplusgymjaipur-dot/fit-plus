@@ -146,11 +146,17 @@ export default function MembershipCard({ membership, profile }) {
       </div>
 
       <div className="membership-actions-row">
-        <button className="btn-renew-membership" onClick={handleRenewClick}>
+        <a 
+          href={buildMemberRenewalRequestWhatsAppUrl({ username: profile?.username || 'member' })}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-renew-membership"
+          onClick={(e) => e.stopPropagation()}
+        >
           <RefreshCw size={15} />
           <span>RENEW MEMBERSHIP</span>
           <ArrowRight size={16} />
-        </button>
+        </a>
       </div>
     </article>
   );

@@ -7,6 +7,9 @@ import { getMembershipStatus, getDaysRemaining } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { generate18MonthJourney } from '../../lib/journey.js';
 import { buildMemberRenewalRequestWhatsAppUrl, buildGeneralWhatsAppUrl, getOwnerTelUrl } from '../../lib/whatsapp.js';
+import { supabase } from '../../lib/supabase.js';
+
+const isBrowser = typeof window !== 'undefined';
 
 import MembershipCard from './MembershipCard.jsx';
 import DailyStreak from './DailyStreak.jsx';
@@ -20,6 +23,7 @@ import MilestoneCelebrationModal from '../modals/MilestoneCelebrationModal.jsx';
 import MemberSplashModal from '../modals/MemberSplashModal.jsx';
 import ProfilePhotoViewerModal from '../common/ProfilePhotoViewerModal.jsx';
 import BottomTabBar from '../common/BottomTabBar.jsx';
+import ScheduleDisplay from '../common/ScheduleDisplay.jsx';
 
 export default function MemberDashboard({ navigate }) {
   const session = AuthService.getSession();
@@ -94,9 +98,37 @@ export default function MemberDashboard({ navigate }) {
     setInvoices(userInvs);
     setAttendance(attendanceLogs);
     setNotifications(userNotifs);
-    setActiveSplash(resolvedSplash);
     setStreakData(streak);
     setSettings(gymSettings);
+
+    // Dynamic Splashes Table Fetch
+    if (isBrowser) {
+      const dbSplashId = 'db_fetched_splash';
+      if (!sessionStorage.getItem('fitplus_splash_dismissed')) {
+        supabase.from('splashes').select('*').eq('active', true).limit(1).maybeSingle()
+          .then(({ data, error }) => {
+            if (!error && data) {
+              setActiveSplash({
+                id: dbSplashId,
+                type: data.type || 'general',
+                title: data.title || data.headline || 'Announcement',
+                message: data.message || data.subtitle || '',
+                image_url: data.image_url,
+                duration: data.duration || 6
+              });
+            } else if (resolvedSplash) {
+              setActiveSplash(resolvedSplash);
+            }
+          })
+          .catch(() => {
+            if (resolvedSplash) setActiveSplash(resolvedSplash);
+          });
+      }
+    } else {
+      if (resolvedSplash && !sessionStorage.getItem('fitplus_splash_dismissed')) {
+        setActiveSplash(resolvedSplash);
+      }
+    }
 
     if (streak.missedDay) {
       setMissedDayAlert(streak.missedDay);
@@ -215,10 +247,11 @@ export default function MemberDashboard({ navigate }) {
   const journeyStartDate = profile?.journey_start_date || profile?.created_at || new Date().toISOString();
 
   const handleCloseSplash = () => {
+    sessionStorage.setItem('fitplus_splash_dismissed', 'true');
     if (activeSplash) {
       if (activeSplash.id === 'global_member_splash') {
         sessionStorage.setItem('fitplus_member_global_splash_dismissed', 'true');
-      } else if (profile) {
+      } else if (activeSplash.id !== 'db_fetched_splash' && profile) {
         GymStore.dismissMemberSplash(activeSplash.id, profile.id);
       }
       setActiveSplash(null);
@@ -406,6 +439,9 @@ export default function MemberDashboard({ navigate }) {
           notifications={notifications}
           onDismiss={handleDismissNotification}
         />
+
+        {/* Dynamic Schedule Display Widget */}
+        <ScheduleDisplay />
 
         {/* Primary Row: Membership Card & Daily Streak */}
         <div className="dashboard-top-grid">

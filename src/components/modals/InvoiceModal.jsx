@@ -13,23 +13,20 @@ export default function InvoiceModal({ invoice, member, isAdmin = false, onClose
 
   const invoiceWebUrl = getInvoiceWebUrl(invoice.secure_token || invoice.id);
 
-  const handleWhatsApp = () => {
-    const url = buildInvoiceWhatsAppUrl({
-      memberName: member?.full_name || 'Member',
-      memberMobile: member?.mobile || '',
-      planName: invoice.plan_name_snapshot,
-      originalAmount: invoice.original_amount || invoice.final_amount || invoice.amount,
-      discountAmount: invoice.discount_amount || 0,
-      finalAmount: invoice.final_amount || invoice.amount,
-      paidAmount: invoice.paid_amount ?? invoice.final_amount ?? invoice.amount,
-      balanceAmount: invoice.balance_amount || 0,
-      startDate: invoice.start_date_snapshot,
-      endDate: invoice.end_date_snapshot,
-      invoiceNumber: invoice.invoice_number,
-      invoiceIdOrToken: invoice.secure_token || invoice.id
-    });
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
+  const whatsAppUrl = member ? buildInvoiceWhatsAppUrl({
+    memberName: member?.full_name || 'Member',
+    memberMobile: member?.mobile || member?.phone || '',
+    planName: invoice.plan_name_snapshot,
+    originalAmount: invoice.original_amount || invoice.final_amount || invoice.amount,
+    discountAmount: invoice.discount_amount || 0,
+    finalAmount: invoice.final_amount || invoice.amount,
+    paidAmount: invoice.paid_amount ?? invoice.final_amount ?? invoice.amount,
+    balanceAmount: invoice.balance_amount || 0,
+    startDate: invoice.start_date_snapshot,
+    endDate: invoice.end_date_snapshot,
+    invoiceNumber: invoice.invoice_number,
+    invoiceIdOrToken: invoice.secure_token || invoice.id
+  }) : '#';
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(invoiceWebUrl);
@@ -65,9 +62,14 @@ export default function InvoiceModal({ invoice, member, isAdmin = false, onClose
               <ExternalLink size={15} /> Web View
             </a>
             {isAdmin && (
-              <button className="btn-primary-sm" onClick={handleWhatsApp}>
+              <a
+                href={whatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary-sm"
+              >
                 <MessageCircle size={15} /> SEND TO WHATSAPP
-              </button>
+              </a>
             )}
           </div>
           <button className="modal-close-btn" onClick={onClose}>

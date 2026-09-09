@@ -7,6 +7,7 @@ import { buildGeneralWhatsAppUrl, getOwnerTelUrl } from '../../lib/whatsapp.js';
 export default function MemberLogin({ onLoginSuccess, navigate }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState(() => GymStore.getSettings());
@@ -37,7 +38,7 @@ export default function MemberLogin({ onLoginSuccess, navigate }) {
     setLoading(true);
 
     try {
-      const session = await AuthService.loginMember(identifier, password);
+      const session = await AuthService.loginMember(identifier, password, rememberMe);
       if (onLoginSuccess) {
         onLoginSuccess(session);
       } else {
@@ -101,6 +102,20 @@ export default function MemberLogin({ onLoginSuccess, navigate }) {
                   disabled={loading}
                 />
               </div>
+            </div>
+
+            <div className="form-group flex items-center gap-2 mt-2">
+              <input
+                type="checkbox"
+                id="rememberMeMember"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                disabled={loading}
+                style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: '#3B7BFF' }}
+              />
+              <label htmlFor="rememberMeMember" style={{ cursor: 'pointer', fontSize: '13px', color: '#888888', fontWeight: 500, margin: 0 }}>
+                Remember Me on this device
+              </label>
             </div>
 
             <button type="submit" className="btn-primary w-full mt-3" disabled={loading}>

@@ -156,13 +156,28 @@ export default function AdminInvoices() {
                           >
                             <Download size={14} />
                           </button>
-                          <button
+                          <a
+                            href={buildInvoiceWhatsAppUrl({
+                              memberName: inv.member_name,
+                              memberMobile: inv.member_mobile,
+                              planName: inv.plan_name_snapshot,
+                              originalAmount: inv.original_amount || inv.final_amount || inv.amount,
+                              discountAmount: inv.discount_amount || 0,
+                              finalAmount: inv.final_amount || inv.amount,
+                              paidAmount: inv.paid_amount ?? inv.final_amount ?? inv.amount,
+                              balanceAmount: inv.balance_amount || 0,
+                              startDate: inv.start_date_snapshot,
+                              endDate: inv.end_date_snapshot,
+                              invoiceNumber: inv.invoice_number,
+                              invoiceIdOrToken: inv.secure_token || inv.id
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="btn-table-action"
-                            onClick={() => handleShareWhatsApp(inv)}
-                            title="SEND TO WHATSAPP"
+                            title="Send to WhatsApp"
                           >
-                            <MessageCircle size={14} />
-                          </button>
+                            <MessageCircle size={14} className="text-green" />
+                          </a>
                         </div>
                       </td>
                     </tr>

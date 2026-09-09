@@ -4,7 +4,7 @@ import { Camera, Check } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { GYM_NAME, GYM_TAGLINE } from '../../config/gym.config.js';
 
-export default function Hero({ navigate }) {
+export default function Hero({ navigate, onOpenPlans }) {
   const [settings, setSettings] = useState(() => GymStore.getSettings());
   const [todayHours, setTodayHours] = useState(() => GymStore.getTodayOperatingHours());
   const [pendingImage, setPendingImage] = useState(null);
@@ -60,15 +60,19 @@ export default function Hero({ navigate }) {
   };
 
   const scrollToMemberships = () => {
-    const el = document.getElementById('memberships');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    } else if (navigate) {
-      navigate('public');
-      setTimeout(() => {
-        const target = document.getElementById('memberships');
-        if (target) target.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
+    if (typeof onOpenPlans === 'function') {
+      onOpenPlans();
+    } else {
+      const el = document.getElementById('memberships');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      } else if (navigate) {
+        navigate('public');
+        setTimeout(() => {
+          const target = document.getElementById('memberships');
+          if (target) target.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+      }
     }
   };
 

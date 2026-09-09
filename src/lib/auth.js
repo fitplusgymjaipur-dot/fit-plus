@@ -13,27 +13,34 @@ const getEnvVar = (key, fallback = '') => {
   return fallback;
 };
 
-const setSessionStorage = (key, value) => {
-  if (typeof sessionStorage !== 'undefined') {
-    sessionStorage.setItem(key, value);
+const setAuthStorage = (key, value, rememberMe = false) => {
+  if (typeof localStorage !== 'undefined' && typeof sessionStorage !== 'undefined') {
+    if (rememberMe) {
+      localStorage.setItem(key, value);
+      sessionStorage.removeItem(key);
+    } else {
+      sessionStorage.setItem(key, value);
+      localStorage.removeItem(key);
+    }
   } else if (typeof globalThis !== 'undefined') {
     if (!globalThis.__fitplus_session) globalThis.__fitplus_session = {};
     globalThis.__fitplus_session[key] = value;
   }
 };
 
-const getSessionStorage = (key) => {
-  if (typeof sessionStorage !== 'undefined') {
-    return sessionStorage.getItem(key);
+const getAuthStorage = (key) => {
+  if (typeof localStorage !== 'undefined' && typeof sessionStorage !== 'undefined') {
+    return sessionStorage.getItem(key) || localStorage.getItem(key);
   } else if (typeof globalThis !== 'undefined' && globalThis.__fitplus_session) {
     return globalThis.__fitplus_session[key] || null;
   }
   return null;
 };
 
-const removeSessionStorage = (key) => {
-  if (typeof sessionStorage !== 'undefined') {
+const removeAuthStorage = (key) => {
+  if (typeof localStorage !== 'undefined' && typeof sessionStorage !== 'undefined') {
     sessionStorage.removeItem(key);
+    localStorage.removeItem(key);
   } else if (typeof globalThis !== 'undefined' && globalThis.__fitplus_session) {
     delete globalThis.__fitplus_session[key];
   }
@@ -64,7 +71,7 @@ export const AuthService = {
   },
 
   // Login as member via secure server-side API
-  async loginMember(identifier, password) {
+  async loginMember(identifier, password, rememberMe = false) {
     const clean = String(identifier || '').trim();
     const cleanPass = String(password || '');
 
@@ -83,7 +90,7 @@ export const AuthService = {
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.session) {
-            setSessionStorage(SESSION_KEY, JSON.stringify(data.session));
+            setAuthStorage(SESSION_KEY, JSON.stringify(data.session), rememberMe);
             notifyAuthSubscribers(data.session);
             if (GymStore.fetchMemberData) {
               await GymStore.fetchMemberData(data.session.userId);
@@ -121,13 +128,13 @@ export const AuthService = {
       username: member.username,
       mobile: member.mobile
     };
-    setSessionStorage(SESSION_KEY, JSON.stringify(session));
+    setAuthStorage(SESSION_KEY, JSON.stringify(session), rememberMe);
     notifyAuthSubscribers(session);
     return session;
   },
 
   // Login as admin via secure server-side API (secrets never client-exposed)
-  async loginAdmin(identifier, password) {
+  async loginAdmin(identifier, password, rememberMe = false) {
     const clean = String(identifier || '').trim().toLowerCase();
     const cleanPass = String(password || '');
 
@@ -155,7 +162,7 @@ export const AuthService = {
             username: clean,
             token: adminInfo.token
           };
-          setSessionStorage(SESSION_KEY, JSON.stringify(session));
+          setAuthStorage(SESSION_KEY, JSON.stringify(session), rememberMe);
           notifyAuthSubscribers(session);
           return session;
         }
@@ -175,7 +182,7 @@ export const AuthService = {
 
   getSession() {
     try {
-      const raw = getSessionStorage(SESSION_KEY);
+      const raw = getAuthStorage(SESSION_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -183,7 +190,7 @@ export const AuthService = {
   },
 
   logout() {
-    removeSessionStorage(SESSION_KEY);
+    removeAuthStorage(SESSION_KEY);
     notifyAuthSubscribers(null);
   },
 

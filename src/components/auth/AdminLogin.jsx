@@ -5,6 +5,7 @@ import { AuthService } from '../../lib/auth.js';
 export default function AdminLogin({ onLoginSuccess, navigate }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -27,7 +28,7 @@ export default function AdminLogin({ onLoginSuccess, navigate }) {
     setLoading(true);
 
     try {
-      const session = await AuthService.loginAdmin(identifier, password);
+      const session = await AuthService.loginAdmin(identifier, password, rememberMe);
       if (onLoginSuccess) {
         onLoginSuccess(session);
       } else {
@@ -90,7 +91,21 @@ export default function AdminLogin({ onLoginSuccess, navigate }) {
                   required
                   disabled={loading}
                 />
-              </div>
+            </div>
+            </div>
+
+            <div className="form-group flex items-center gap-2 mt-2">
+              <input
+                type="checkbox"
+                id="rememberMeAdmin"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                disabled={loading}
+                style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: '#10B981' }}
+              />
+              <label htmlFor="rememberMeAdmin" style={{ cursor: 'pointer', fontSize: '13px', color: '#888888', fontWeight: 500, margin: 0 }}>
+                Remember Me on this device
+              </label>
             </div>
 
             <button type="submit" className="btn-primary w-full mt-3" disabled={loading}>

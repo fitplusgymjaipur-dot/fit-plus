@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { GymStore } from '../../lib/storage.js';
 import { GYM_NAME } from '../../config/gym.config.js';
+import ScheduleDisplay from '../common/ScheduleDisplay.jsx';
 
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
@@ -177,6 +178,9 @@ export default function OperatingHours() {
             State of the art 24/7 VIP access &amp; daily staffed slots
           </p>
         </div>
+
+        {/* Dynamic Schedule Display Widget */}
+        <ScheduleDisplay />
 
         {/* Week Strip */}
         <div style={{ marginBottom: '1.75rem' }}>

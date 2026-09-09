@@ -48,9 +48,6 @@ export default function EnquiryModal({ plan, onClose }) {
 
       setWhatsAppUrl(url);
       setSubmitted(true);
-
-      // 3. Open WhatsApp in new tab
-      window.open(url, '_blank', 'noopener,noreferrer');
     } catch (err) {
       console.error('Enquiry error:', err);
       setError('Failed to record enquiry. Please try reaching out directly on WhatsApp.');
@@ -101,14 +98,13 @@ export default function EnquiryModal({ plan, onClose }) {
                   required
                   disabled={submitting}
                 />
-                <small className="form-hint">We will connect via WhatsApp to schedule your tour.</small>
               </div>
 
-              <button type="submit" className="btn-primary w-full mt-3" disabled={submitting}>
+              <button type="submit" className="btn-primary w-full" disabled={submitting}>
                 {submitting ? (
                   <>
                     <Loader2 size={18} className="animate-spin mr-2" />
-                    <span>Connecting to WhatsApp...</span>
+                    <span>Preparing...</span>
                   </>
                 ) : (
                   <>
@@ -123,10 +119,10 @@ export default function EnquiryModal({ plan, onClose }) {
           <div className="enquiry-success-view">
             <CheckCircle className="text-green mx-auto mb-3" size={54} />
             <span className="eyebrow">ENQUIRY RECORDED</span>
-            <h2 className="modal-title mt-1">Check Your WhatsApp</h2>
+            <h2 className="modal-title mt-1">Ready to Connect</h2>
             <p className="modal-subtitle">
               Your interest in the <strong>{plan.name}</strong> membership has been registered.
-              A WhatsApp chat window should have opened automatically.
+              Click the button below to send your details directly via WhatsApp.
             </p>
 
             <a
