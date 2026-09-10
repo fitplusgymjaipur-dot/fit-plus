@@ -23,12 +23,12 @@ export const MORNING_CLOSE_DISPLAY = '10:00 AM';
 export const EVENING_OPEN_DISPLAY = '5:30 PM';
 export const EVENING_CLOSE_DISPLAY = '10:30 PM';
 
-// Brand Colors (Single Accent: Blue #3B7BFF Only, Zero Green)
-export const PRIMARY_COLOR = '#3B7BFF';
-export const ACCENT_COLOR = '#3B7BFF';
-export const ACCENT_ORANGE = '#3B7BFF';
+// Brand Colors (Single Accent: Blue #3B82F6 Only, Zero Green)
+export const PRIMARY_COLOR = '#3B82F6';
+export const ACCENT_COLOR = '#3B82F6';
+export const ACCENT_ORANGE = '#3B82F6';
 export const BG_PRIMARY = '#050505';
-export const BG_CARD = '#141414';
+export const BG_CARD = '#0E1424';
 export const BG_CARD_2 = '#1E1E1E';
 
 // Default member password

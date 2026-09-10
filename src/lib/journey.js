@@ -1,4 +1,4 @@
-﻿import { parseLocalDate, addMonths, formatDate, toISODateString } from './dates.js';
+import { parseLocalDate, addMonths, formatDate, toISODateString } from './dates.js';
 import { CHAMPION_LABEL } from '../config/gym.config.js';
 
 /**
@@ -25,35 +25,40 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
   const championDate = addMonths(startDate, 18);
   championDate.setHours(0, 0, 0, 0);
 
-  // Total calendar days in this specific 18-month journey (e.g. 548 days)
+  // Total days in an 18-month athletic journey (540 check-in days or calendar target)
   const totalDaysIn18Months = Math.max(1, Math.round((championDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
   
-  // Real elapsed calendar days from journey start date to today
-  const rawElapsed = Math.max(0, Math.round((today.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
-  
-  // Check if member completed today's check-in
-  const checkedInToday = Array.isArray(attendanceRecords) && attendanceRecords.some(a => toISODateString(a.check_in_date) === todayStr);
+  // Real check-in attendance records: progress strictly ties to actual check-ins
+  const uniqueAttendanceDates = new Set(
+    (Array.isArray(attendanceRecords) ? attendanceRecords : [])
+      .map(a => toISODateString(a.check_in_date))
+      .filter(Boolean)
+  );
 
-  // When member checks in today, today's day is marked completed visually
-  // If member joined today and has NOT checked in: 0 days completed, 0% progress (bar is empty)
-  // If member joined today and HAS checked in: 1 day completed, advances progress bar for that day
-  const daysCompleted = Math.min(totalDaysIn18Months, rawElapsed + (checkedInToday ? 1 : 0));
+  const checkedInToday = uniqueAttendanceDates.has(todayStr);
+
+  // Progress strictly relies on actual attendance check-in count (no auto-advancing by calendar without check-in)
+  const daysCompleted = Math.min(totalDaysIn18Months, uniqueAttendanceDates.size);
   const daysRemaining = Math.max(0, totalDaysIn18Months - daysCompleted);
+  const daysToChampion = daysRemaining;
   
-  // Progress percentage strictly based on real completed days
+  // Progress percentage strictly based on real completed check-in days
   const overallProgressPercent = Math.min(100, Math.max(0, Number(((daysCompleted / totalDaysIn18Months) * 100).toFixed(1))));
 
-  const daysToChampion = Math.max(0, totalDaysIn18Months - daysCompleted);
+  const bronzeTargetDays = 90;
+  const silverTargetDays = 180;
+  const goldTargetDays = 360;
+  const championTargetDays = totalDaysIn18Months;
 
   const bronzeDate = addMonths(startDate, 3);
   const silverDate = addMonths(startDate, 6);
   const goldDate = addMonths(startDate, 12);
 
   const badges = {
-    bronze: today.getTime() >= bronzeDate.getTime(),
-    silver: today.getTime() >= silverDate.getTime(),
-    gold: today.getTime() >= goldDate.getTime(),
-    champion: today.getTime() >= championDate.getTime()
+    bronze: daysCompleted >= bronzeTargetDays,
+    silver: daysCompleted >= silverTargetDays,
+    gold: daysCompleted >= goldTargetDays,
+    champion: daysCompleted >= championTargetDays
   };
 
   const months = [];
@@ -71,20 +76,28 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
     const monthName = periodStart.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
     const year = periodStart.getFullYear();
 
+    // 30 check-ins per athletic progression month
+    const monthRequiredDays = 30;
+    const monthStartThreshold = i * 30;
+    const monthEndThreshold = (i + 1) * 30;
+
     let status = 'upcoming';
     let fillPercent = 0;
 
-    if (today.getTime() >= periodEnd.getTime()) {
+    if (daysCompleted >= monthEndThreshold) {
       status = 'completed';
       fillPercent = 100;
-    } else if (today.getTime() >= periodStart.getTime() && today.getTime() < periodEnd.getTime()) {
+    } else if (daysCompleted > monthStartThreshold && daysCompleted < monthEndThreshold) {
       status = 'current';
       currentMonthIndex = i;
-      const periodTotalDays = Math.max(1, Math.round((periodEnd.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24)));
-      const rawPeriodDays = Math.max(0, Math.round((today.getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24)));
-      const periodDaysDone = rawPeriodDays + (checkedInToday ? 1 : 0);
-      fillPercent = Math.min(100, Math.max(0, Math.round((periodDaysDone / periodTotalDays) * 100)));
+      const progressInThisMonth = daysCompleted - monthStartThreshold;
+      fillPercent = Math.min(100, Math.max(0, Math.round((progressInThisMonth / monthRequiredDays) * 100)));
       currentMonthProgress = fillPercent;
+    } else if (daysCompleted === 0 && i === 0) {
+      status = 'current';
+      currentMonthIndex = 0;
+      fillPercent = 0;
+      currentMonthProgress = 0;
     } else {
       status = 'upcoming';
       fillPercent = 0;

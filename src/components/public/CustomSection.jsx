@@ -23,7 +23,7 @@ export default function CustomSection({ section }) {
       {/* Subtle ambient glow */}
       <div
         className="absolute top-1/2 -left-32 -translate-y-1/2 w-96 h-96 rounded-full pointer-events-none opacity-20 blur-3xl"
-        style={{ background: 'radial-gradient(circle, #3B7BFF 0%, transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, #3B82F6 0%, transparent 70%)' }}
       />
 
       <div className="max-w-6xl mx-auto">

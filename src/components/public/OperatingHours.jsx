@@ -64,7 +64,7 @@ export default function OperatingHours() {
     <section
       id="hours"
       style={{
-        backgroundColor: '#0A0A0A',
+        backgroundColor: '#040711',
         position: 'relative',
         padding: '5rem 1.25rem 6rem',
         overflow: 'hidden',
@@ -78,7 +78,7 @@ export default function OperatingHours() {
           right: '-4rem',
           width: '320px',
           height: '320px',
-          background: 'radial-gradient(circle, rgba(59, 123, 255, 0.22) 0%, rgba(37, 99, 235, 0.15) 45%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(59, 130, 246, 0.22) 0%, rgba(37, 99, 235, 0.15) 45%, transparent 70%)',
           filter: 'blur(60px)',
           pointerEvents: 'none',
         }}
@@ -101,7 +101,7 @@ export default function OperatingHours() {
             <span
               style={{
                 fontFamily: "'Barlow Condensed', sans-serif",
-                color: '#3B7BFF',
+                color: '#3B82F6',
                 letterSpacing: '0.04em',
                 fontSize: '22px',
                 fontWeight: 900,
@@ -111,19 +111,19 @@ export default function OperatingHours() {
               {gymName}
             </span>
             <span style={{ color: 'rgba(255, 255, 255, 0.2)', fontSize: '13px' }}>/</span>
-            <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.12em', color: '#888888', fontWeight: 600 }}>
+            <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.12em', color: '#8CA0BA', fontWeight: 600 }}>
               Schedule
             </span>
           </div>
 
-          {/* Live Realtime Pulse Dot — Blue #3B7BFF */}
+          {/* Live Realtime Pulse Dot — Blue #3B82F6 */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '0.45rem',
-              backgroundColor: 'rgba(59, 123, 255, 0.08)',
-              border: '1px solid rgba(59, 123, 255, 0.2)',
+              backgroundColor: 'rgba(59, 130, 246, 0.08)',
+              border: '1px solid rgba(59, 130, 246, 0.2)',
               padding: '4px 10px',
               borderRadius: '999px',
               backdropFilter: 'blur(10px)',
@@ -135,7 +135,7 @@ export default function OperatingHours() {
                   position: 'absolute',
                   inset: 0,
                   borderRadius: '50%',
-                  backgroundColor: '#3B7BFF',
+                  backgroundColor: '#3B82F6',
                   opacity: 0.75,
                   animation: 'ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite',
                 }}
@@ -147,12 +147,12 @@ export default function OperatingHours() {
                   borderRadius: '50%',
                   width: '8px',
                   height: '8px',
-                  backgroundColor: '#3B7BFF',
-                  boxShadow: '0 0 10px #3B7BFF',
+                  backgroundColor: '#3B82F6',
+                  boxShadow: '0 0 10px #3B82F6',
                 }}
               />
             </span>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#3B7BFF', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: '#3B82F6', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
               Live
             </span>
           </div>
@@ -174,7 +174,7 @@ export default function OperatingHours() {
           >
             OPERATING HOURS
           </h2>
-          <p style={{ fontSize: '13px', color: '#888888', margin: 0 }}>
+          <p style={{ fontSize: '13px', color: '#8CA0BA', margin: 0 }}>
             State of the art 24/7 VIP access &amp; daily staffed slots
           </p>
         </div>
@@ -185,10 +185,10 @@ export default function OperatingHours() {
         {/* Week Strip */}
         <div style={{ marginBottom: '1.75rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-            <span style={{ fontSize: '11px', color: '#777777', textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 600 }}>
+            <span style={{ fontSize: '11px', color: '#8CA0BA', textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 600 }}>
               Select Day
             </span>
-            <span style={{ fontSize: '11px', color: '#3B7BFF', fontWeight: 600, letterSpacing: '0.05em' }}>
+            <span style={{ fontSize: '11px', color: '#3B82F6', fontWeight: 600, letterSpacing: '0.05em' }}>
               THIS WEEK
             </span>
           </div>
@@ -205,11 +205,11 @@ export default function OperatingHours() {
                   onClick={() => setSelectedDay(idx)}
                   style={{
                     flex: 1,
-                    backgroundColor: isSelected ? '#3B7BFF' : 'rgba(255, 255, 255, 0.04)',
+                    backgroundColor: isSelected ? '#3B82F6' : 'rgba(255, 255, 255, 0.04)',
                     border: isSelected
-                      ? '1px solid #3B7BFF'
+                      ? '1px solid #3B82F6'
                       : isToday
-                      ? '1.5px solid rgba(59, 123, 255, 0.6)'
+                      ? '1.5px solid rgba(59, 130, 246, 0.6)'
                       : '1px solid rgba(255, 255, 255, 0.06)',
                     borderRadius: '12px',
                     padding: '0.45rem 0.1rem',
@@ -221,7 +221,7 @@ export default function OperatingHours() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '2px',
-                    boxShadow: isSelected ? '0 0 16px -2px rgba(59, 123, 255, 0.55)' : 'none',
+                    boxShadow: isSelected ? '0 0 16px -2px rgba(59, 130, 246, 0.55)' : 'none',
                     transition: 'all 0.15s',
                   }}
                 >
@@ -287,7 +287,7 @@ export default function OperatingHours() {
                     WEEKLY OFF
                   </span>
                 </div>
-                <div style={{ color: '#888888', fontSize: '12px', textDecoration: 'line-through' }}>
+                <div style={{ color: '#8CA0BA', fontSize: '12px', textDecoration: 'line-through' }}>
                   CLOSED / HOLIDAY
                 </div>
               </div>
@@ -314,9 +314,9 @@ export default function OperatingHours() {
               {morningEnabled && (
                 <div
                   style={{
-                    backgroundColor: '#141414',
-                    border: '1px solid rgba(255, 255, 255, 0.07)',
-                    borderLeft: '4px solid #3B7BFF',
+                    backgroundColor: '#0E1424',
+                    border: '1px solid rgba(59, 130, 246, 0.12)',
+                    borderLeft: '4px solid #3B82F6',
                     borderRadius: '16px',
                     padding: '1.15rem 1.25rem',
                     display: 'flex',
@@ -329,7 +329,7 @@ export default function OperatingHours() {
                       width: '46px',
                       height: '46px',
                       borderRadius: '12px',
-                      backgroundColor: 'rgba(59, 123, 255, 0.1)',
+                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -341,13 +341,13 @@ export default function OperatingHours() {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                      <span style={{ color: '#888888', fontSize: '10px', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                      <span style={{ color: '#8CA0BA', fontSize: '10px', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
                         MORNING SLOT
                       </span>
                       <span
                         style={{
                           backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                          color: '#888888',
+                          color: '#8CA0BA',
                           fontSize: '9px',
                           padding: '1px 6px',
                           borderRadius: '4px',
@@ -371,8 +371,8 @@ export default function OperatingHours() {
                   </div>
                   <div
                     style={{
-                      backgroundColor: 'rgba(59, 123, 255, 0.12)',
-                      border: '1px solid rgba(59, 123, 255, 0.3)',
+                      backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                      border: '1px solid rgba(59, 130, 246, 0.3)',
                       borderRadius: '999px',
                       padding: '4px 10px',
                       display: 'flex',
@@ -381,8 +381,8 @@ export default function OperatingHours() {
                       flexShrink: 0,
                     }}
                   >
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#3B7BFF' }} />
-                    <span style={{ color: '#3B7BFF', fontSize: '10px', fontWeight: 800, letterSpacing: '0.06em' }}>OPEN</span>
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                    <span style={{ color: '#3B82F6', fontSize: '10px', fontWeight: 800, letterSpacing: '0.06em' }}>OPEN</span>
                   </div>
                 </div>
               )}
@@ -391,9 +391,9 @@ export default function OperatingHours() {
               {eveningEnabled && (
                 <div
                   style={{
-                    backgroundColor: '#141414',
-                    border: '1px solid rgba(255, 255, 255, 0.07)',
-                    borderLeft: '4px solid #3B7BFF',
+                    backgroundColor: '#0E1424',
+                    border: '1px solid rgba(59, 130, 246, 0.12)',
+                    borderLeft: '4px solid #3B82F6',
                     borderRadius: '16px',
                     padding: '1.15rem 1.25rem',
                     display: 'flex',
@@ -406,7 +406,7 @@ export default function OperatingHours() {
                       width: '46px',
                       height: '46px',
                       borderRadius: '12px',
-                      backgroundColor: 'rgba(59, 123, 255, 0.1)',
+                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -418,13 +418,13 @@ export default function OperatingHours() {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                      <span style={{ color: '#888888', fontSize: '10px', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                      <span style={{ color: '#8CA0BA', fontSize: '10px', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
                         EVENING SLOT
                       </span>
                       <span
                         style={{
-                          backgroundColor: 'rgba(59, 123, 255, 0.15)',
-                          color: '#3B7BFF',
+                          backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                          color: '#3B82F6',
                           fontSize: '9px',
                           padding: '1px 6px',
                           borderRadius: '4px',
@@ -448,8 +448,8 @@ export default function OperatingHours() {
                   </div>
                   <div
                     style={{
-                      backgroundColor: 'rgba(59, 123, 255, 0.12)',
-                      border: '1px solid rgba(59, 123, 255, 0.3)',
+                      backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                      border: '1px solid rgba(59, 130, 246, 0.3)',
                       borderRadius: '999px',
                       padding: '4px 10px',
                       display: 'flex',
@@ -458,13 +458,14 @@ export default function OperatingHours() {
                       flexShrink: 0,
                     }}
                   >
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#3B7BFF' }} />
-                    <span style={{ color: '#3B7BFF', fontSize: '10px', fontWeight: 800, letterSpacing: '0.06em' }}>OPEN</span>
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                    <span style={{ color: '#3B82F6', fontSize: '10px', fontWeight: 800, letterSpacing: '0.06em' }}>OPEN</span>
                   </div>
                 </div>
               )}
 
-              {/* Sunday / Holiday Strip */}
+              {/* Sunday / Holiday Strip — only when Sunday is selected */}
+              {selectedDay === 6 && (
               <div
                 style={{
                   backgroundColor: 'rgba(239, 68, 68, 0.03)',
@@ -509,7 +510,7 @@ export default function OperatingHours() {
                       WEEKLY OFF
                     </span>
                   </div>
-                  <div style={{ color: '#777777', fontSize: '11.5px', textDecoration: 'line-through' }}>
+                  <div style={{ color: '#8CA0BA', fontSize: '11.5px', textDecoration: 'line-through' }}>
                     CLOSED / HOLIDAY
                   </div>
                 </div>
@@ -530,6 +531,7 @@ export default function OperatingHours() {
                   ✕
                 </div>
               </div>
+              )}
             </>
           )}
         </div>

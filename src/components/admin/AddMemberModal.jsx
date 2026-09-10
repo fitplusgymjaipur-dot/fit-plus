@@ -16,10 +16,12 @@ const PLAN_PRESETS = [
 ];
 
 export default function AddMemberModal({ initialData = null, onSuccess, onSelectMember, onClose }) {
+  const cleanInitialDigits = (initialData?.mobile || '').replace(/\D/g, '').slice(-10);
   const [fullName, setFullName] = useState(initialData?.name || '');
-  const [email, setEmail] = useState('');
-  const [mobile, setMobile] = useState(initialData?.mobile || '');
-  const [password, setPassword] = useState(DEFAULT_MEMBER_PASSWORD || 'gym2024');
+  const [mobile, setMobile] = useState(cleanInitialDigits);
+  const [username, setUsername] = useState(cleanInitialDigits ? `m${cleanInitialDigits}` : '');
+  const [usernameEdited, setUsernameEdited] = useState(false);
+  const [password, setPassword] = useState('');
 
   // Profile Photo State
   const [avatarPreview, setAvatarPreview] = useState(null);
@@ -75,6 +77,19 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
     setFullName(e.target.value);
   };
 
+  const handleMobileChange = (e) => {
+    const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+    setMobile(digits);
+    if (!usernameEdited) {
+      setUsername(digits ? `m${digits}` : '');
+    }
+  };
+
+  const handleUsernameChange = (e) => {
+    setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''));
+    setUsernameEdited(true);
+  };
+
   const handlePhotoSelect = async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -98,6 +113,12 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
     setError('');
     setSubmitting(true);
 
+    if (!mobile || mobile.length < 10) {
+      setError('A valid 10-digit mobile number is required.');
+      setSubmitting(false);
+      return;
+    }
+
     if (disc > orig) {
       setError(`Discount (${formatCurrency(disc)}) cannot be greater than the original price (${formatCurrency(orig)}).`);
       setSubmitting(false);
@@ -119,6 +140,10 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       canonicalPaymentStatus = 'pending';
     }
 
+    const finalMobile = `+91${mobile}`;
+    const finalUsername = (username || `m${mobile}`).trim();
+    const finalPassword = password.trim() || 'gym2024';
+
     try {
       // 1. If photo was selected, upload it to Supabase Storage first
       let uploadedAvatarUrl = null;
@@ -130,7 +155,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
             body: JSON.stringify({
               fileData: avatarDataUrl,
               folder: 'member-avatars',
-              fileName: `${mobile || 'member'}-${Date.now()}.jpg`,
+              fileName: `${finalMobile || 'member'}-${Date.now()}.jpg`,
               contentType: 'image/jpeg'
             })
           });
@@ -146,9 +171,9 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       // 2. Atomically create member profile, membership, invoice, and payment
       const result = await GymStore.addMember({
         fullName,
-        email: email.trim(),
-        mobile,
-        password,
+        mobile: finalMobile,
+        username: finalUsername,
+        password: finalPassword,
         planName: selectedPlan,
         originalAmount: orig,
         discountAmount: disc,
@@ -267,8 +292,8 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                 />
               </div>
 
-              {/* Member Identity */}
-              <div className="form-section-title mt-3">2. Member Identity</div>
+              {/* Member Identity & Portal Credentials */}
+              <div className="form-section-title mt-3">2. Member Identity & Portal Login</div>
 
               <div className="form-group">
                 <label>Full Name *</label>
@@ -282,33 +307,47 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
               </div>
 
               <div className="form-group">
-                <label>Mobile Number * (+91 Normalized)</label>
-                <input
-                  type="tel"
-                  placeholder="e.g. 9876543210"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  required
-                />
+                <label>Mobile Number (10 Digits) *</label>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <span style={{ padding: '0 10px', height: '42px', display: 'flex', alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.2)', borderRight: 'none', borderRadius: '8px 0 0 8px', color: '#60A5FA', fontSize: '13px', fontWeight: 700 }}>
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    placeholder="9876543210"
+                    maxLength={10}
+                    value={mobile}
+                    onChange={handleMobileChange}
+                    style={{ borderRadius: '0 8px 8px 0', width: '100%' }}
+                    required
+                  />
+                </div>
               </div>
 
               <div className="form-group">
-                <label>Email Address (Optional)</label>
-                <input
-                  type="email"
-                  placeholder="e.g. member@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+                <label>Member Portal Username * (Used by member to login)</label>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <span style={{ padding: '0 10px', height: '42px', display: 'flex', alignItems: 'center', backgroundColor: 'rgba(59, 130, 246, 0.1)', border: '1px solid rgba(59, 130, 246, 0.2)', borderRight: 'none', borderRadius: '8px 0 0 8px', color: '#60A5FA', fontSize: '13px', fontWeight: 700 }}>
+                    @
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="e.g. m9876543210 or rohit"
+                    value={username}
+                    onChange={handleUsernameChange}
+                    style={{ borderRadius: '0 8px 8px 0', width: '100%' }}
+                    required
+                  />
+                </div>
               </div>
 
               <div className="form-group">
-                <label>Initial Login Password *</label>
+                <label>Member Portal Password (Optional, default: gym2024)</label>
                 <input
                   type="text"
+                  placeholder="Enter custom password or leave blank for gym2024"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  required
                 />
               </div>
 
@@ -570,8 +609,32 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                   </div>
                 </div>
 
-                {/* Success Actions: SEND TO WHATSAPP · CALL MEMBER · VIEW MEMBER · CLOSE */}
-                <div className="success-actions-grid mt-4">
+                {/* Member Portal Login Credentials Card */}
+                <div style={{
+                  backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                  border: '1px solid rgba(59, 130, 246, 0.3)',
+                  borderRadius: '12px',
+                  padding: '12px 14px',
+                  margin: '14px 0',
+                  textAlign: 'left',
+                }}>
+                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#60A5FA', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
+                    MEMBER PORTAL LOGIN CREDENTIALS
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <div>
+                      <span style={{ fontSize: '10px', color: '#8CA0BA', display: 'block' }}>Username</span>
+                      <strong style={{ fontSize: '13px', color: '#ffffff', fontFamily: 'monospace' }}>@{memberProfile.username}</strong>
+                    </div>
+                    <div>
+                      <span style={{ fontSize: '10px', color: '#8CA0BA', display: 'block' }}>Password</span>
+                      <strong style={{ fontSize: '13px', color: '#ffffff', fontFamily: 'monospace' }}>{password.trim() || 'gym2024'}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Success Actions: 2x2 Balanced Grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px', marginTop: '16px' }}>
                   <a
                     href={buildWelcomeWhatsAppUrl({
                       memberName: memberProfile.full_name,
@@ -590,15 +653,17 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-primary"
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', fontSize: '12px' }}
                   >
-                    <MessageCircle size={16} /> SEND TO WHATSAPP
+                    <MessageCircle size={15} /> WhatsApp
                   </a>
 
                   <a
                     href={`tel:${memberProfile.mobile}`}
                     className="btn-ghost"
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', fontSize: '12px' }}
                   >
-                    <Phone size={16} /> CALL MEMBER
+                    <Phone size={15} /> Call
                   </a>
 
                   <button
@@ -608,8 +673,9 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                       onClose();
                       if (onSelectMember) onSelectMember(memberProfile);
                     }}
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', fontSize: '12px' }}
                   >
-                    <Eye size={16} /> VIEW MEMBER
+                    <Eye size={15} /> View Dossier
                   </button>
 
                   <button
@@ -619,8 +685,9 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                       if (onSuccess) onSuccess(createdResult);
                       onClose();
                     }}
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', fontSize: '12px' }}
                   >
-                    CLOSE & REFRESH
+                    Done & Close
                   </button>
                 </div>
               </div>

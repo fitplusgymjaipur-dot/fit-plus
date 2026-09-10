@@ -19,15 +19,11 @@ export default function MemberLogin({ onLoginSuccess, navigate }) {
     return unsub;
   }, []);
 
-  // Protect route: If already authenticated, redirect away immediately
+  // Protect route: If already authenticated as member, redirect to dashboard
   useEffect(() => {
-    const session = AuthService.getSession();
-    if (session) {
-      if (session.role === 'admin') {
-        navigate('admin', true);
-      } else if (session.role === 'member') {
-        navigate('dashboard', true);
-      }
+    const session = AuthService.getMemberSession();
+    if (session && session.role === 'member') {
+      navigate('dashboard', true);
     }
   }, [navigate]);
 
@@ -111,9 +107,9 @@ export default function MemberLogin({ onLoginSuccess, navigate }) {
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
                 disabled={loading}
-                style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: '#3B7BFF' }}
+                style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: '#3B82F6' }}
               />
-              <label htmlFor="rememberMeMember" style={{ cursor: 'pointer', fontSize: '13px', color: '#888888', fontWeight: 500, margin: 0 }}>
+              <label htmlFor="rememberMeMember" style={{ cursor: 'pointer', fontSize: '13px', color: '#8CA0BA', fontWeight: 500, margin: 0 }}>
                 Remember Me on this device
               </label>
             </div>

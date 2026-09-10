@@ -52,12 +52,15 @@ export default function AdminMessageModal({ member, onClose }) {
     setWebsiteSent(true);
   };
 
-  const handleSendToWhatsApp = () => {
-    // Also auto-dispatch to website splash so both channels are synchronized
-    handleSendToWebsite();
+  const handleSendOnlyWhatsApp = () => {
     const cleanPhone = cleanPhoneForWhatsApp(member.mobile);
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageText)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSendToBoth = () => {
+    handleSendToWebsite();
+    handleSendOnlyWhatsApp();
   };
 
   return (
@@ -172,33 +175,40 @@ export default function AdminMessageModal({ member, onClose }) {
           </div>
         )}
 
-        {/* Dual Actions: Send to WhatsApp & Send to Website */}
+        {/* 3 Explicit Action Buttons: Send to Member Panel, Send on WhatsApp, Send to Both */}
         <div className="flex flex-col gap-2 pt-2 border-t border-border-color">
-          <div className="grid grid-cols-2 gap-2">
-            <a
-              href={`https://wa.me/${cleanPhoneForWhatsApp(member.mobile)}?text=${encodeURIComponent(messageText)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-primary flex items-center justify-center gap-2 text-sm"
-              onClick={() => handleSendToWebsite()}
-              title="Open WhatsApp with message pre-filled"
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button
+              type="button"
+              className="btn-ghost flex items-center justify-center gap-1.5 text-xs font-bold"
+              onClick={handleSendToWebsite}
+              title="Show announcement on member panel"
             >
-              <MessageCircle size={16} /> SEND TO WHATSAPP
-            </a>
+              <Globe size={14} /> Send to Member Panel
+            </button>
 
             <button
               type="button"
-              className="btn-ghost flex items-center justify-center gap-2 text-sm"
-              onClick={handleSendToWebsite}
-              title="Show announcement on member website"
+              className="btn-ghost flex items-center justify-center gap-1.5 text-xs font-bold text-green border-green/30"
+              onClick={handleSendOnlyWhatsApp}
+              title="Send on WhatsApp"
             >
-              <Globe size={16} /> SEND / SHOW ON WEBSITE
+              <MessageCircle size={14} /> Send on WhatsApp
+            </button>
+
+            <button
+              type="button"
+              className="btn-primary flex items-center justify-center gap-1.5 text-xs font-bold"
+              onClick={handleSendToBoth}
+              title="Send to both Member Panel and WhatsApp"
+            >
+              <Send size={14} /> Send to Both
             </button>
           </div>
 
           <button
             type="button"
-            className="btn-ghost w-full text-xs text-muted"
+            className="btn-ghost w-full text-xs text-muted mt-1"
             onClick={onClose}
           >
             Close / Cancel

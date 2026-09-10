@@ -116,6 +116,17 @@ const INITIAL_DATA = {
       role: 'admin',
       is_active: true,
       created_at: new Date().toISOString()
+    },
+    {
+      id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      full_name: 'Rohit kumar',
+      mobile: '+919257467854',
+      username: 'm9257467854',
+      role: 'member',
+      is_active: true,
+      password: '',
+      gender: 'male',
+      created_at: new Date(Date.now() - 10 * 86400000).toISOString()
     }
   ],
   plans: [
@@ -176,9 +187,74 @@ const INITIAL_DATA = {
       display_order: 4
     }
   ],
-  memberships: [],
-  attendance: [],
-  invoices: [],
+  memberships: [
+    {
+      id: 'mem-rohit-001',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      plan_id: 'plan-1',
+      plan_name: '1 MONTH',
+      start_date: new Date(Date.now() - 10 * 86400000).toISOString().split('T')[0],
+      end_date: new Date(Date.now() + 20 * 86400000).toISOString().split('T')[0],
+      status: 'active',
+      is_active: true,
+      amount: 1000,
+      payment_status: 'paid',
+      created_at: new Date(Date.now() - 10 * 86400000).toISOString()
+    }
+  ],
+  attendance: [
+    {
+      id: 'att-1',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      date: new Date(Date.now() - 4 * 86400000).toISOString().split('T')[0],
+      check_in_time: '07:30',
+      created_at: new Date(Date.now() - 4 * 86400000).toISOString()
+    },
+    {
+      id: 'att-2',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      date: new Date(Date.now() - 3 * 86400000).toISOString().split('T')[0],
+      check_in_time: '07:45',
+      created_at: new Date(Date.now() - 3 * 86400000).toISOString()
+    },
+    {
+      id: 'att-3',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      date: new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0],
+      check_in_time: '08:00',
+      created_at: new Date(Date.now() - 2 * 86400000).toISOString()
+    },
+    {
+      id: 'att-4',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      date: new Date(Date.now() - 1 * 86400000).toISOString().split('T')[0],
+      check_in_time: '07:15',
+      created_at: new Date(Date.now() - 1 * 86400000).toISOString()
+    },
+    {
+      id: 'att-5',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      date: new Date().toISOString().split('T')[0],
+      check_in_time: '07:30',
+      created_at: new Date().toISOString()
+    }
+  ],
+  invoices: [
+    {
+      id: 'inv-rohit-001',
+      invoice_number: 'INV-2026-0001',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      membership_id: 'mem-rohit-001',
+      plan_name: '1 MONTH',
+      total_amount: 1000,
+      paid_amount: 1000,
+      pending_amount: 0,
+      status: 'paid',
+      payment_status: 'paid',
+      payment_method: 'Cash',
+      created_at: new Date(Date.now() - 10 * 86400000).toISOString()
+    }
+  ],
   payments: [],
   enquiries: [],
   milestones_celebrated: {},
@@ -218,7 +294,24 @@ const INITIAL_DATA = {
     }
   },
   homepage_sections: [],
-  notifications: [],
+  notifications: [
+    {
+      id: 'notif-welcome-01',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      title: 'Welcome to Fit Plus!',
+      message: 'Your active membership is confirmed. Check in daily on floor entry to maintain your streak!',
+      type: 'info',
+      created_at: new Date().toISOString()
+    },
+    {
+      id: 'notif-schedule-02',
+      user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
+      title: 'Workout Schedule Notice',
+      message: 'Morning slots: 6:00 AM – 10:00 AM. Evening slots: 5:30 PM – 10:30 PM. Certified coaches on floor.',
+      type: 'success',
+      created_at: new Date().toISOString()
+    }
+  ],
   member_splashes: [],
   invoice_counter: 1
 };
@@ -335,7 +428,9 @@ export const GymStore = {
   async fetchMemberData(userId) {
     if (!isBrowser || typeof fetch === 'undefined' || !userId) return null;
     try {
-      const curSession = typeof sessionStorage !== 'undefined' ? JSON.parse(sessionStorage.getItem('fitplus_auth_session') || '{}') : null;
+      const curSession = typeof sessionStorage !== 'undefined' 
+        ? JSON.parse(sessionStorage.getItem('fitplus_member_session') || sessionStorage.getItem('fitplus_auth_session') || '{}') 
+        : null;
       const headers = {};
       if (curSession?.token) {
         headers['Authorization'] = `Bearer ${curSession.token}`;
@@ -1159,6 +1254,10 @@ export const GymStore = {
       }).then(async (res) => {
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.success) {
+          if (res.status === 404) {
+            // Local / preview mode: Keep local optimistic record
+            return syncData;
+          }
           // Rollback local optimistic insert on server rejection
           const curData = getLocalData();
           curData.profiles = curData.profiles.filter(p => p.id !== newProfile.id);

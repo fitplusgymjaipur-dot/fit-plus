@@ -50,7 +50,17 @@ const NAV_ITEMS = [
 ];
 
 export default function AdminLayout({ navigate }) {
-  const [activeTab, setActiveTab] = useState('Dashboard');
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('tab');
+      if (t) {
+        const matched = NAV_ITEMS.find(n => n.id.toLowerCase() === t.toLowerCase() || n.label.toLowerCase() === t.toLowerCase());
+        if (matched) return matched.id;
+      }
+    } catch {}
+    return 'Dashboard';
+  });
   const [memberFilter, setMemberFilter] = useState('ALL');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [dataVersion, setDataVersion] = useState(0);
@@ -157,21 +167,6 @@ export default function AdminLayout({ navigate }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ fontSize: '15px', fontWeight: 900, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '-0.01em' }}>
               FIT <span style={{ color: '#3B82F6' }}>PLUS</span>
-            </span>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '2px 6px',
-                borderRadius: '4px',
-                fontSize: '10px',
-                fontWeight: 700,
-                backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                color: '#60A5FA',
-                border: '1px solid rgba(59, 130, 246, 0.25)',
-              }}
-            >
-              PRO
             </span>
           </div>
           <p style={{ fontSize: '10px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>

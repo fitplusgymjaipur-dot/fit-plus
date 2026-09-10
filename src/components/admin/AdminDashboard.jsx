@@ -39,8 +39,11 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
     return Number(mem?.balance_amount || 0) > 0;
   });
 
-  // Filtered recent members
+  // Filtered recent members (default to members added in the last 7 days)
   const filteredRecentMembers = React.useMemo(() => {
+    const now = new Date();
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    
     let list = members;
     if (activeFilter === 'ACTIVE') {
       list = members.filter(m => {
@@ -56,6 +59,13 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
       });
     } else if (activeFilter === 'PENDING') {
       list = pendingMembers;
+    } else {
+      // Default ALL: Members added in the last 7 days (with fallback to latest members if none in 7 days)
+      const last7Days = members.filter(m => {
+        const join = new Date(m.created_at || m.join_date || 0);
+        return join >= sevenDaysAgo;
+      });
+      list = last7Days.length > 0 ? last7Days : members.slice().sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     }
     return list.slice(0, 10);
   }, [members, activeFilter, pendingMembers]);
@@ -319,8 +329,19 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
           ))}
         </div>
 
-        {/* Stacked Member Cards matching screenshot */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {/* Recent Member Cards with Smooth Horizontal Scroll */}
+        <div style={{
+          display: 'flex',
+          flexDirection: 'row',
+          gap: '12px',
+          overflowX: 'auto',
+          touchAction: 'pan-x',
+          WebkitOverflowScrolling: 'touch',
+          scrollSnapType: 'x mandatory',
+          paddingBottom: '8px',
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none',
+        }}>
           {filteredRecentMembers.map((m, idx) => {
             const mem = GymStore.getCurrentMembershipForUser(m.id);
             const days = mem ? getDaysRemaining(mem.end_date) : 0;
@@ -340,14 +361,18 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
               <article
                 key={m.id}
                 style={{
+                  minWidth: '275px',
+                  maxWidth: '310px',
+                  flex: '0 0 auto',
+                  scrollSnapAlign: 'start',
                   backgroundColor: '#0E1424',
-                  border: '1px solid rgba(59, 130, 246, 0.12)',
-                  borderRadius: '14px',
+                  border: '1px solid rgba(59, 130, 246, 0.15)',
+                  borderRadius: '16px',
                   padding: '14px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '10px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.35)',
                 }}
               >
                 {/* Member Header */}

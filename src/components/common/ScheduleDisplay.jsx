@@ -41,8 +41,8 @@ export default function ScheduleDisplay() {
 
   return (
     <div style={{
-      background: 'rgba(59, 123, 255, 0.05)',
-      border: '1px solid rgba(59, 123, 255, 0.1)',
+      background: 'rgba(59, 130, 246, 0.05)',
+      border: '1px solid rgba(59, 130, 246, 0.1)',
       borderRadius: '12px',
       padding: '1rem',
       marginBottom: '1.5rem',

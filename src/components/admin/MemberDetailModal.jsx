@@ -1,16 +1,30 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Phone, MessageCircle, Calendar, ReceiptText, Activity, RefreshCw, CreditCard, Camera, Image, Loader2, User } from 'lucide-react';
+import {
+  X, Phone, MessageCircle, Calendar, ReceiptText, Activity, RefreshCw,
+  CreditCard, Camera, Image, Loader2, User, Send, Globe, CheckCircle2,
+  AlertTriangle, Clock, Flame
+} from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { calculateStreak } from '../../lib/streak.js';
-import { buildGeneralWhatsAppUrl } from '../../lib/whatsapp.js';
+import { cleanPhoneForWhatsApp, cleanPhoneForTel } from '../../lib/phone.js';
 import InvoiceModal from '../modals/InvoiceModal.jsx';
 import ProfilePhotoViewerModal from '../common/ProfilePhotoViewerModal.jsx';
 import { compressAndResizeImage } from '../../lib/image.js';
 
+const TEMPLATES = [
+  { id: 'welcome', label: 'Welcome', icon: '👋' },
+  { id: 'invoice', label: 'Invoice', icon: '📄' },
+  { id: 'payment', label: 'Payment Pending', icon: '💳' },
+  { id: '3days', label: '3-Day Expiry', icon: '⏳' },
+  { id: '7days', label: '7-Day Expiry', icon: '📅' },
+  { id: 'expired', label: 'Expired (Streak)', icon: '🔥' },
+  { id: 'custom', label: 'Custom', icon: '✏️' },
+];
+
 export default function MemberDetailModal({ member, onRenewClick, onClose }) {
-  const [activeTab, setActiveTab] = useState('overview'); // overview, history, attendance, invoices, payments
+  const [activeTab, setActiveTab] = useState('overview'); // overview, history, payments, attendance, invoices
   const [selectedInvoice, setSelectedInvoice] = useState(null);
 
   // Profile Photo State
@@ -20,6 +34,12 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
   const [photoError, setPhotoError] = useState('');
   const galleryInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+
+  // In-App Message Composer State
+  const [showMessageComposer, setShowMessageComposer] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState('welcome');
+  const [composerText, setComposerText] = useState('');
+  const [portalSentAlert, setPortalSentAlert] = useState(false);
 
   useEffect(() => {
     setCurrentAvatarUrl(member?.avatar_url || null);
@@ -47,6 +67,78 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
   const daysRemaining = currentMembership ? getDaysRemaining(currentMembership.end_date) : 0;
   const status = currentMembership ? getMembershipStatus(currentMembership.end_date) : 'none';
 
+  // Template text generator
+  const getTemplateText = (templateId) => {
+    const plan = currentMembership?.plan_name_snapshot || 'Membership';
+    const bal = formatCurrency(currentMembership?.balance_amount || 0);
+    const fin = formatCurrency(currentMembership?.final_amount || currentMembership?.amount_snapshot || 0);
+    const expDate = currentMembership?.end_date ? formatDate(currentMembership.end_date) : 'soon';
+    const invNo = userInvoices[0]?.invoice_number || 'FP-INV';
+    const streakCount = streak.currentStreak || streak.longestStreak || 0;
+
+    switch (templateId) {
+      case 'welcome':
+        return `Hi ${member.full_name}, welcome to Fit Plus Gym! Your ${plan} membership is officially active. Start building your athletic streak today!`;
+      case 'invoice':
+        return `Hi ${member.full_name}, your invoice #${invNo} for ${plan} (Final Amount: ${fin}, Balance: ${bal}) is ready at Fit Plus Gym.`;
+      case 'payment':
+        return `Hi ${member.full_name}, this is a reminder regarding your pending balance of ${bal} for your ${plan} membership at Fit Plus Gym. Please clear the balance at your earliest convenience.`;
+      case '3days':
+        return `Hey ${member.username}, your Fit Plus membership expires in 3 days on ${expDate}. Renew it to continue your fitness journey and progress without interruption.`;
+      case '7days':
+        return `Hey ${member.username}, your Fit Plus membership expires in 7 days on ${expDate}. Renew it to keep your momentum going and maintain your workout routine.`;
+      case 'expired':
+        return `Hey ${member.username}, your Fit Plus membership expired on ${expDate}. Don't break your ${streakCount}-day streak! Come back and continue training like a champion.`;
+      case 'custom':
+      default:
+        return `Hi ${member.full_name}, this is Fit Plus Gym. We hope your workout journey is going strong!`;
+    }
+  };
+
+  // Initialize composer text when opening composer or changing template
+  const handleSelectTemplate = (templateId) => {
+    setSelectedTemplate(templateId);
+    setComposerText(getTemplateText(templateId));
+  };
+
+  const handleToggleComposer = () => {
+    const nextState = !showMessageComposer;
+    setShowMessageComposer(nextState);
+    if (nextState && !composerText) {
+      setComposerText(getTemplateText(selectedTemplate));
+    }
+  };
+
+  // Send Actions
+  const handleSendWhatsApp = () => {
+    const textToSend = composerText || getTemplateText(selectedTemplate);
+    // Dual dispatch: Also auto-sync to Member Portal
+    GymStore.sendMemberSplashMessage({
+      userId: member.id,
+      type: selectedTemplate.includes('expir') ? 'expiry' : selectedTemplate === 'payment' ? 'payment' : 'owner_message',
+      title: 'Notice from Fit Plus Gym',
+      message: textToSend
+    });
+    setPortalSentAlert(true);
+    setTimeout(() => setPortalSentAlert(false), 4000);
+
+    const cleanPhone = cleanPhoneForWhatsApp(member.mobile);
+    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(textToSend)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSendToPortal = () => {
+    const textToSend = composerText || getTemplateText(selectedTemplate);
+    GymStore.sendMemberSplashMessage({
+      userId: member.id,
+      type: selectedTemplate.includes('expir') ? 'expiry' : selectedTemplate === 'payment' ? 'payment' : 'owner_message',
+      title: 'Notice from Fit Plus Gym',
+      message: textToSend
+    });
+    setPortalSentAlert(true);
+    setTimeout(() => setPortalSentAlert(false), 4000);
+  };
+
   const handlePhotoChange = async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -71,8 +163,6 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
       }
 
       const newUrl = uploadJson.url;
-
-      // Update Supabase and local GymStore atomically
       await GymStore.updateMemberProfile(member.id, { avatar_url: newUrl });
       setCurrentAvatarUrl(newUrl);
     } catch (err) {
@@ -86,19 +176,20 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-card modal-card-xl" onClick={(e) => e.stopPropagation()}>
+        {/* Header with Member Identity */}
         <div className="modal-detail-head">
-          <div className="detail-member-identity flex items-start gap-3">
-            <div className="relative group">
-              <div 
+          <div className="detail-member-identity flex items-start gap-3" style={{ width: '100%' }}>
+            <div className="relative group flex-shrink-0">
+              <div
                 className={`avatar-circle-lg ${currentAvatarUrl ? 'cursor-pointer hover:ring-2 hover:ring-primary transition-all overflow-hidden' : ''}`}
                 onClick={() => currentAvatarUrl && setShowPhotoViewer(true)}
-                title={currentAvatarUrl ? "Click to view full photo" : "No photo uploaded"}
+                title={currentAvatarUrl ? 'Click to view full photo' : 'No photo uploaded'}
               >
                 {currentAvatarUrl ? (
-                  <img 
-                    src={currentAvatarUrl} 
-                    alt={member.full_name} 
-                    className="w-full h-full object-cover" 
+                  <img
+                    src={currentAvatarUrl}
+                    alt={member.full_name}
+                    className="w-full h-full object-cover"
                     onError={(e) => { e.target.style.display = 'none'; }}
                   />
                 ) : (
@@ -112,12 +203,24 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
               )}
             </div>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="modal-title mb-0">{member.full_name}</h2>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="modal-title mb-0" style={{ fontSize: '1.25rem', fontWeight: 800 }}>
+                  {member.full_name}
+                </h2>
+                <button
+                  type="button"
+                  className="modal-close-btn"
+                  onClick={onClose}
+                  title="Close (X)"
+                  aria-label="Close Modal"
+                >
+                  <X size={22} />
+                </button>
               </div>
-              <div className="detail-meta-line">
-                <span>@{member.username}</span> · <span>{member.mobile}</span> ·{' '}
+
+              <div className="detail-meta-line mt-1 text-xs">
+                <span className="font-mono text-primary">@{member.username}</span> · <span>{member.mobile}</span> ·{' '}
                 <span className="text-muted">Joined {formatDate(member.created_at)}</span>
               </div>
 
@@ -145,7 +248,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
                   disabled={uploadingPhoto}
                   title="Upload / Change Photo from Gallery"
                 >
-                  <Image size={13} /> {currentAvatarUrl ? 'Change Photo' : 'Add Photo'}
+                  <Image size={13} /> {currentAvatarUrl ? 'Change' : 'Add Photo'}
                 </button>
                 <button
                   type="button"
@@ -166,51 +269,147 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
                   </button>
                 )}
               </div>
-              {photoError && <p className="text-xs text-red-500 mt-1">{photoError}</p>}
+              {photoError && <p className="text-xs text-red mt-1">{photoError}</p>}
             </div>
           </div>
-
-          <div className="modal-header-actions">
-            <a
-              href={`tel:${member.mobile}`}
-              className="btn-ghost-sm"
-              title="Call Member"
-            >
-              <Phone size={14} /> Call
-            </a>
-            <a
-              href={`https://wa.me/${member.mobile.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${member.full_name}, this is Fit Plus Gym.`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-ghost-sm text-green flex items-center gap-1"
-              onClick={() => {
-                GymStore.sendMemberSplashMessage({
-                  userId: member.id,
-                  type: 'owner_message',
-                  title: 'Message from Fit Plus Gym',
-                  message: `Hi ${member.full_name}, this is Fit Plus Gym. We hope your training is going strong!`
-                });
-              }}
-              title="SEND TO WHATSAPP"
-            >
-              <MessageCircle size={14} /> SEND TO WHATSAPP
-            </a>
-            <button
-              className="btn-primary-sm"
-              onClick={() => { onClose(); onRenewClick(member); }}
-            >
-              <RefreshCw size={14} /> Renew Plan
-            </button>
-            <button
-              className="modal-close-btn ml-2"
-              onClick={onClose}
-              title="Close (X)"
-              aria-label="Close Modal"
-            >
-              <X size={22} />
-            </button>
-          </div>
         </div>
+
+        {/* 2x2 Quick Action Grid */}
+        <div className="member-quick-actions-grid">
+          <button
+            type="button"
+            className="quick-action-btn quick-action-renew"
+            onClick={() => { onClose(); onRenewClick(member); }}
+          >
+            <RefreshCw size={17} />
+            <span>Renew Plan</span>
+          </button>
+
+          <button
+            type="button"
+            className={`quick-action-btn quick-action-message ${showMessageComposer ? 'active' : ''}`}
+            onClick={handleToggleComposer}
+          >
+            <MessageCircle size={17} />
+            <span>{showMessageComposer ? 'Hide Message' : 'Message'}</span>
+          </button>
+
+          <a
+            href={`tel:${cleanPhoneForTel(member.mobile)}`}
+            className="quick-action-btn quick-action-call"
+            title="Call Member"
+          >
+            <Phone size={17} />
+            <span>Call</span>
+          </a>
+
+          <button
+            type="button"
+            className="quick-action-btn quick-action-invoice"
+            onClick={() => {
+              if (userInvoices && userInvoices.length > 0) {
+                setSelectedInvoice(userInvoices[0]);
+              } else {
+                alert('No invoices on file for this member.');
+              }
+            }}
+          >
+            <ReceiptText size={17} />
+            <span>Latest Invoice</span>
+          </button>
+        </div>
+
+        {/* Expandable In-App Message Composer */}
+        {showMessageComposer && (
+          <div className="message-composer-card animate-rise-1">
+            <div className="flex items-center justify-between mb-2">
+              <span className="eyebrow" style={{ color: '#3B82F6', margin: 0 }}>
+                MESSAGE COMPOSER · {member.full_name}
+              </span>
+              <span className="text-xs text-muted">Dual-dispatch: WhatsApp + Member Portal</span>
+            </div>
+
+            {/* Template Selector Chips */}
+            <div className="composer-template-chips">
+              {TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  className={`composer-template-chip ${selectedTemplate === tpl.id ? 'active' : ''}`}
+                  onClick={() => handleSelectTemplate(tpl.id)}
+                >
+                  <span style={{ marginRight: '4px' }}>{tpl.icon}</span>
+                  {tpl.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Editable Textarea (min 120px, dark styling) */}
+            <textarea
+              className="composer-textarea"
+              rows={4}
+              placeholder={`Write message to ${member.full_name}...`}
+              value={composerText}
+              onChange={(e) => setComposerText(e.target.value)}
+            />
+
+            {/* Confirmation Banner */}
+            {portalSentAlert && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 14px',
+                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                  border: '1px solid rgba(16, 185, 129, 0.4)',
+                  borderRadius: '10px',
+                  color: '#10B981',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  marginBottom: '12px',
+                }}
+              >
+                <CheckCircle2 size={16} />
+                <span>Message active on Member Portal notifications & splash!</span>
+              </div>
+            )}
+
+            {/* Dual Actions: Send on WhatsApp & Send to Member Portal */}
+            <div className="composer-actions-row">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSendWhatsApp}
+                style={{
+                  backgroundColor: '#10B981',
+                  borderColor: '#10B981',
+                  gap: '6px',
+                  fontSize: '13px',
+                  minHeight: '44px',
+                }}
+              >
+                <MessageCircle size={16} />
+                <span>Send on WhatsApp</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSendToPortal}
+                style={{
+                  backgroundColor: '#3B82F6',
+                  gap: '6px',
+                  fontSize: '13px',
+                  minHeight: '44px',
+                }}
+              >
+                <Globe size={16} />
+                <span>Send to Member Portal</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Tab Navigation */}
         <div className="detail-tabs-bar">
@@ -333,151 +532,189 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
           </div>
         )}
 
-        {/* Tab 2: Membership History */}
+        {/* Tab 2: Membership History (Responsive Mobile Cards) */}
         {activeTab === 'history' && (
           <div className="detail-tab-content">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>PLAN</th>
-                  <th>ORIGINAL</th>
-                  <th>DISCOUNT</th>
-                  <th>FINAL</th>
-                  <th>PAID / BALANCE</th>
-                  <th>VALIDITY</th>
-                  <th>PAYMENT</th>
-                  <th>MEMBERSHIP</th>
-                </tr>
-              </thead>
-              <tbody>
-                {membershipHistory.map((m) => (
-                  <tr key={m.id}>
-                    <td><strong>{m.plan_name_snapshot}</strong></td>
-                    <td className="font-mono text-muted">{formatCurrency(m.original_amount || m.final_amount || m.amount_snapshot)}</td>
-                    <td className="font-mono text-green">{Number(m.discount_amount) > 0 ? `- ${formatCurrency(m.discount_amount)}` : '₹0'}</td>
-                    <td className="font-mono font-bold">{formatCurrency(m.final_amount || m.amount_snapshot)}</td>
-                    <td>
-                      <span className="text-green font-mono font-bold block">
-                        Paid: {formatCurrency(m.paid_amount ?? (m.final_amount || m.amount_snapshot))}
-                      </span>
-                      {Number(m.balance_amount) > 0 ? (
-                        <span className="text-orange font-mono text-xs block">
-                          Bal: {formatCurrency(m.balance_amount)}
+            <div className="detail-cards-stack">
+              {membershipHistory.length > 0 ? (
+                membershipHistory.map((m) => {
+                  const memStatus = getMembershipStatus(m.end_date);
+                  return (
+                    <div key={m.id} className="responsive-record-card">
+                      <div className="record-card-head">
+                        <div>
+                          <strong className="text-base text-white">{m.plan_name_snapshot}</strong>
+                          <div className="text-xs text-muted mt-0.5">
+                            {formatDate(m.start_date)} to {formatDate(m.end_date)}
+                          </div>
+                        </div>
+                        <span className={`status-pill pill-${memStatus}`}>
+                          {memStatus.toUpperCase()}
                         </span>
-                      ) : (
-                        <span className="text-muted text-xs block">Settled</span>
-                      )}
-                    </td>
-                    <td><small>{formatDate(m.start_date)} to {formatDate(m.end_date)}</small></td>
-                    <td>
-                      <span className={`status-pill pill-${m.payment_status || 'paid'}`}>
-                        {(m.payment_status || 'PAID').toUpperCase()}
-                      </span>
-                    </td>
-                    <td><span className={`status-pill pill-${getMembershipStatus(m.end_date)}`}>{getMembershipStatus(m.end_date)}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      </div>
+
+                      <div className="record-card-metrics">
+                        <div>
+                          <span className="record-label">Original</span>
+                          <span className="font-mono text-muted">{formatCurrency(m.original_amount || m.final_amount || m.amount_snapshot)}</span>
+                        </div>
+                        <div>
+                          <span className="record-label">Discount</span>
+                          <span className="font-mono text-green">{Number(m.discount_amount) > 0 ? `- ${formatCurrency(m.discount_amount)}` : '₹0'}</span>
+                        </div>
+                        <div>
+                          <span className="record-label">Final Amount</span>
+                          <span className="font-mono font-bold text-white">{formatCurrency(m.final_amount || m.amount_snapshot)}</span>
+                        </div>
+                        <div>
+                          <span className="record-label">Paid Amount</span>
+                          <span className="font-mono font-bold text-green">{formatCurrency(m.paid_amount ?? (m.final_amount || m.amount_snapshot))}</span>
+                        </div>
+                        <div>
+                          <span className="record-label">Balance Due</span>
+                          <span className={`font-mono font-bold ${Number(m.balance_amount) > 0 ? 'text-orange' : 'text-green'}`}>
+                            {Number(m.balance_amount) > 0 ? formatCurrency(m.balance_amount) : '₹0 (Settled)'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="record-label">Payment Status</span>
+                          <span className={`status-pill pill-${m.payment_status || 'paid'}`}>
+                            {(m.payment_status || 'PAID').toUpperCase()}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-muted p-4 text-center">No membership history on file.</p>
+              )}
+            </div>
           </div>
         )}
 
-        {/* Tab 3: Payments History */}
+        {/* Tab 3: Payments History (Responsive Mobile Cards) */}
         {activeTab === 'payments' && (
           <div className="detail-tab-content">
-            {userPayments.length > 0 ? (
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>PAYMENT DATE</th>
-                    <th>METHOD</th>
-                    <th>REFERENCE</th>
-                    <th>MEMO / NOTES</th>
-                    <th className="text-right">AMOUNT COLLECTED</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {userPayments.map((p) => (
-                    <tr key={p.id}>
-                      <td>{formatDate(p.paid_at || p.created_at)}</td>
-                      <td><strong>{p.payment_method || 'Direct Payment'}</strong></td>
-                      <td><span className="font-mono text-xs text-muted">{p.reference || '—'}</span></td>
-                      <td><small className="text-muted">{p.notes || '—'}</small></td>
-                      <td className="text-right font-mono font-bold text-green">{formatCurrency(p.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="text-muted p-4">No individual payment receipts on file.</p>
-            )}
+            <div className="detail-cards-stack">
+              {userPayments.length > 0 ? (
+                userPayments.map((p) => (
+                  <div key={p.id} className="responsive-record-card">
+                    <div className="record-card-head">
+                      <div>
+                        <div className="text-xs text-muted uppercase font-mono">Payment Date</div>
+                        <strong className="text-sm text-white">{formatDate(p.paid_at || p.created_at)}</strong>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xs text-muted uppercase font-mono">Amount Collected</div>
+                        <strong className="text-lg font-mono font-bold text-green">{formatCurrency(p.amount)}</strong>
+                      </div>
+                    </div>
+
+                    <div className="record-card-metrics mt-2 pt-2 border-t border-border-color">
+                      <div>
+                        <span className="record-label">Method</span>
+                        <span className="font-bold text-white">{p.payment_method || 'Direct Payment'}</span>
+                      </div>
+                      <div>
+                        <span className="record-label">Reference</span>
+                        <span className="font-mono text-xs text-muted">{p.reference || '—'}</span>
+                      </div>
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <span className="record-label">Memo / Notes</span>
+                        <span className="text-xs text-muted">{p.notes || '—'}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-muted p-4 text-center">No individual payment receipts on file.</p>
+              )}
+            </div>
           </div>
         )}
 
-        {/* Tab 4: Attendance Logs */}
+        {/* Tab 4: Attendance Logs (Responsive Mobile Cards) */}
         {activeTab === 'attendance' && (
           <div className="detail-tab-content">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>DATE</th>
-                  <th>CHECK-IN TIME</th>
-                  <th>METHOD</th>
-                </tr>
-              </thead>
-              <tbody>
-                {attendanceLogs.map((a) => (
-                  <tr key={a.id}>
-                    <td><strong>{formatDate(a.check_in_date)}</strong></td>
-                    <td>{new Date(a.check_in_time).toLocaleTimeString()}</td>
-                    <td><span className="text-green text-xs font-mono">Member Check-in</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="detail-cards-stack">
+              {attendanceLogs.length > 0 ? (
+                attendanceLogs.map((a) => (
+                  <div key={a.id} className="responsive-record-card py-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981' }} />
+                        <strong className="text-sm text-white">{formatDate(a.check_in_date)}</strong>
+                      </div>
+                      <div className="text-xs font-mono text-muted">
+                        {new Date(a.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                      <span className="text-green text-xs font-mono bg-green/10 px-2 py-0.5 rounded">
+                        Check-In
+                      </span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-muted p-4 text-center">No attendance check-ins logged yet.</p>
+              )}
+            </div>
           </div>
         )}
 
-        {/* Tab 5: Invoices */}
+        {/* Tab 5: Invoices (Responsive Mobile Cards) */}
         {activeTab === 'invoices' && (
           <div className="detail-tab-content">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>INVOICE NUMBER</th>
-                  <th>FINAL AMOUNT</th>
-                  <th>PAID</th>
-                  <th>BALANCE</th>
-                  <th>STATUS</th>
-                  <th>DATE</th>
-                  <th>ACTION</th>
-                </tr>
-              </thead>
-              <tbody>
-                {userInvoices.map((inv) => (
-                  <tr key={inv.id}>
-                    <td><strong className="sheet-inv-no-badge">{inv.invoice_number}</strong></td>
-                    <td className="font-mono font-bold">{formatCurrency(inv.final_amount || inv.amount)}</td>
-                    <td className="font-mono text-green">{formatCurrency(inv.paid_amount ?? (inv.final_amount || inv.amount))}</td>
-                    <td className="font-mono text-orange">{Number(inv.balance_amount) > 0 ? formatCurrency(inv.balance_amount) : '₹0'}</td>
-                    <td>
+            <div className="detail-cards-stack">
+              {userInvoices.length > 0 ? (
+                userInvoices.map((inv) => (
+                  <div key={inv.id} className="responsive-record-card">
+                    <div className="record-card-head">
+                      <div className="flex items-center gap-2">
+                        <ReceiptText size={16} className="text-primary" />
+                        <strong className="sheet-inv-no-badge">{inv.invoice_number}</strong>
+                      </div>
                       <span className={`status-pill pill-${inv.payment_status || 'paid'}`}>
                         {(inv.payment_status || 'PAID').toUpperCase()}
                       </span>
-                    </td>
-                    <td>{formatDate(inv.generated_at)}</td>
-                    <td>
+                    </div>
+
+                    <div className="record-card-metrics mt-2">
+                      <div>
+                        <span className="record-label">Final Amount</span>
+                        <span className="font-mono font-bold text-white">{formatCurrency(inv.final_amount || inv.amount)}</span>
+                      </div>
+                      <div>
+                        <span className="record-label">Paid</span>
+                        <span className="font-mono font-bold text-green">{formatCurrency(inv.paid_amount ?? (inv.final_amount || inv.amount))}</span>
+                      </div>
+                      <div>
+                        <span className="record-label">Balance</span>
+                        <span className={`font-mono font-bold ${Number(inv.balance_amount) > 0 ? 'text-orange' : 'text-green'}`}>
+                          {Number(inv.balance_amount) > 0 ? formatCurrency(inv.balance_amount) : '₹0'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="record-label">Generated Date</span>
+                        <span className="text-xs text-muted">{formatDate(inv.generated_at)}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 pt-2 border-t border-border-color flex justify-end">
                       <button
-                        className="btn-table-action"
+                        type="button"
+                        className="btn-primary-sm"
                         onClick={() => setSelectedInvoice(inv)}
                       >
-                        View
+                        <ReceiptText size={14} /> View Invoice
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-muted p-4 text-center">No invoices generated for this member.</p>
+              )}
+            </div>
           </div>
         )}
       </div>

@@ -30,14 +30,39 @@ export default function Contact() {
             Visit the floor, consult with our head coach, or send an instant WhatsApp message.
             We operate transparently with no unsolicited sales pressure.
           </p>
-          <a
-            href={buildGeneralWhatsAppUrl(WA_VISIT_GREETING)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-dark-primary mt-4"
-          >
-            Message {GYM_NAME} <MessageCircle size={18} />
-          </a>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '16px' }}>
+            <a
+              href={buildGeneralWhatsAppUrl(WA_VISIT_GREETING)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-dark-primary"
+              style={{ flex: 1, minWidth: '160px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+            >
+              Message {GYM_NAME} <MessageCircle size={18} />
+            </a>
+            <a
+              href={`tel:${cleanPhoneForTel(settings.phone)}`}
+              className="btn-dark-secondary"
+              style={{
+                flex: 1,
+                minWidth: '130px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '12px 18px',
+                borderRadius: '12px',
+                backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                color: '#60A5FA',
+                border: '1px solid rgba(59, 130, 246, 0.35)',
+                fontWeight: 700,
+                fontSize: '14px',
+                textDecoration: 'none',
+              }}
+            >
+              Call Us <Phone size={18} />
+            </a>
+          </div>
         </div>
 
         <div className="contact-card-info">

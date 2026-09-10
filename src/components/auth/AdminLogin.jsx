@@ -103,7 +103,7 @@ export default function AdminLogin({ onLoginSuccess, navigate }) {
                 disabled={loading}
                 style={{ cursor: 'pointer', width: '16px', height: '16px', accentColor: '#10B981' }}
               />
-              <label htmlFor="rememberMeAdmin" style={{ cursor: 'pointer', fontSize: '13px', color: '#888888', fontWeight: 500, margin: 0 }}>
+              <label htmlFor="rememberMeAdmin" style={{ cursor: 'pointer', fontSize: '13px', color: '#8CA0BA', fontWeight: 500, margin: 0 }}>
                 Remember Me on this device
               </label>
             </div>

@@ -23,10 +23,9 @@ import MilestoneCelebrationModal from '../modals/MilestoneCelebrationModal.jsx';
 import MemberSplashModal from '../modals/MemberSplashModal.jsx';
 import ProfilePhotoViewerModal from '../common/ProfilePhotoViewerModal.jsx';
 import BottomTabBar from '../common/BottomTabBar.jsx';
-import ScheduleDisplay from '../common/ScheduleDisplay.jsx';
 
 export default function MemberDashboard({ navigate }) {
-  const session = AuthService.getSession();
+  const session = AuthService.getMemberSession();
   const initialProfile = session?.role === 'member' ? GymStore.findProfileById(session.userId) : null;
   const initialMem = initialProfile ? GymStore.getCurrentMembershipForUser(initialProfile.id) : null;
   const initialInvs = initialProfile ? GymStore.getUserInvoices(initialProfile.id) : [];
@@ -59,7 +58,7 @@ export default function MemberDashboard({ navigate }) {
   }, []);
 
   const loadMemberData = useCallback(() => {
-    const curSession = AuthService.getSession();
+    const curSession = AuthService.getMemberSession();
     if (!curSession || curSession.role !== 'member') {
       navigate('login', true);
       return;
@@ -101,33 +100,20 @@ export default function MemberDashboard({ navigate }) {
     setStreakData(streak);
     setSettings(gymSettings);
 
-    // Dynamic Splashes Table Fetch
-    if (isBrowser) {
-      const dbSplashId = 'db_fetched_splash';
-      if (!sessionStorage.getItem('fitplus_splash_dismissed')) {
-        supabase.from('splashes').select('*').eq('active', true).limit(1).maybeSingle()
-          .then(({ data, error }) => {
-            if (!error && data) {
-              setActiveSplash({
-                id: dbSplashId,
-                type: data.type || 'general',
-                title: data.title || data.headline || 'Announcement',
-                message: data.message || data.subtitle || '',
-                image_url: data.image_url,
-                duration: data.duration || 6
-              });
-            } else if (resolvedSplash) {
-              setActiveSplash(resolvedSplash);
-            }
-          })
-          .catch(() => {
-            if (resolvedSplash) setActiveSplash(resolvedSplash);
-          });
+    // Splash announcement resolution
+    if (resolvedSplash) {
+      const isGlobal = resolvedSplash.id === 'global_member_splash';
+      const isDismissed = isGlobal 
+        ? sessionStorage.getItem('fitplus_member_global_splash_dismissed')
+        : sessionStorage.getItem('fitplus_splash_dismissed');
+
+      if (!isDismissed) {
+        setActiveSplash(resolvedSplash);
+      } else {
+        setActiveSplash(null);
       }
     } else {
-      if (resolvedSplash && !sessionStorage.getItem('fitplus_splash_dismissed')) {
-        setActiveSplash(resolvedSplash);
-      }
+      setActiveSplash(null);
     }
 
     if (streak.missedDay) {
@@ -162,7 +148,7 @@ export default function MemberDashboard({ navigate }) {
   }, [navigate]);
 
   useEffect(() => {
-    const curSession = AuthService.getSession();
+    const curSession = AuthService.getMemberSession();
     if (!curSession || curSession.role !== 'member') {
       navigate('login', true);
       return;
@@ -174,7 +160,7 @@ export default function MemberDashboard({ navigate }) {
     // Fetch fresh member data from backend Supabase
     GymStore.fetchMemberData(curSession.userId).then((serverData) => {
       if (!serverData && !GymStore.findProfileById(curSession.userId)) {
-        AuthService.logout();
+        AuthService.logoutMember();
         navigate('login', true);
       } else {
         loadMemberData();
@@ -440,9 +426,6 @@ export default function MemberDashboard({ navigate }) {
           onDismiss={handleDismissNotification}
         />
 
-        {/* Dynamic Schedule Display Widget */}
-        <ScheduleDisplay />
-
         {/* Primary Row: Membership Card & Daily Streak */}
         <div className="dashboard-top-grid">
           <MembershipCard
@@ -457,12 +440,15 @@ export default function MemberDashboard({ navigate }) {
           />
         </div>
 
-        {/* 18-Month Journey Row (Always anchored to member's original account journey start) */}
+        {/* 18-Month Journey Row (Strictly tied to attendance check-ins) */}
         <div className="dashboard-middle-row">
           <FitnessJourney
             key={`journey-${attendance.length}-${attendance.map(a => a.check_in_date).join('_')}`}
             startDate={journeyStartDate}
             attendanceRecords={attendance}
+            isExpired={daysRemaining < 0}
+            username={profile.username || profile.full_name}
+            onRenew={() => window.open(buildMemberRenewalRequestWhatsAppUrl({ username: profile.username }), '_blank', 'noopener,noreferrer')}
           />
         </div>
 

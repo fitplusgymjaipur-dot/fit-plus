@@ -39,9 +39,9 @@ export function downloadInvoiceHtml(invoice, member, gymSettings = null) {
         <title>Invoice ${invoice.invoice_number} - ${GYM_NAME}</title>
         <style>
           body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #111; max-width: 700px; margin: auto; }
-          .header { display: flex; justify-content: space-between; border-bottom: 2px solid #3B7BFF; padding-bottom: 20px; }
+          .header { display: flex; justify-content: space-between; border-bottom: 2px solid #3B82F6; padding-bottom: 20px; }
           .logo { font-size: 28px; font-weight: bold; letter-spacing: -1px; }
-          .logo span { color: #3B7BFF; }
+          .logo span { color: #3B82F6; }
           .meta { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
           .box { background: #f8f9fa; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0; }
           table { width: 100%; border-collapse: collapse; margin-top: 30px; }

@@ -1,7 +1,9 @@
 import { GymStore } from './storage.js';
 import { GYM_NAME_FULL } from '../config/gym.config.js';
 
-const SESSION_KEY = 'fitplus_auth_session';
+const MEMBER_SESSION_KEY = 'fitplus_member_session';
+const ADMIN_SESSION_KEY = 'fitplus_admin_session';
+const LEGACY_SESSION_KEY = 'fitplus_auth_session';
 
 const getEnvVar = (key, fallback = '') => {
   if (typeof import.meta !== 'undefined' && import.meta.env?.[key]) {
@@ -90,19 +92,20 @@ export const AuthService = {
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.session) {
-            setAuthStorage(SESSION_KEY, JSON.stringify(data.session), rememberMe);
+            setAuthStorage(MEMBER_SESSION_KEY, JSON.stringify(data.session), rememberMe);
+            removeAuthStorage(LEGACY_SESSION_KEY);
             notifyAuthSubscribers(data.session);
             if (GymStore.fetchMemberData) {
               await GymStore.fetchMemberData(data.session.userId);
             }
             return data.session;
           }
-        } else {
+        } else if (res.status === 401) {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || 'Invalid member credentials.');
         }
       } catch (err) {
-        if (err.message && !err.message.includes('fetch')) {
+        if (err.message === 'Invalid member credentials.') {
           throw err;
         }
       }
@@ -118,7 +121,6 @@ export const AuthService = {
     }
     if (member.is_active === false) {
       throw new Error(`This account has been deactivated. Please contact ${GYM_NAME_FULL}.`);
-
     }
 
     const session = {
@@ -128,7 +130,8 @@ export const AuthService = {
       username: member.username,
       mobile: member.mobile
     };
-    setAuthStorage(SESSION_KEY, JSON.stringify(session), rememberMe);
+    setAuthStorage(MEMBER_SESSION_KEY, JSON.stringify(session), rememberMe);
+    removeAuthStorage(LEGACY_SESSION_KEY);
     notifyAuthSubscribers(session);
     return session;
   },
@@ -162,7 +165,8 @@ export const AuthService = {
             username: clean,
             token: adminInfo.token
           };
-          setAuthStorage(SESSION_KEY, JSON.stringify(session), rememberMe);
+          setAuthStorage(ADMIN_SESSION_KEY, JSON.stringify(session), rememberMe);
+          removeAuthStorage(LEGACY_SESSION_KEY);
           notifyAuthSubscribers(session);
           return session;
         }
@@ -180,27 +184,86 @@ export const AuthService = {
     throw new Error('Invalid administrator credentials.');
   },
 
-  getSession() {
+  // Member session retrieval (isolated)
+  getMemberSession() {
     try {
-      const raw = getAuthStorage(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      const raw = getAuthStorage(MEMBER_SESSION_KEY);
+      if (raw) return JSON.parse(raw);
+      // Legacy fallback
+      const legacyRaw = getAuthStorage(LEGACY_SESSION_KEY);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (parsed?.role === 'member') return parsed;
+      }
+      return null;
     } catch {
       return null;
     }
   },
 
-  logout() {
-    removeAuthStorage(SESSION_KEY);
-    notifyAuthSubscribers(null);
+  // Admin session retrieval (isolated)
+  getAdminSession() {
+    try {
+      const raw = getAuthStorage(ADMIN_SESSION_KEY);
+      if (raw) return JSON.parse(raw);
+      // Legacy fallback
+      const legacyRaw = getAuthStorage(LEGACY_SESSION_KEY);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (parsed?.role === 'admin') return parsed;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  },
+
+  // Context-aware session retrieval
+  getSession() {
+    try {
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname.toLowerCase();
+        if (path.includes('admin')) {
+          return this.getAdminSession();
+        }
+        if (path.includes('dashboard')) {
+          return this.getMemberSession();
+        }
+      }
+      return this.getMemberSession() || this.getAdminSession();
+    } catch {
+      return null;
+    }
+  },
+
+  logoutMember() {
+    removeAuthStorage(MEMBER_SESSION_KEY);
+    notifyAuthSubscribers(this.getSession());
+  },
+
+  logoutAdmin() {
+    removeAuthStorage(ADMIN_SESSION_KEY);
+    notifyAuthSubscribers(this.getSession());
+  },
+
+  logout(role) {
+    if (role === 'admin') {
+      this.logoutAdmin();
+    } else if (role === 'member') {
+      this.logoutMember();
+    } else {
+      removeAuthStorage(MEMBER_SESSION_KEY);
+      removeAuthStorage(ADMIN_SESSION_KEY);
+      removeAuthStorage(LEGACY_SESSION_KEY);
+      notifyAuthSubscribers(null);
+    }
   },
 
   isMember() {
-    const s = this.getSession();
-    return s && s.role === 'member';
+    return Boolean(this.getMemberSession());
   },
 
   isAdmin() {
-    const s = this.getSession();
-    return s && s.role === 'admin';
+    return Boolean(this.getAdminSession());
   }
 };

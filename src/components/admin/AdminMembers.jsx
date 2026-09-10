@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Filter, Phone, MessageCircle, RefreshCw, Eye } from 'lucide-react';
-import { GymStore } from '../../lib/storage';
+import { GymStore } from '../../lib/storage.js';
+import { cleanPhoneForTel } from '../../lib/phone.js';
 import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates';
 import { formatCurrency } from '../../lib/invoice';
 import { calculateStreak } from '../../lib/streak';
@@ -182,61 +183,102 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '6px' }}>
+                  {/* Action 1: Eye Icon -> Details */}
                   <button
                     type="button"
                     onClick={() => onSelectMember(m)}
+                    title="View Member Details & Invoices"
                     style={{
                       flex: 1,
-                      padding: '8px 12px',
+                      padding: '8px 10px',
                       borderRadius: '8px',
                       backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
                       color: '#F0F6FC',
                       fontSize: '12px',
                       fontWeight: 600,
                       cursor: 'pointer',
-                      textAlign: 'center',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
                     }}
                   >
-                    Details
+                    <Eye size={14} color="#60A5FA" />
+                    <span>Details</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onRenewMember(m)}
+
+                  {/* Action 2: Call Icon -> Direct tel */}
+                  <a
+                    href={`tel:${cleanPhoneForTel(m.mobile)}`}
+                    title={`Call ${m.full_name}`}
                     style={{
-                      flex: 1,
                       padding: '8px 12px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                      border: '1px solid rgba(59, 130, 246, 0.3)',
+                      backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                      border: '1px solid rgba(59, 130, 246, 0.25)',
                       color: '#60A5FA',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      textAlign: 'center',
-                    }}
-                  >
-                    Renew
-                  </button>
-                  <a
-                    href={whatsAppUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      padding: '8px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                      border: '1px solid rgba(16, 185, 129, 0.3)',
-                      color: '#10B981',
                       fontSize: '12px',
                       fontWeight: 700,
                       cursor: 'pointer',
                       textDecoration: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
                     }}
                   >
-                    WhatsApp
+                    <Phone size={14} />
+                    <span>Call</span>
                   </a>
+
+                  {/* Action 3: Message Icon -> Composer */}
+                  <button
+                    type="button"
+                    onClick={() => setMessagingMember(m)}
+                    title={`Message ${m.full_name}`}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                      border: '1px solid rgba(16, 185, 129, 0.25)',
+                      color: '#10B981',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <MessageCircle size={14} />
+                    <span>Message</span>
+                  </button>
+
+                  {/* Renew Button */}
+                  <button
+                    type="button"
+                    onClick={() => onRenewMember(m)}
+                    title="Renew Membership"
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                      border: '1px solid rgba(245, 158, 11, 0.25)',
+                      color: '#F59E0B',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <RefreshCw size={13} />
+                  </button>
                 </div>
               </article>
             );

@@ -21,6 +21,7 @@ import Pricing from './components/public/Pricing.jsx';
 import OperatingHours from './components/public/OperatingHours.jsx';
 import Gallery from './components/public/Gallery.jsx';
 import Contact from './components/public/Contact.jsx';
+import InlinePlans from './components/public/InlinePlans.jsx';
 import Footer from './components/public/Footer.jsx';
 import PublicInvoicePage from './components/public/PublicInvoicePage.jsx';
 import CustomSection from './components/public/CustomSection.jsx';
@@ -40,20 +41,20 @@ function determineInitialView() {
   const path = window.location.pathname.toLowerCase();
   const search = window.location.search.toLowerCase();
 
-  if (path.includes('invoice') || (search.includes('id=') && !path.includes('admin'))) {
+  if (path.includes('invoice') || (search.includes('id=') && !path.includes('admin') && !search.includes('admin'))) {
     return 'invoice';
   }
-  if (path.includes('admin')) {
+  if (path.includes('admin') || search.includes('view=admin')) {
     return 'admin';
   }
-  if (path.includes('dashboard')) {
+  if (path.includes('dashboard') || search.includes('view=dashboard') || search.includes('view=member-dashboard')) {
     return 'dashboard';
   }
-  if (path.includes('login')) {
-    const session = AuthService.getSession();
-    if (session) {
-      return session.role === 'admin' ? 'admin' : 'dashboard';
-    }
+  if (path.includes('login') || search.includes('view=login')) {
+    const memSession = AuthService.getMemberSession();
+    if (memSession) return 'dashboard';
+    const admSession = AuthService.getAdminSession();
+    if (admSession) return 'admin';
     return 'login';
   }
   return 'public';
@@ -89,8 +90,9 @@ function App() {
     GymStore.init();
     const unsubscribeAuth = AuthService.subscribe((newSession) => {
       setSession(newSession);
-      if (newSession?.userId && newSession.role === 'member') {
-        GymStore.fetchMemberData(newSession.userId);
+      const memSession = AuthService.getMemberSession();
+      if (memSession?.userId) {
+        GymStore.fetchMemberData(memSession.userId);
       }
     });
 
@@ -107,19 +109,22 @@ function App() {
 
   const navigate = useCallback((view, replace = false) => {
     let targetView = view;
-    const activeSession = AuthService.getSession();
+    const memSession = AuthService.getMemberSession();
+    const admSession = AuthService.getAdminSession();
 
     // Route guard: Prevent authenticated users from visiting login
-    if (targetView === 'login' && activeSession) {
-      targetView = activeSession.role === 'admin' ? 'admin' : 'dashboard';
+    if (targetView === 'login') {
+      if (memSession) {
+        targetView = 'dashboard';
+      } else if (admSession) {
+        targetView = 'admin';
+      }
     }
 
     // Route guard: Prevent unauthenticated users from seeing dashboard directly
-    if (targetView === 'dashboard' && (!activeSession || activeSession.role !== 'member')) {
-      if (activeSession && activeSession.role === 'admin') {
-        targetView = 'admin';
-      } else {
-        targetView = 'login';
+    if (targetView === 'dashboard') {
+      if (!memSession) {
+        targetView = admSession ? 'admin' : 'login';
       }
     }
 
@@ -136,16 +141,22 @@ function App() {
   useEffect(() => {
     const handlePopState = (e) => {
       let targetView = e.state && e.state.view ? e.state.view : determineInitialView();
-      const activeSession = AuthService.getSession();
+      const memSession = AuthService.getMemberSession();
+      const admSession = AuthService.getAdminSession();
 
       // Route guard on browser back/forward buttons
-      if (targetView === 'login' && activeSession) {
-        targetView = activeSession.role === 'admin' ? 'admin' : 'dashboard';
-        window.history.replaceState({ view: targetView }, '', `/${targetView}`);
+      if (targetView === 'login') {
+        if (memSession) {
+          targetView = 'dashboard';
+          window.history.replaceState({ view: targetView }, '', '/dashboard');
+        } else if (admSession) {
+          targetView = 'admin';
+          window.history.replaceState({ view: targetView }, '', '/admin');
+        }
       }
 
-      if (targetView === 'dashboard' && (!activeSession || activeSession.role !== 'member')) {
-        targetView = activeSession && activeSession.role === 'admin' ? 'admin' : 'login';
+      if (targetView === 'dashboard' && !memSession) {
+        targetView = admSession ? 'admin' : 'login';
         window.history.replaceState({ view: targetView }, '', `/${targetView}`);
       }
 
@@ -171,9 +182,10 @@ function App() {
     return <PublicInvoicePage navigate={navigate} />;
   }
 
-  // 3. Admin Route Protection
+  // 3. Admin Route Protection (Strict session isolation)
   if (currentView === 'admin') {
-    if (session && session.role === 'admin') {
+    const adminSession = AuthService.getAdminSession();
+    if (adminSession) {
       return <AdminLayout navigate={navigate} />;
     }
     return (
@@ -187,16 +199,15 @@ function App() {
     );
   }
 
-  // 4. Member Login Route Protection: zero flash of login page for authenticated users
+  // 4. Member Login Route Protection: zero flash of login page for authenticated members
   if (currentView === 'login') {
-    if (session) {
-      // Prevent flash of login screen: immediate redirect
-      const target = session.role === 'admin' ? 'admin' : 'dashboard';
-      setTimeout(() => navigate(target, true), 0);
+    const memberSession = AuthService.getMemberSession();
+    if (memberSession) {
+      setTimeout(() => navigate('dashboard', true), 0);
       return (
         <div className="auth-checking-screen">
           <div className="loading-spinner" />
-          <p>Checking session...</p>
+          <p>Checking member session...</p>
         </div>
       );
     }
@@ -211,13 +222,11 @@ function App() {
     );
   }
 
-  // 5. Member Dashboard Route Protection
+  // 5. Member Dashboard Route Protection (Strict session isolation)
   if (currentView === 'dashboard') {
-    if (session && session.role === 'member') {
+    const memberSession = AuthService.getMemberSession();
+    if (memberSession) {
       return <MemberDashboard navigate={navigate} />;
-    }
-    if (session && session.role === 'admin') {
-      return <AdminLayout navigate={navigate} />;
     }
     return (
       <MemberLogin
@@ -240,7 +249,7 @@ function App() {
       .map((sec) => <CustomSection key={sec.id} section={sec} />);
   };
 
-  // 6. Default: Public Website Experience
+  // 6. Default: Public Website Experience (Flow strictly aligned with Screenshot 1)
   return (
     <div className="public-app-shell">
       <Navbar
@@ -251,16 +260,16 @@ function App() {
       <main>
         <Hero navigate={navigate} onOpenPlans={() => setShowPlansModal(true)} />
         {renderSectionsAt(1)}
-        <About />
         {renderSectionsAt(2)}
-        <Facilities />
+        <InlinePlans onOpenPlans={() => setShowPlansModal(true)} />
         {renderSectionsAt(3)}
-        {renderSectionsAt(4)}
-        <OperatingHours />
         <Gallery />
+        {renderSectionsAt(4)}
+        <About />
         {renderSectionsAt(5)}
-        <Contact />
+        <Facilities />
         {renderSectionsAt(6)}
+        <Contact />
       </main>
       <Footer navigate={navigate} />
       <FloatingContact />
@@ -319,8 +328,8 @@ class ErrorBoundary extends React.Component {
       return (
         <div style={{
           minHeight: '100vh',
-          backgroundColor: '#050706',
-          color: '#f6fbf4',
+          backgroundColor: '#040711',
+          color: '#F0F6FC',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -331,19 +340,19 @@ class ErrorBoundary extends React.Component {
         }}>
           <div style={{
             maxWidth: '500px',
-            backgroundColor: '#0c130e',
-            border: '1px solid #1a2a1c',
+            backgroundColor: '#0E1424',
+            border: '1px solid rgba(59, 130, 246, 0.12)',
             borderRadius: '16px',
             padding: '2.5rem',
             boxShadow: '0 20px 40px rgba(0,0,0,0.8)'
           }}>
-            <div style={{ color: '#3B7BFF', fontWeight: 800, fontSize: '0.85rem', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '0.75rem' }}>
+            <div style={{ color: '#3B82F6', fontWeight: 800, fontSize: '0.85rem', letterSpacing: '2px', textTransform: 'uppercase', marginBottom: '0.75rem' }}>
               {GYM_NAME_FULL.toUpperCase()}
             </div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: '0 0 1rem', color: '#ffffff' }}>
               Something went wrong
             </h1>
-            <p style={{ color: '#8b9f8d', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1.75rem' }}>
+            <p style={{ color: '#8CA0BA', fontSize: '0.95rem', lineHeight: '1.6', marginBottom: '1.75rem' }}>
               An unexpected error occurred in this view. Your data and memberships are completely safe.
             </p>
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
@@ -353,7 +362,7 @@ class ErrorBoundary extends React.Component {
                   window.location.href = '/';
                 }}
                 style={{
-                  backgroundColor: '#3B7BFF',
+                  backgroundColor: '#3B82F6',
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '8px',
@@ -369,8 +378,8 @@ class ErrorBoundary extends React.Component {
                 onClick={() => window.location.reload()}
                 style={{
                   backgroundColor: 'transparent',
-                  color: '#f6fbf4',
-                  border: '1px solid #273b2b',
+                  color: '#F0F6FC',
+                  border: '1px solid rgba(59, 130, 246, 0.25)',
                   borderRadius: '8px',
                   padding: '0.75rem 1.5rem',
                   fontWeight: 600,

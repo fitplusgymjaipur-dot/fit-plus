@@ -29,7 +29,7 @@ const MILESTONE_CONFIGS = {
     medalEmoji: '👑',
     duration: '18 MONTHS',
     nextText: 'You reached the summit of everyday athletic dedication.',
-    glowColor: '#3B7BFF'
+    glowColor: '#3B82F6'
   }
 };
 
@@ -42,7 +42,7 @@ export default function MilestoneCelebrationModal({ milestoneId, onClose }) {
         particleCount: 90,
         spread: 80,
         origin: { y: 0.5 },
-        colors: ['#3B7BFF', '#ffffff', '#60A5FA', '#93C5FD']
+        colors: ['#3B82F6', '#ffffff', '#60A5FA', '#93C5FD']
       });
     } catch (e) {
       console.log('Confetti trigger', e);

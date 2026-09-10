@@ -3,7 +3,7 @@ import confetti from 'canvas-confetti';
 import { Award, Check, Sparkles, Clock, Target } from 'lucide-react';
 import { generate18MonthJourney } from '../../lib/journey.js';
 
-export default function FitnessJourney({ startDate, attendanceRecords = [] }) {
+export default function FitnessJourney({ startDate, attendanceRecords = [], isExpired = false, username = '', onRenew = null }) {
   const journey = generate18MonthJourney(startDate, attendanceRecords);
 
   useEffect(() => {
@@ -13,7 +13,7 @@ export default function FitnessJourney({ startDate, attendanceRecords = [] }) {
           particleCount: 80,
           spread: 70,
           origin: { y: 0.6 },
-          colors: ['#3B7BFF', '#ffffff', '#60A5FA']
+          colors: ['#3B82F6', '#ffffff', '#60A5FA']
         });
       } catch (e) {
         console.log('Confetti trigger', e);
@@ -23,6 +23,49 @@ export default function FitnessJourney({ startDate, attendanceRecords = [] }) {
 
   return (
     <article className="member-card fitness-journey-card">
+      {/* Expired Membership Pause Prompt */}
+      {isExpired && (
+        <div style={{
+          backgroundColor: 'rgba(239, 68, 68, 0.12)',
+          border: '1px solid rgba(239, 68, 68, 0.35)',
+          borderRadius: '12px',
+          padding: '12px 14px',
+          marginBottom: '16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+        }}>
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 800, color: '#EF4444', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              JOURNEY ON PAUSE
+            </div>
+            <div style={{ fontSize: '12px', color: '#F0F6FC', marginTop: '2px', lineHeight: 1.4 }}>
+              Hey <strong style={{ color: '#60A5FA' }}>@{username || 'athlete'}</strong>, renew your membership to continue your champion progress journey.
+            </div>
+          </div>
+          {onRenew && (
+            <button
+              type="button"
+              onClick={onRenew}
+              style={{
+                flexShrink: 0,
+                padding: '7px 14px',
+                borderRadius: '8px',
+                backgroundColor: '#3B82F6',
+                color: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 700,
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              Renew
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="journey-head-row">
         <div>
           <span className="eyebrow">FITNESS JOURNEY</span>
@@ -30,7 +73,7 @@ export default function FitnessJourney({ startDate, attendanceRecords = [] }) {
             18 months of <i className="text-green">becoming.</i>
           </h2>
           <p className="journey-subtitle">
-            Started on <strong>{journey.startDateFormatted}</strong> · Cumulative momentum is preserved across renewals and daily rest days.
+            Started on <strong>{journey.startDateFormatted}</strong> · Verified check-in momentum is preserved across renewals and rest days.
           </p>
         </div>
 
@@ -47,17 +90,61 @@ export default function FitnessJourney({ startDate, attendanceRecords = [] }) {
         )}
       </div>
 
+      {/* 3-Box Structured Stat Grid */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, 1fr)',
+        gap: '8px',
+        marginBottom: '12px',
+      }}>
+        <div style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.03)',
+          border: '1px solid rgba(59, 130, 246, 0.18)',
+          borderRadius: '12px',
+          padding: '10px 8px',
+          textAlign: 'center',
+        }}>
+          <div style={{ fontSize: '18px', fontWeight: 800, color: '#ffffff', fontFamily: 'monospace', lineHeight: 1.1 }}>
+            {journey.daysCompleted}
+          </div>
+          <div style={{ fontSize: '10px', fontWeight: 700, color: '#8CA0BA', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: '3px' }}>
+            Day Completed
+          </div>
+        </div>
+
+        <div style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.03)',
+          border: '1px solid rgba(245, 158, 11, 0.25)',
+          borderRadius: '12px',
+          padding: '10px 8px',
+          textAlign: 'center',
+        }}>
+          <div style={{ fontSize: '18px', fontWeight: 800, color: '#F59E0B', fontFamily: 'monospace', lineHeight: 1.1 }}>
+            {journey.daysToChampion}
+          </div>
+          <div style={{ fontSize: '10px', fontWeight: 700, color: '#8CA0BA', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: '3px' }}>
+            Days Left
+          </div>
+        </div>
+
+        <div style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.03)',
+          border: '1px solid rgba(16, 185, 129, 0.25)',
+          borderRadius: '12px',
+          padding: '10px 8px',
+          textAlign: 'center',
+        }}>
+          <div style={{ fontSize: '18px', fontWeight: 800, color: '#10B981', fontFamily: 'monospace', lineHeight: 1.1 }}>
+            {journey.overallProgressPercent}%
+          </div>
+          <div style={{ fontSize: '10px', fontWeight: 700, color: '#8CA0BA', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: '3px' }}>
+            Complete
+          </div>
+        </div>
+      </div>
+
       {/* Continuous Overall Progress Bar */}
       <div className="journey-continuous-progress">
-        <div className="flex justify-between items-center text-xs mb-1.5 font-mono">
-          <span className="text-white font-bold tracking-wider">
-            DAY {journey.daysCompleted} COMPLETED
-          </span>
-          <span className="text-orange font-bold font-mono tracking-wider">
-            {journey.daysToChampion} DAYS LEFT TO CHAMPION
-          </span>
-          <strong className="text-green font-mono font-bold">{journey.overallProgressPercent}% COMPLETE</strong>
-        </div>
         <div className="journey-track-outer">
           <div
             className="journey-track-fill"
