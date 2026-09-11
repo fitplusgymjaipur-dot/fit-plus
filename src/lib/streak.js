@@ -85,26 +85,24 @@ export function calculateStreak(attendanceRecords = []) {
     }
   }
 
-  // Detect if member missed a day recently (between last check-in and today)
-  let missedDayFound = null;
-  if (lastCheckInDate && !checkedInToday) {
-    let checkCursor = parseLocalDate(lastCheckInDate);
-    checkCursor.setDate(checkCursor.getDate() + 1);
+  // Calculate consecutive missed operational days immediately preceding today
+  let missedDaysCount = 0;
+  const todayParsed = parseLocalDate(today);
+  todayParsed.setHours(0, 0, 0, 0);
 
-    const todayParsed = parseLocalDate(today);
-    todayParsed.setHours(0, 0, 0, 0);
-
-    let dayCounter = currentStreak + 1;
-    while (checkCursor < todayParsed) {
-      if (!isSunday(checkCursor)) {
-        const key = getDateKey(checkCursor);
-        if (!checkedSet.has(key)) {
-          missedDayFound = dayCounter;
-          break;
-        }
-        dayCounter++;
-      }
-      checkCursor.setDate(checkCursor.getDate() + 1);
+  let backwardCursor = subDays(todayParsed, 1);
+  while (true) {
+    if (isSunday(backwardCursor)) {
+      backwardCursor = subDays(backwardCursor, 1);
+      continue;
+    }
+    const key = getDateKey(backwardCursor);
+    if (!checkedSet.has(key)) {
+      missedDaysCount++;
+      backwardCursor = subDays(backwardCursor, 1);
+      if (missedDaysCount >= 30) break; // cap search window
+    } else {
+      break;
     }
   }
 
@@ -163,7 +161,8 @@ export function calculateStreak(attendanceRecords = []) {
     currentStreak,
     longestStreak,
     checkedInToday,
-    missedDay: missedDayFound,
+    missedDay: missedDaysCount > 0 ? missedDaysCount : null,
+    missedDaysCount,
     lastCheckInDate,
     dayNumber,
     totalCheckIns,

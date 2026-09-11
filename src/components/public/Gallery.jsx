@@ -4,7 +4,7 @@ const galleryImages = [
   {
     url: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=1200&q=85',
     title: 'Precision Free Weights',
-    span: 'col-span-2'
+    span: 'col-span-1'
   },
   {
     url: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=1000&q=85',
@@ -15,11 +15,6 @@ const galleryImages = [
     url: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?auto=format&fit=crop&w=1000&q=85',
     title: 'High-Power Cardio',
     span: 'col-span-1'
-  },
-  {
-    url: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?auto=format&fit=crop&w=1200&q=85',
-    title: 'Dedicated Barbell Floor',
-    span: 'col-span-2'
   }
 ];
 

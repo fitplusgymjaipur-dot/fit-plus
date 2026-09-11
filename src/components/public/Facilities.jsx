@@ -1,6 +1,5 @@
 import React from 'react';
-import { Dumbbell, Activity, UserRound, Lock, Clock3, ShieldCheck, ChevronRight } from 'lucide-react';
-import Card3D from '../common/Card3D';
+import { Dumbbell, Activity, UserRound, Lock, Clock3, ShieldCheck } from 'lucide-react';
 
 const facilities = [
   {
@@ -52,20 +51,13 @@ export default function Facilities() {
         {facilities.map((fac, idx) => {
           const Icon = fac.icon;
           return (
-            <Card3D key={idx} maxTilt={8} className="facility-card-3d">
-              <article className="facility-card">
-                <div className="facility-icon-wrap">
-                  <Icon size={28} className="text-green" />
-                </div>
-                <h3 className="facility-title">{fac.title}</h3>
-                <p className="facility-text">{fac.description}</p>
-                <div className="facility-footer">
-                  <span className="facility-arrow">
-                    <ChevronRight size={18} />
-                  </span>
-                </div>
-              </article>
-            </Card3D>
+            <article key={idx} className="facility-card">
+              <div className="facility-icon-wrap">
+                <Icon size={28} className="text-green" />
+              </div>
+              <h3 className="facility-title">{fac.title}</h3>
+              <p className="facility-text">{fac.description}</p>
+            </article>
           );
         })}
       </div>

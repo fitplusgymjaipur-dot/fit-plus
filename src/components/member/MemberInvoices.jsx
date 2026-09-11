@@ -21,9 +21,11 @@ export default function MemberInvoices({ invoices = [], member }) {
 
   return (
     <article className="member-card invoices-card">
-      <div className="card-top-row">
-        <span className="eyebrow">TRANSACTION HISTORY</span>
-        <span className="text-muted text-xs">{invoices.length} Record{invoices.length > 1 ? 's' : ''}</span>
+      <div className="card-top-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+        <span className="eyebrow" style={{ margin: 0 }}>TRANSACTION HISTORY</span>
+        <span className="text-muted text-xs font-mono" style={{ whiteSpace: 'nowrap', fontWeight: 600, color: '#8CA0BA' }}>
+          {invoices.length} Record{invoices.length === 1 ? '' : 's'}
+        </span>
       </div>
       <h3 className="section-subheading">My Invoices</h3>
 

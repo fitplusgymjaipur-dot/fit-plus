@@ -3,7 +3,7 @@ import { Dumbbell, LogOut, Phone, MessageCircle, AlertCircle, Clock, RefreshCw, 
 import { AuthService } from '../../lib/auth.js';
 import { GymStore } from '../../lib/storage.js';
 import { calculateStreak } from '../../lib/streak.js';
-import { getMembershipStatus, getDaysRemaining } from '../../lib/dates.js';
+import { getMembershipStatus, getDaysRemaining, formatDate } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { generate18MonthJourney } from '../../lib/journey.js';
 import { buildMemberRenewalRequestWhatsAppUrl, buildGeneralWhatsAppUrl, getOwnerTelUrl } from '../../lib/whatsapp.js';
@@ -47,6 +47,7 @@ export default function MemberDashboard({ navigate }) {
   const [checkInCelebration, setCheckInCelebration] = useState(null);
   const [milestoneCelebration, setMilestoneCelebration] = useState(null);
   const [showExpiryModal, setShowExpiryModal] = useState(false);
+  const [showExpiredModal, setShowExpiredModal] = useState(false);
   const [showAnnouncement, setShowAnnouncement] = useState(() => {
     return !sessionStorage.getItem('fitplus_announcement_dismissed');
   });
@@ -117,7 +118,8 @@ export default function MemberDashboard({ navigate }) {
       setActiveSplash(null);
     }
 
-    if (streak.missedDay) {
+    const missedSeen = sessionStorage.getItem(`fitplus_missed_day_seen_${p.id}`);
+    if (streak.missedDay && !missedSeen) {
       setMissedDayAlert(streak.missedDay);
     }
 
@@ -135,13 +137,20 @@ export default function MemberDashboard({ navigate }) {
       }
     }
 
-    // Check for subtle expiry warning popup (once per session)
+    // Check for expired membership splash or subtle expiry warning popup (once per session)
     if (curMem) {
       const days = getDaysRemaining(curMem.end_date);
-      const hasWarned = sessionStorage.getItem('fitplus_expiry_warned');
-      if (days >= 0 && days <= (gymSettings.reminder_days_threshold || 7) && !hasWarned) {
-        setShowExpiryModal(true);
-        sessionStorage.setItem('fitplus_expiry_warned', 'true');
+      if (days < 0) {
+        const hasExpiredWarned = sessionStorage.getItem('fitplus_expired_splash_dismissed');
+        if (!hasExpiredWarned) {
+          setShowExpiredModal(true);
+        }
+      } else {
+        const hasWarned = sessionStorage.getItem('fitplus_expiry_warned');
+        if (days <= (gymSettings.reminder_days_threshold || 7) && !hasWarned) {
+          setShowExpiryModal(true);
+          sessionStorage.setItem('fitplus_expiry_warned', 'true');
+        }
       }
     }
 
@@ -316,7 +325,7 @@ export default function MemberDashboard({ navigate }) {
         <div className="app-welcome-banner">
           <span className="eyebrow">ATHLETE ECOSYSTEM</span>
           <h1 className="app-greeting">
-            Stay consistent, <i className="text-green">{profile.full_name.split(' ')[0]}.</i>
+            Stay consistent, <i className="text-green">{(profile.full_name || 'Athlete').split(' ')[0]}.</i>
           </h1>
         </div>
 
@@ -450,6 +459,7 @@ export default function MemberDashboard({ navigate }) {
         <div className="dashboard-bottom-grid">
           <BadgesGrid
             startDate={journeyStartDate}
+            attendanceRecords={attendance}
           />
 
           <MemberInvoices
@@ -500,8 +510,64 @@ export default function MemberDashboard({ navigate }) {
       {missedDayAlert && (
         <MissedDayModal
           missedDayNumber={missedDayAlert}
-          onClose={() => setMissedDayAlert(null)}
+          onClose={() => {
+            try {
+              if (profile?.id) sessionStorage.setItem(`fitplus_missed_day_seen_${profile.id}`, 'true');
+            } catch {}
+            setMissedDayAlert(null);
+          }}
         />
+      )}
+
+      {/* Official Expired Membership Splash Modal */}
+      {showExpiredModal && (
+        <div className="modal-overlay" onClick={() => {
+          sessionStorage.setItem('fitplus_expired_splash_dismissed', 'true');
+          setShowExpiredModal(false);
+        }}>
+          <div className="modal-card max-w-sm text-center" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => {
+              sessionStorage.setItem('fitplus_expired_splash_dismissed', 'true');
+              setShowExpiredModal(false);
+            }}>
+              <X size={20} />
+            </button>
+            <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1.5px solid rgba(239, 68, 68, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
+              <AlertCircle size={32} className="text-red" />
+            </div>
+            <span className="eyebrow text-red">MEMBERSHIP EXPIRED</span>
+            <h3 className="modal-title">Renew Your Membership</h3>
+            <p className="text-sm text-muted mt-2" style={{ lineHeight: 1.5 }}>
+              Your Fit Plus membership expired on <strong style={{ color: '#F0F6FC' }}>{formatDate(membership?.end_date)}</strong>. Renew your plan to continue training and keep building your fitness streak.
+            </p>
+
+            <div className="flex flex-col gap-2.5 mt-5">
+              <a
+                href={buildMemberRenewalRequestWhatsAppUrl({ username: profile.username })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary w-full"
+                style={{ backgroundColor: '#3B82F6', minHeight: '46px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: 700 }}
+                onClick={() => {
+                  sessionStorage.setItem('fitplus_expired_splash_dismissed', 'true');
+                  setShowExpiredModal(false);
+                }}
+              >
+                <RefreshCw size={16} /> ENQUIRE NOW / RENEW
+              </a>
+              <button
+                className="btn-ghost w-full"
+                style={{ minHeight: '42px', fontSize: '13px' }}
+                onClick={() => {
+                  sessionStorage.setItem('fitplus_expired_splash_dismissed', 'true');
+                  setShowExpiredModal(false);
+                }}
+              >
+                View Dashboard
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Subtle Expiry Reminder Modal */}

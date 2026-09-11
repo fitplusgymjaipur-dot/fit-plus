@@ -137,42 +137,48 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
     });
   }
 
+  const monthsCompleted = Math.min(18, Math.floor(daysCompleted / 30));
+
   // Exact milestone metadata
   const milestonesList = [
     {
       id: 'bronze',
       name: 'Bronze Medal',
       reqMonths: 3,
+      reqDays: bronzeTargetDays,
       targetDate: bronzeDate,
       targetDateFormatted: formatDate(bronzeDate),
       isUnlocked: badges.bronze,
       nextGoal: 'Silver Medal at 6 Months',
-      daysRemaining: Math.max(0, Math.ceil((bronzeDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)))
+      daysRemaining: Math.max(0, bronzeTargetDays - daysCompleted)
     },
     {
       id: 'silver',
       name: 'Silver Medal',
       reqMonths: 6,
+      reqDays: silverTargetDays,
       targetDate: silverDate,
       targetDateFormatted: formatDate(silverDate),
       isUnlocked: badges.silver,
       nextGoal: 'Gold Medal at 12 Months',
-      daysRemaining: Math.max(0, Math.ceil((silverDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)))
+      daysRemaining: Math.max(0, silverTargetDays - daysCompleted)
     },
     {
       id: 'gold',
       name: 'Gold Medal',
       reqMonths: 12,
+      reqDays: goldTargetDays,
       targetDate: goldDate,
       targetDateFormatted: formatDate(goldDate),
       isUnlocked: badges.gold,
       nextGoal: 'Champion Trophy at 18 Months',
-      daysRemaining: Math.max(0, Math.ceil((goldDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)))
+      daysRemaining: Math.max(0, goldTargetDays - daysCompleted)
     },
     {
       id: 'champion',
       name: 'Champion Trophy',
       reqMonths: 18,
+      reqDays: totalDaysIn18Months,
       targetDate: championDate,
       targetDateFormatted: formatDate(championDate),
       isUnlocked: badges.champion,
@@ -186,6 +192,7 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
     startDateFormatted: formatDate(startDate),
     championDateFormatted: formatDate(championDate),
     months,
+    monthsCompleted,
     currentMonthIndex,
     currentMonthProgress,
     overallProgressPercent,

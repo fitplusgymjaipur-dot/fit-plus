@@ -235,7 +235,6 @@ export default function Navbar({ navigate, currentView, onOpenPlans }) {
 
         {[
           { label: 'Home', action: () => { scrollToTop(); setMobileOpen(false); } },
-          { label: 'About & Timings', action: () => { scrollToSection('hours'); setMobileOpen(false); } },
           {
             label: 'Plans',
             action: () => {
@@ -247,7 +246,6 @@ export default function Navbar({ navigate, currentView, onOpenPlans }) {
               }
             }
           },
-          { label: 'Facility', action: () => { scrollToSection('facility'); setMobileOpen(false); } },
           { label: 'Contact', action: () => { scrollToSection('contact'); setMobileOpen(false); } },
           {
             label: session ? (session.role === 'admin' ? 'Owner Console' : 'My Dashboard') : 'Member Login',

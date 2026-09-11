@@ -5,10 +5,6 @@ import { formatCurrency } from '../../lib/invoice.js';
 import { buildMemberRenewalRequestWhatsAppUrl } from '../../lib/whatsapp.js';
 
 export default function MembershipCard({ membership, profile }) {
-  const cardRef = useRef(null);
-  const [tiltStyle, setTiltStyle] = useState({});
-  const timeoutRef = useRef(null);
-
   if (!membership) {
     return (
       <article className="member-card empty-membership-card">
@@ -25,41 +21,6 @@ export default function MembershipCard({ membership, profile }) {
   const isExpiringSoon = daysRemaining >= 0 && daysRemaining <= 7;
   const hasBalance = Number(membership.balance_amount) > 0;
 
-  // 3D tactile tilt with 3.5s auto-reset
-  const handleMouseMove = (e) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-    const rotateX = ((y - centerY) / centerY) * -6;
-    const rotateY = ((x - centerX) / centerX) * 6;
-
-    setTiltStyle({
-      transform: `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.01, 1.01, 1.01)`,
-      transition: 'transform 0.1s ease-out'
-    });
-  };
-
-  const handleMouseLeave = () => {
-    setTiltStyle({
-      transform: 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)',
-      transition: 'transform 0.5s ease-out'
-    });
-  };
-
-  const handleClick = () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setTiltStyle({
-      transform: 'perspective(1000px) rotateX(3deg) rotateY(-3deg) scale3d(0.98, 0.98, 0.98)',
-      transition: 'transform 0.15s ease'
-    });
-    timeoutRef.current = setTimeout(() => {
-      handleMouseLeave();
-    }, 3500);
-  };
-
   const handleRenewClick = (e) => {
     e.stopPropagation();
     const url = buildMemberRenewalRequestWhatsAppUrl({
@@ -70,18 +31,13 @@ export default function MembershipCard({ membership, profile }) {
 
   return (
     <article
-      ref={cardRef}
-      style={tiltStyle}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      onClick={handleClick}
       className={`member-card primary-membership-card ${isExpired ? 'membership-expired-theme' : isExpiringSoon ? 'membership-expiring-theme' : ''}`}
     >
       <div className="card-top-row">
         <span className="eyebrow">
           MEMBERSHIP
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <div className={`status-pill pill-${status}`}>
             {isExpired ? (
               <><AlertCircle size={12} /> EXPIRED</>
@@ -92,7 +48,17 @@ export default function MembershipCard({ membership, profile }) {
             )}
           </div>
           {hasBalance && (
-            <span className="status-pill pill-partially_paid">
+            <span
+              className="status-pill pill-partially_paid"
+              style={{
+                fontSize: '9px',
+                padding: '2px 6px',
+                fontWeight: 800,
+                borderRadius: '4px',
+                letterSpacing: '0.04em',
+                lineHeight: 1.2
+              }}
+            >
               PARTIALLY PAID
             </span>
           )}

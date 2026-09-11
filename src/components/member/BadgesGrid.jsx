@@ -9,20 +9,25 @@ const BADGE_DEFINITIONS = [
   { id: 'champion', name: 'Champion', reqMonths: 18, icon: '👑', desc: '18 Months Elite' }
 ];
 
-export default function BadgesGrid({ startDate }) {
-  const journey = generate18MonthJourney(startDate);
+export default function BadgesGrid({ startDate, attendanceRecords = [] }) {
+  const journey = generate18MonthJourney(startDate, attendanceRecords);
 
   return (
     <article className="member-card badges-card">
-      <div className="card-top-row">
-        <span className="eyebrow">MILESTONE BADGES</span>
-        <span className="text-muted text-xs">{journey.monthsCompleted} of 18 months reached</span>
+      <div className="card-top-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+        <span className="eyebrow" style={{ margin: 0 }}>MILESTONE BADGES</span>
+        <span className="text-muted text-xs font-mono" style={{ whiteSpace: 'nowrap', fontWeight: 600, color: '#8CA0BA' }}>
+          {journey.monthsCompleted ?? 0} of 18 months reached
+        </span>
       </div>
       <h3 className="section-subheading">Your Progression Badges</h3>
 
       <div className="badges-grid">
         {BADGE_DEFINITIONS.map((badge) => {
           const isUnlocked = journey.badges[badge.id];
+          const milestone = journey.milestonesList.find(m => m.id === badge.id);
+          const daysLeft = milestone ? milestone.daysRemaining : Math.max(0, (badge.reqMonths * 30) - journey.daysCompleted);
+
           return (
             <div
               key={badge.id}
@@ -39,8 +44,13 @@ export default function BadgesGrid({ startDate }) {
               <strong className="badge-name">{badge.name}</strong>
               <small className="badge-desc">{badge.desc}</small>
               <div className={`badge-status-chip ${isUnlocked ? 'chip-active' : 'chip-locked'}`}>
-                {isUnlocked ? 'UNLOCKED' : `${badge.reqMonths}M REQ`}
+                {isUnlocked ? '✓ UNLOCKED' : `${daysLeft}d left`}
               </div>
+              {!isUnlocked && (
+                <div style={{ fontSize: '9.5px', color: '#8CA0BA', marginTop: '4px', textAlign: 'center', fontWeight: 600, letterSpacing: '0.02em' }}>
+                  {journey.daysCompleted > 0 ? `Day ${journey.daysCompleted} done` : `Req ${milestone?.reqDays || badge.reqMonths * 30}d`}
+                </div>
+              )}
             </div>
           );
         })}

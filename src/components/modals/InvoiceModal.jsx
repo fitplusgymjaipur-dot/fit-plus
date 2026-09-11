@@ -46,7 +46,7 @@ export default function InvoiceModal({ invoice, member, isAdmin = false, onClose
               <Printer size={15} /> Print
             </button>
             <button className="btn-ghost-sm" onClick={() => downloadInvoiceHtml(invoice, member, settings)}>
-              <Download size={14} /> Download HTML
+              <Download size={14} /> Download
             </button>
             <button className="btn-ghost-sm" onClick={handleCopyLink} title="Copy Web Invoice Link">
               {copied ? <Check size={15} className="text-green" /> : <Copy size={15} />}
@@ -93,18 +93,18 @@ export default function InvoiceModal({ invoice, member, isAdmin = false, onClose
 
           <div className="invoice-parties-grid">
             <div className="invoice-party-box">
-              <span className="party-label">BILLED TO</span>
-              <strong className="party-name">{member?.full_name || 'Valued Member'}</strong>
-              <p>Mobile: {member?.mobile || '—'}</p>
-              <p>Username: @{member?.username || '—'}</p>
+              <span className="party-label" style={{ color: '#000000', fontWeight: 800, fontSize: '11px', letterSpacing: '0.05em' }}>BILLED TO</span>
+              <strong className="party-name" style={{ color: '#000000', fontWeight: 800 }}>{member?.full_name || 'Valued Member'}</strong>
+              <p style={{ color: '#111111', fontWeight: 600 }}>Mobile: {member?.mobile || '—'}</p>
+              <p style={{ color: '#111111', fontWeight: 600 }}>Username: @{member?.username || '—'}</p>
             </div>
 
             <div className="invoice-party-box">
-              <span className="party-label">ISSUED BY</span>
-              <strong className="party-name">{settings?.gym_name || 'Fit Plus Gym'}</strong>
-              <p>{settings?.address || 'Fit Plus Gym · Elite Sports District'}</p>
-              <p>Phone: {settings?.phone || '+91 92576 88282'}</p>
-              <p>WhatsApp: +{settings?.whatsapp || '919257688282'}</p>
+              <span className="party-label" style={{ color: '#000000', fontWeight: 800, fontSize: '11px', letterSpacing: '0.05em' }}>ISSUED BY</span>
+              <strong className="party-name" style={{ color: '#000000', fontWeight: 800 }}>{settings?.gym_name || 'Fit Plus Gym'}</strong>
+              <p style={{ color: '#111111', fontWeight: 600 }}>{settings?.address || 'Fit Plus Gym · Elite Sports District'}</p>
+              <p style={{ color: '#111111', fontWeight: 600 }}>Phone: {settings?.phone || '+91 92576 88282'}</p>
+              <p style={{ color: '#111111', fontWeight: 600 }}>WhatsApp: +{settings?.whatsapp || '919257688282'}</p>
             </div>
           </div>
 

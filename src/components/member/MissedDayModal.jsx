@@ -14,12 +14,15 @@ export default function MissedDayModal({ missedDayNumber, onClose }) {
             <Flame className="text-orange" size={32} />
           </div>
           <span className="eyebrow text-orange">STREAK RESET NOTICE</span>
-          <h2 className="modal-title">You missed Day {missedDayNumber || 1}.</h2>
+          <h2 className="modal-title">
+            {Number(missedDayNumber) === 1 ? 'You missed 1 day.' : `You missed ${missedDayNumber || 1} days.`}
+          </h2>
         </div>
 
         <p className="missed-day-message">
-          Don’t let one missed day become a pattern.<br />
-          Reset your rhythm, lock in your discipline, and <strong>come back stronger today.</strong>
+          {Number(missedDayNumber) === 1
+            ? 'Don’t let one missed day become a pattern. Reset your rhythm, lock in your discipline, and come back stronger today.'
+            : `You missed ${missedDayNumber} days in a row. Time to get back on track, reset your discipline, and restart your streak today!`}
         </p>
 
         <div className="modal-actions-single">

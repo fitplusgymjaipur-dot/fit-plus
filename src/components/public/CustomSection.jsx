@@ -1,6 +1,5 @@
 import React from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
-import Card3D from '../common/Card3D.jsx';
 
 export default function CustomSection({ section }) {
   if (!section || section.is_active === false) return null;
@@ -81,7 +80,7 @@ export default function CustomSection({ section }) {
           {/* Visual Image Column */}
           {hasImage && (
             <div className="lg:col-span-5">
-              <Card3D maxTilt={6} className="w-full">
+              <div className="w-full">
                 <div className="image-container relative rounded-2xl overflow-hidden border border-line shadow-2xl bg-black/60 group" style={{ width: '100%', height: '320px', overflow: 'hidden', borderRadius: '16px' }}>
                   <img
                     src={section.image_url}
@@ -91,7 +90,7 @@ export default function CustomSection({ section }) {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
                 </div>
-              </Card3D>
+              </div>
             </div>
           )}
         </div>
