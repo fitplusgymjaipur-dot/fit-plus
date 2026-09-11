@@ -7,6 +7,7 @@ import { formatCurrency } from '../../lib/invoice';
 import { calculateStreak } from '../../lib/streak';
 import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
 import AdminMessageModal from './AdminMessageModal';
+import Avatar from '../common/Avatar.jsx';
 
 export default function AdminMembers({ onSelectMember, onRenewMember, initialFilter = 'ALL' }) {
   const members = GymStore.getMembers();
@@ -88,87 +89,78 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
       </div>
 
       {/* Mobile Stacked Cards (Visible on screens < 768px) */}
-      <div className="md:hidden flex flex-col gap-2.5 mt-4">
-        {filteredMembers.length > 0 ? (
-          filteredMembers.map((m) => {
-            const mem = GymStore.getCurrentMembershipForUser(m.id);
-            const days = mem ? getDaysRemaining(mem.end_date) : 0;
-            const status = mem ? getMembershipStatus(mem.end_date) : 'none';
-            const isExpired = days < 0;
+      <div className="show-on-mobile" style={{ marginTop: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {filteredMembers.length > 0 ? (
+            filteredMembers.map((m) => {
+              const mem = GymStore.getCurrentMembershipForUser(m.id);
+              const days = mem ? getDaysRemaining(mem.end_date) : 0;
+              const status = mem ? getMembershipStatus(mem.end_date) : 'none';
+              const isExpired = days < 0;
 
-            const whatsAppUrl = buildRenewalWhatsAppUrl({
-              memberName: m.full_name,
-              memberMobile: m.mobile,
-              planName: mem?.plan_name_snapshot || 'Standard Plan',
-              finalAmount: mem?.final_amount || mem?.amount_snapshot || 0,
-              expiryDate: mem?.end_date || ''
-            });
+              const whatsAppUrl = buildRenewalWhatsAppUrl({
+                memberName: m.full_name,
+                memberMobile: m.mobile,
+                planName: mem?.plan_name_snapshot || 'Standard Plan',
+                finalAmount: mem?.final_amount || mem?.amount_snapshot || 0,
+                expiryDate: mem?.end_date || ''
+              });
 
-            const getInitials = (name) => {
-              if (!name) return 'FP';
-              const parts = name.trim().split(/\s+/);
-              if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-              return (parts[0][0] + parts[1][0]).toUpperCase();
-            };
+              return (
+                <article
+                  key={m.id}
+                  style={{
+                    backgroundColor: '#0E1424',
+                    border: '1px solid rgba(59, 130, 246, 0.12)',
+                    borderRadius: '14px',
+                    padding: '14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                      <Avatar
+                        src={m.photo_url || m.avatar_url}
+                        name={m.full_name}
+                        size="sm"
+                        onClick={() => onSelectMember(m)}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <h4
+                          className="member-truncate-name"
+                          style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', margin: 0, cursor: 'pointer' }}
+                          onClick={() => onSelectMember(m)}
+                        >
+                          {m.full_name}
+                        </h4>
+                        <span
+                          className="member-truncate-name"
+                          style={{ fontSize: '11px', color: '#8CA0BA', fontFamily: 'monospace', display: 'block' }}
+                        >
+                          @{m.username}
+                        </span>
+                      </div>
+                    </div>
 
-            return (
-              <article
-                key={m.id}
-                style={{
-                  backgroundColor: '#0E1424',
-                  border: '1px solid rgba(59, 130, 246, 0.12)',
-                  borderRadius: '14px',
-                  padding: '14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div
+                    <span
                       style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #2563EB, #4F46E5)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 800,
-                        color: '#ffffff',
-                        fontSize: '12px',
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
                         flexShrink: 0,
+                        backgroundColor: isExpired ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                        color: isExpired ? '#EF4444' : '#60A5FA',
+                        border: isExpired ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(59, 130, 246, 0.3)',
                       }}
                     >
-                      {getInitials(m.full_name)}
-                    </div>
-                    <div>
-                      <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', margin: 0 }}>
-                        {m.full_name}
-                      </h4>
-                      <span style={{ fontSize: '11px', color: '#8CA0BA', fontFamily: 'monospace' }}>
-                        @{m.username}
-                      </span>
-                    </div>
+                      {isExpired ? 'Expired' : 'Active'}
+                    </span>
                   </div>
-
-                  <span
-                    style={{
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      backgroundColor: isExpired ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                      color: isExpired ? '#EF4444' : '#60A5FA',
-                      border: isExpired ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(59, 130, 246, 0.3)',
-                    }}
-                  >
-                    {isExpired ? 'Expired' : 'Active'}
-                  </span>
-                </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', paddingTop: '8px', borderTop: '1px solid rgba(59, 130, 246, 0.08)' }}>
                   <div>
@@ -289,9 +281,10 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
           </div>
         )}
       </div>
+      </div>
 
       {/* Desktop Table (Hidden on mobile) */}
-      <div className="hidden md:block admin-panel-card mt-4">
+      <div className="show-on-desktop admin-panel-card mt-4">
         {filteredMembers.length > 0 ? (
           <div className="admin-table-responsive">
             <table className="admin-table">
@@ -320,17 +313,22 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                   return (
                     <tr key={m.id}>
                       <td>
-                        <div className="member-cell flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-surface-border text-xs flex items-center justify-center font-bold overflow-hidden flex-shrink-0">
-                            {m.avatar_url ? (
-                              <img src={m.avatar_url} alt={m.full_name} className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
-                            ) : (
-                              m.full_name?.charAt(0).toUpperCase()
-                            )}
-                          </div>
-                          <div>
-                            <strong>{m.full_name}</strong>
-                            <small className="text-muted block">@{m.username}</small>
+                        <div className="member-cell" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <Avatar
+                            src={m.photo_url || m.avatar_url}
+                            name={m.full_name}
+                            size="sm"
+                            onClick={() => onSelectMember(m)}
+                          />
+                          <div style={{ minWidth: 0 }}>
+                            <strong
+                              style={{ cursor: 'pointer', display: 'block' }}
+                              className="member-truncate-name"
+                              onClick={() => onSelectMember(m)}
+                            >
+                              {m.full_name}
+                            </strong>
+                            <small className="text-muted block font-mono">@{m.username}</small>
                           </div>
                         </div>
                       </td>
@@ -400,7 +398,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                             <MessageCircle size={14} />
                           </button>
                           <a
-                            href={`tel:${m.mobile}`}
+                            href={`tel:${cleanPhoneForTel(m.mobile)}`}
                             className="btn-table-action"
                             title="Call Member"
                           >

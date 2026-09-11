@@ -3,7 +3,7 @@ import React from 'react';
 export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
   return (
     <nav
-      className="md:hidden"
+      className="show-on-mobile"
       style={{
         position: 'fixed',
         bottom: 0,
@@ -98,6 +98,7 @@ export default function BottomTabBar({ activeTab = 'home', onTabChange }) {
         {/* TAB 2: PLANS */}
         <button
           type="button"
+          data-testid="bottom-tab-plans"
           onClick={() => onTabChange && onTabChange('plans')}
           style={{
             background: 'none',

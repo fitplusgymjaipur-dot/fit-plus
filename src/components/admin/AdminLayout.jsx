@@ -105,6 +105,7 @@ export default function AdminLayout({ navigate }) {
     <div className="admin-app-layout" style={{ minHeight: '100dvh', backgroundColor: 'var(--bg-canvas, #040711)', position: 'relative' }}>
       {/* Admin Mobile Top Bar (56px Fixed Header as in screenshot) */}
       <header
+        className="admin-top-header"
         style={{
           height: '56px',
           display: 'flex',
@@ -120,9 +121,10 @@ export default function AdminLayout({ navigate }) {
           zIndex: 60,
         }}
       >
-        {/* Hamburger — TOP LEFT, always visible */}
+        {/* Hamburger — TOP LEFT, mobile only */}
         <button
           type="button"
+          className="admin-hamburger-btn"
           onClick={() => setMobileNavOpen(true)}
           aria-label="Open Navigation Menu"
           style={{
@@ -218,38 +220,57 @@ export default function AdminLayout({ navigate }) {
       )}
 
       <aside
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '280px',
-          height: '100dvh',
-          backgroundColor: '#0E1424',
-          borderRight: '1px solid rgba(59, 130, 246, 0.25)',
-          zIndex: 301,
-          transform: mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)',
-          transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: '10px 0 30px rgba(0,0,0,0.8)',
-        }}
+        className={`admin-desktop-sidebar ${mobileNavOpen ? 'mobile-drawer-open' : ''}`}
       >
         {/* Drawer Header */}
-        <div style={{ padding: '20px', borderBottom: '1px solid rgba(59, 130, 246, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '22px', fontWeight: 900, color: '#ffffff' }}>
-              FIT <span style={{ color: '#3B82F6' }}>PLUS</span>
+        <div style={{ padding: '20px 16px 14px', borderBottom: '1px solid rgba(59, 130, 246, 0.15)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '22px', fontWeight: 900, color: '#ffffff' }}>
+                FIT <span style={{ color: '#3B82F6' }}>PLUS</span>
+              </div>
+              <div style={{ fontSize: '11px', color: '#8CA0BA', letterSpacing: '1px' }}>
+                OWNER CONSOLE
+              </div>
             </div>
-            <div style={{ fontSize: '11px', color: '#8CA0BA', letterSpacing: '1px' }}>
-              OWNER CONSOLE
-            </div>
+            <button
+              className="show-on-mobile"
+              onClick={() => setMobileNavOpen(false)}
+              aria-label="Close navigation menu"
+              style={{ background: 'none', border: 'none', color: '#8CA0BA', cursor: 'pointer', padding: 4 }}
+            >
+              <X size={20} />
+            </button>
           </div>
+
+          {/* Quick Add Member button in Sidebar for Desktop and Mobile Drawer */}
           <button
-            onClick={() => setMobileNavOpen(false)}
-            style={{ background: 'none', border: 'none', color: '#8CA0BA', cursor: 'pointer', padding: 4 }}
+            type="button"
+            data-testid="sidebar-add-member-btn"
+            onClick={() => {
+              setAddModalInitialData(null);
+              setShowAddModal(true);
+              setMobileNavOpen(false);
+            }}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              padding: '10px 14px',
+              borderRadius: '10px',
+              backgroundColor: 'var(--blue, #3B82F6)',
+              color: '#ffffff',
+              border: 'none',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 0 16px rgba(59, 130, 246, 0.35)',
+            }}
           >
-            <X size={20} />
+            <Plus size={16} strokeWidth={2.5} />
+            <span>Add Member</span>
           </button>
         </div>
 
@@ -261,6 +282,7 @@ export default function AdminLayout({ navigate }) {
             return (
               <button
                 key={item.id}
+                data-tab-id={item.id}
                 onClick={() => {
                   setActiveTab(item.id);
                   if (item.id === 'Members') setMemberFilter('ALL');
@@ -332,7 +354,7 @@ export default function AdminLayout({ navigate }) {
       </aside>
 
       {/* Main Dynamic View Content */}
-      <main style={{ paddingBottom: '90px' }} key={dataVersion}>
+      <main className="admin-main-viewport" key={dataVersion}>
         {activeTab === 'Dashboard' && (
           <AdminDashboard
             onNavigateTo={handleNavigateTo}
@@ -368,6 +390,7 @@ export default function AdminLayout({ navigate }) {
 
       {/* Admin Mobile Bottom Navigation (Strict 3-Tab Console Bar from screenshot) */}
       <nav
+        className="admin-mobile-bottom-nav"
         style={{
           position: 'fixed',
           bottom: 0,

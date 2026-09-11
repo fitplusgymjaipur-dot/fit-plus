@@ -654,6 +654,7 @@ export default function Hero({ navigate, onOpenPlans }) {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={scrollToMemberships}
+          data-testid="hero-start-now-btn"
           style={{
             width: '100%',
             padding: '1rem 1.5rem',

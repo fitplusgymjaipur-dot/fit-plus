@@ -1875,3 +1875,7 @@ export const GymStore = {
     }
   }
 };
+
+if (typeof window !== 'undefined') {
+  window.GymStore = GymStore;
+}

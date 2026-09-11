@@ -1,7 +1,8 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { Search } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { formatDate } from '../../lib/dates.js';
+import { cleanPhoneForWhatsApp } from '../../lib/phone.js';
 import { PageHeader, EmptyState } from './AdminCommon.jsx';
 import InvoiceModal from '../modals/InvoiceModal.jsx';
 
@@ -56,7 +57,7 @@ export default function AdminInvoices() {
       </div>
 
       {/* Cards List */}
-      <div style={{ padding: '0 16px' }}>
+      <div className="admin-cards-grid" style={{ padding: '0 16px' }}>
         {filtered.length > 0 ? (
           filtered.map((inv) => {
             const orig = Number(inv.original_amount || inv.final_amount || inv.amount || 0);
@@ -64,7 +65,6 @@ export default function AdminInvoices() {
             const disc = Number(inv.discount_amount || 0);
             const bal = Number(inv.balance_amount || 0);
             const isPaid = bal <= 0;
-            const cleanMobile = (inv.member_mobile || '').replace(/\D/g, '');
             const token = inv.secure_token || inv.id;
             const invoiceUrl = `${window.location.origin}/invoice/${token}`;
 
@@ -142,7 +142,7 @@ export default function AdminInvoices() {
                     View
                   </button>
                   <a
-                    href={`https://wa.me/91${cleanMobile}?text=${waMsg}`}
+                    href={`https://wa.me/${cleanPhoneForWhatsApp(inv.member_mobile)}?text=${waMsg}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="action-btn btn-whatsapp"

@@ -1,7 +1,9 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { GymStore } from '../../lib/storage.js';
+import { cleanPhoneForWhatsApp } from '../../lib/phone.js';
 import { PageHeader, EmptyState } from './AdminCommon.jsx';
 import CollectPaymentModal from './CollectPaymentModal.jsx';
+import Avatar from '../common/Avatar.jsx';
 
 export default function AdminPendingPayments({ onSelectMember }) {
   const [pendingList, setPendingList] = useState(() => GymStore.getPendingPayments());
@@ -15,20 +17,13 @@ export default function AdminPendingPayments({ onSelectMember }) {
     <div style={{ padding: '0 0 24px', minHeight: '100%', boxSizing: 'border-box' }}>
       <PageHeader title="Pending Dues" count={pendingList.length} />
 
-      <div style={{ padding: '0 16px' }}>
+      <div className="admin-cards-grid" style={{ padding: '0 16px' }}>
         {pendingList.length > 0 ? (
           pendingList.map((item) => {
             const { membership, member } = item;
             const total = Number(membership.final_amount || membership.amount_snapshot || 0);
             const paid = Number(membership.paid_amount || 0);
             const balance = Number(membership.balance_amount || (total - paid));
-            const cleanMobile = (member.mobile || '').replace(/\D/g, '');
-            const initials = (member.full_name || 'Member')
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase();
 
             const waMsg = encodeURIComponent(
               `Hi ${member.full_name}, you have a pending balance of ₹${balance.toLocaleString('en-IN')} for your FIT PLUS membership. Please clear the dues at your earliest convenience. Thank you!`
@@ -42,23 +37,12 @@ export default function AdminPendingPayments({ onSelectMember }) {
               >
                 {/* Header: avatar + name + plan + partial badge */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                  <div
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: '50%',
-                      flexShrink: 0,
-                      background: 'rgba(245,158,11,0.15)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: '#F59E0B',
-                    }}
-                  >
-                    {initials}
-                  </div>
+                  <Avatar
+                    src={member.photo_url || member.avatar_url}
+                    name={member.full_name}
+                    size="sm"
+                    onClick={() => onSelectMember && onSelectMember(member)}
+                  />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
@@ -68,7 +52,9 @@ export default function AdminPendingPayments({ onSelectMember }) {
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                         color: '#F0F6FC',
+                        cursor: 'pointer',
                       }}
+                      onClick={() => onSelectMember && onSelectMember(member)}
                     >
                       {member.full_name}
                     </div>
@@ -124,7 +110,7 @@ export default function AdminPendingPayments({ onSelectMember }) {
                     Record Payment
                   </button>
                   <a
-                    href={`https://wa.me/91${cleanMobile}?text=${waMsg}`}
+                    href={`https://wa.me/${cleanPhoneForWhatsApp(member.mobile)}?text=${waMsg}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="action-btn btn-whatsapp"

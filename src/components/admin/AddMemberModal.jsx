@@ -5,7 +5,8 @@ import { toISODateString } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { buildWelcomeWhatsAppUrl } from '../../lib/whatsapp.js';
 import { compressAndResizeImage } from '../../lib/image.js';
-import { DEFAULT_MEMBER_PASSWORD } from '../../config/gym.config.js';
+import { cleanPhoneForTel } from '../../lib/phone.js';
+import Avatar from '../common/Avatar.jsx';
 
 const PLAN_PRESETS = [
   { name: '1 MONTH', months: 1, original: 1200, discount: 200, defaultFinal: 1000 },
@@ -140,9 +141,41 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       canonicalPaymentStatus = 'pending';
     }
 
+    if (!username.trim()) {
+      setError('Member portal username is required.');
+      setSubmitting(false);
+      return;
+    }
+
+    const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if (cleanUsername.length < 3) {
+      setError('Username must be at least 3 characters (letters, numbers, underscores).');
+      setSubmitting(false);
+      return;
+    }
+
+    const existingUser = GymStore.getUserByUsername(cleanUsername);
+    if (existingUser) {
+      setError(`Username "@${cleanUsername}" is already taken. Please choose another username.`);
+      setSubmitting(false);
+      return;
+    }
+
+    if (!password.trim()) {
+      setError('Member portal password is required.');
+      setSubmitting(false);
+      return;
+    }
+
+    if (password.trim().length < 4) {
+      setError('Password must be at least 4 characters.');
+      setSubmitting(false);
+      return;
+    }
+
     const finalMobile = `+91${mobile}`;
-    const finalUsername = (username || `m${mobile}`).trim();
-    const finalPassword = password.trim() || 'gym2024';
+    const finalUsername = cleanUsername;
+    const finalPassword = password.trim();
 
     try {
       // 1. If photo was selected, upload it to Supabase Storage first
@@ -342,12 +375,13 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
               </div>
 
               <div className="form-group">
-                <label>Member Portal Password (Optional, default: gym2024)</label>
+                <label>Member Portal Password * (Required for member portal login)</label>
                 <input
                   type="text"
-                  placeholder="Enter custom password or leave blank for gym2024"
+                  placeholder="Set member password (min 4 characters)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  required
                 />
               </div>
 
@@ -549,15 +583,9 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
             return (
               <div className="add-member-success-view">
                 <CheckCircle className="text-green mx-auto mb-2" size={54} />
-                {memberProfile.avatar_url ? (
-                  <div className="success-avatar-wrap mx-auto mb-2">
-                    <img src={memberProfile.avatar_url} alt={memberProfile.full_name} className="success-avatar-img" />
-                  </div>
-                ) : (
-                  <div className="avatar-circle-lg mx-auto mb-2">
-                    {memberProfile.full_name ? memberProfile.full_name.charAt(0).toUpperCase() : 'M'}
-                  </div>
-                )}
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px' }}>
+                  <Avatar src={memberProfile.avatar_url} name={memberProfile.full_name} size="xl" />
+                </div>
                 <h2 className="modal-title">{memberProfile.full_name}</h2>
                 <p className="modal-subtitle">
                   Account created for <strong>{memberProfile.full_name}</strong> with mobile <strong>{memberProfile.mobile}</strong> and verified invoice <strong>{invoice.invoice_number}</strong>.
@@ -628,7 +656,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                     </div>
                     <div>
                       <span style={{ fontSize: '10px', color: '#8CA0BA', display: 'block' }}>Password</span>
-                      <strong style={{ fontSize: '13px', color: '#ffffff', fontFamily: 'monospace' }}>{password.trim() || 'gym2024'}</strong>
+                      <strong style={{ fontSize: '13px', color: '#ffffff', fontFamily: 'monospace' }}>{password.trim()}</strong>
                     </div>
                   </div>
                 </div>
@@ -659,7 +687,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                   </a>
 
                   <a
-                    href={`tel:${memberProfile.mobile}`}
+                    href={`tel:${cleanPhoneForTel(memberProfile.mobile)}`}
                     className="btn-ghost"
                     style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px', fontSize: '12px' }}
                   >

@@ -78,7 +78,8 @@ function App() {
     try {
       const seen = sessionStorage.getItem(INTRO_SESSION_KEY);
       const path = window.location.pathname.toLowerCase();
-      const isHome = path === '/' || path === '';
+      const search = window.location.search.toLowerCase();
+      const isHome = (path === '/' || path === '') && !search.includes('admin') && !search.includes('dashboard') && !search.includes('login') && !search.includes('invoice');
       return isHome && !seen;
     } catch {
       return false;
@@ -261,7 +262,6 @@ function App() {
         <Hero navigate={navigate} onOpenPlans={() => setShowPlansModal(true)} />
         {renderSectionsAt(1)}
         {renderSectionsAt(2)}
-        <InlinePlans onOpenPlans={() => setShowPlansModal(true)} />
         {renderSectionsAt(3)}
         <Gallery />
         {renderSectionsAt(4)}

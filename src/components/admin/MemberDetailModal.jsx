@@ -12,6 +12,7 @@ import { cleanPhoneForWhatsApp, cleanPhoneForTel } from '../../lib/phone.js';
 import InvoiceModal from '../modals/InvoiceModal.jsx';
 import ProfilePhotoViewerModal from '../common/ProfilePhotoViewerModal.jsx';
 import { compressAndResizeImage } from '../../lib/image.js';
+import Avatar from '../common/Avatar.jsx';
 
 const TEMPLATES = [
   { id: 'welcome', label: 'Welcome', icon: '👋' },
@@ -88,7 +89,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
       case '7days':
         return `Hey ${member.username}, your Fit Plus membership expires in 7 days on ${expDate}. Renew it to keep your momentum going and maintain your workout routine.`;
       case 'expired':
-        return `Hey ${member.username}, your Fit Plus membership expired on ${expDate}. Don't break your ${streakCount}-day streak! Come back and continue training like a champion.`;
+        return `Hey ${member.username}, your Fit Plus membership expired on ${expDate}. Every champion faces pauses, but consistency is where real results live! Renew whenever you're ready to restart your training streak (${streakCount} day peak) and crush your next goal with us. We're in your corner!`;
       case 'custom':
       default:
         return `Hi ${member.full_name}, this is Fit Plus Gym. We hope your workout journey is going strong!`;
@@ -109,10 +110,30 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
     }
   };
 
-  // Send Actions
-  const handleSendWhatsApp = () => {
+  // Send Action 1: Member Panel Only
+  const handleSendToPortal = () => {
     const textToSend = composerText || getTemplateText(selectedTemplate);
-    // Dual dispatch: Also auto-sync to Member Portal
+    GymStore.sendMemberSplashMessage({
+      userId: member.id,
+      type: selectedTemplate.includes('expir') ? 'expiry' : selectedTemplate === 'payment' ? 'payment' : 'owner_message',
+      title: 'Notice from Fit Plus Gym',
+      message: textToSend
+    });
+    setPortalSentAlert(true);
+    setTimeout(() => setPortalSentAlert(false), 4000);
+  };
+
+  // Send Action 2: WhatsApp Only
+  const handleSendWhatsAppOnly = () => {
+    const textToSend = composerText || getTemplateText(selectedTemplate);
+    const cleanPhone = cleanPhoneForWhatsApp(member.mobile);
+    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(textToSend)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  // Send Action 3: Send to Both (Member Panel + WhatsApp)
+  const handleSendToBoth = () => {
+    const textToSend = composerText || getTemplateText(selectedTemplate);
     GymStore.sendMemberSplashMessage({
       userId: member.id,
       type: selectedTemplate.includes('expir') ? 'expiry' : selectedTemplate === 'payment' ? 'payment' : 'owner_message',
@@ -125,18 +146,6 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
     const cleanPhone = cleanPhoneForWhatsApp(member.mobile);
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(textToSend)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleSendToPortal = () => {
-    const textToSend = composerText || getTemplateText(selectedTemplate);
-    GymStore.sendMemberSplashMessage({
-      userId: member.id,
-      type: selectedTemplate.includes('expir') ? 'expiry' : selectedTemplate === 'payment' ? 'payment' : 'owner_message',
-      title: 'Notice from Fit Plus Gym',
-      message: textToSend
-    });
-    setPortalSentAlert(true);
-    setTimeout(() => setPortalSentAlert(false), 4000);
   };
 
   const handlePhotoChange = async (e) => {
@@ -179,25 +188,15 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
         {/* Header with Member Identity */}
         <div className="modal-detail-head">
           <div className="detail-member-identity flex items-start gap-3" style={{ width: '100%' }}>
-            <div className="relative group flex-shrink-0">
-              <div
-                className={`avatar-circle-lg ${currentAvatarUrl ? 'cursor-pointer hover:ring-2 hover:ring-primary transition-all overflow-hidden' : ''}`}
+            <div className="relative flex-shrink-0">
+              <Avatar
+                src={currentAvatarUrl}
+                name={member.full_name}
+                size="lg"
                 onClick={() => currentAvatarUrl && setShowPhotoViewer(true)}
-                title={currentAvatarUrl ? 'Click to view full photo' : 'No photo uploaded'}
-              >
-                {currentAvatarUrl ? (
-                  <img
-                    src={currentAvatarUrl}
-                    alt={member.full_name}
-                    className="w-full h-full object-cover"
-                    onError={(e) => { e.target.style.display = 'none'; }}
-                  />
-                ) : (
-                  member.full_name.charAt(0).toUpperCase()
-                )}
-              </div>
+              />
               {uploadingPhoto && (
-                <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center text-white">
+                <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center text-white" style={{ borderRadius: '50%' }}>
                   <Loader2 size={18} className="animate-spin" />
                 </div>
               )}
@@ -287,6 +286,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
 
           <button
             type="button"
+            data-testid="detail-modal-message-btn"
             className={`quick-action-btn quick-action-message ${showMessageComposer ? 'active' : ''}`}
             onClick={handleToggleComposer}
           >
@@ -375,37 +375,64 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
               </div>
             )}
 
-            {/* Dual Actions: Send on WhatsApp & Send to Member Portal */}
-            <div className="composer-actions-row">
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={handleSendWhatsApp}
-                style={{
-                  backgroundColor: '#10B981',
-                  borderColor: '#10B981',
-                  gap: '6px',
-                  fontSize: '13px',
-                  minHeight: '44px',
-                }}
-              >
-                <MessageCircle size={16} />
-                <span>Send on WhatsApp</span>
-              </button>
-
+            {/* 3 Delivery Options: Send to Member Panel, Send to WhatsApp, Send to Both */}
+            <div className="composer-actions-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
               <button
                 type="button"
                 className="btn-primary"
                 onClick={handleSendToPortal}
                 style={{
-                  backgroundColor: '#3B82F6',
+                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                  borderColor: 'rgba(59, 130, 246, 0.4)',
+                  color: '#60A5FA',
                   gap: '6px',
-                  fontSize: '13px',
-                  minHeight: '44px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  minHeight: '40px',
+                  padding: '8px 12px',
                 }}
               >
-                <Globe size={16} />
-                <span>Send to Member Portal</span>
+                <Globe size={15} />
+                <span>Send to Member Panel</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSendWhatsAppOnly}
+                style={{
+                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                  borderColor: 'rgba(16, 185, 129, 0.4)',
+                  color: '#10B981',
+                  gap: '6px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  minHeight: '40px',
+                  padding: '8px 12px',
+                }}
+              >
+                <MessageCircle size={15} />
+                <span>Send to WhatsApp</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleSendToBoth}
+                style={{
+                  backgroundColor: '#3B82F6',
+                  borderColor: '#3B82F6',
+                  color: '#ffffff',
+                  gap: '6px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  minHeight: '40px',
+                  padding: '8px 12px',
+                  boxShadow: '0 0 12px rgba(59, 130, 246, 0.35)',
+                }}
+              >
+                <Send size={15} />
+                <span>Send to Both</span>
               </button>
             </div>
           </div>

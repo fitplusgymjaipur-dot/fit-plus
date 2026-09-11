@@ -23,6 +23,7 @@ import MilestoneCelebrationModal from '../modals/MilestoneCelebrationModal.jsx';
 import MemberSplashModal from '../modals/MemberSplashModal.jsx';
 import ProfilePhotoViewerModal from '../common/ProfilePhotoViewerModal.jsx';
 import BottomTabBar from '../common/BottomTabBar.jsx';
+import Avatar from '../common/Avatar.jsx';
 
 export default function MemberDashboard({ navigate }) {
   const session = AuthService.getMemberSession();
@@ -259,22 +260,15 @@ export default function MemberDashboard({ navigate }) {
 
         <div className="app-bar-center">
           <div
-            className={`app-member-badge ${profile.avatar_url ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''}`}
-            onClick={() => profile.avatar_url && setShowPhotoViewer(true)}
-            title={profile.avatar_url ? "Click to view full photo" : `@${profile.username}`}
+            className="app-member-badge"
+            title={`@${profile.username}`}
           >
-            <div className="avatar-circle overflow-hidden">
-              {profile.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt={profile.full_name}
-                  className="w-full h-full object-cover"
-                  onError={(e) => { e.target.style.display = 'none'; }}
-                />
-              ) : (
-                profile.full_name.charAt(0).toUpperCase()
-              )}
-            </div>
+            <Avatar
+              src={profile.avatar_url}
+              name={profile.full_name}
+              size="sm"
+              onClick={() => profile.avatar_url && setShowPhotoViewer(true)}
+            />
             <div className="app-member-text">
               <strong className="app-member-name">{profile.full_name}</strong>
               <small className="app-member-username">@{profile.username}</small>

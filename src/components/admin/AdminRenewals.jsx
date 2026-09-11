@@ -1,7 +1,9 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { GymStore } from '../../lib/storage.js';
 import { getDaysRemaining } from '../../lib/dates.js';
+import { cleanPhoneForWhatsApp } from '../../lib/phone.js';
 import { PageHeader, EmptyState } from './AdminCommon.jsx';
+import Avatar from '../common/Avatar.jsx';
 
 export default function AdminRenewals({ onRenewMember }) {
   const members = GymStore.getMembers();
@@ -36,18 +38,11 @@ export default function AdminRenewals({ onRenewMember }) {
     <div style={{ padding: '0 0 24px', minHeight: '100%', boxSizing: 'border-box' }}>
       <PageHeader title="Renewals" count={renewalsList.length} />
 
-      <div style={{ padding: '0 16px' }}>
+      <div className="admin-cards-grid" style={{ padding: '0 16px' }}>
         {renewalsList.length > 0 ? (
           renewalsList.map((m) => {
             const isExpired = m.isExpired;
             const daysLeft = m.daysLeft;
-            const cleanMobile = (m.mobile || '').replace(/\D/g, '');
-            const initials = (m.name || 'Member')
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase();
 
             const waMessage = encodeURIComponent(
               `Hi ${m.name}, your FIT PLUS membership has ${
@@ -65,23 +60,11 @@ export default function AdminRenewals({ onRenewMember }) {
               >
                 {/* Header: avatar + name + expiry subtitle + badge */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                  <div
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: '50%',
-                      flexShrink: 0,
-                      background: isExpired ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: isExpired ? '#EF4444' : '#F59E0B',
-                    }}
-                  >
-                    {initials}
-                  </div>
+                  <Avatar
+                    src={m.member.photo_url || m.member.avatar_url}
+                    name={m.name}
+                    size="sm"
+                  />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
@@ -118,7 +101,7 @@ export default function AdminRenewals({ onRenewMember }) {
                 {/* Vertical Stacked Full-Width Actions */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <a
-                    href={`https://wa.me/91${cleanMobile}?text=${waMessage}`}
+                    href={`https://wa.me/${cleanPhoneForWhatsApp(m.mobile)}?text=${waMessage}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="action-btn btn-whatsapp"

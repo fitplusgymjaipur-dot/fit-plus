@@ -25,7 +25,7 @@ export default function Pricing({ isOpen, onClose }) {
 
   return (
     <AnimatePresence>
-      <div style={{ position: 'fixed', inset: 0, zIndex: 9999 }}>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -49,13 +49,9 @@ export default function Pricing({ isOpen, onClose }) {
           exit={{ y: '100%' }}
           transition={{ type: 'spring', damping: 28, stiffness: 280 }}
           style={{
-            position: 'fixed',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            margin: '0 auto',
+            position: 'relative',
             width: '100%',
-            maxWidth: '480px',
+            maxWidth: '500px',
             maxHeight: '92vh',
             background: 'var(--bg-card, #0E1424)',
             borderRadius: '20px 20px 0 0',

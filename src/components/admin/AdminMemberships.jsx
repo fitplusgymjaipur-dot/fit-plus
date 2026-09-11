@@ -1,8 +1,10 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { Search } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates.js';
+import { cleanPhoneForWhatsApp } from '../../lib/phone.js';
 import { PageHeader, EmptyState } from './AdminCommon.jsx';
+import Avatar from '../common/Avatar.jsx';
 
 export default function AdminMemberships({ onSelectMember }) {
   const memberships = GymStore.getAllMembershipsWithDetails();
@@ -99,40 +101,24 @@ export default function AdminMemberships({ onSelectMember }) {
       </div>
 
       {/* Cards List */}
-      <div style={{ padding: '0 16px' }}>
+      <div className="admin-cards-grid" style={{ padding: '0 16px' }}>
         {filtered.length > 0 ? (
           filtered.map((m) => {
             const daysLeft = getDaysRemaining(m.end_date);
             const status = getMembershipStatus(m.end_date);
-            const cleanMobile = (m.member_mobile || '').replace(/\D/g, '');
-            const initials = (m.member_name || 'Member')
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase();
+            const target = allMembers.find((mem) => mem.id === m.user_id || mem.id === m.member_id);
+            const avatarUrl = target?.photo_url || target?.avatar_url || m.avatar_url;
 
             return (
               <div key={m.id} className="section-card">
                 {/* Top row: avatar + name + status */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                  <div
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: '50%',
-                      flexShrink: 0,
-                      background: '#1e3a5f',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 14,
-                      fontWeight: 700,
-                      color: '#3B82F6',
-                    }}
-                  >
-                    {initials}
-                  </div>
+                  <Avatar
+                    src={avatarUrl}
+                    name={m.member_name}
+                    size="sm"
+                    onClick={() => handleDetailsClick(m)}
+                  />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
@@ -142,7 +128,9 @@ export default function AdminMemberships({ onSelectMember }) {
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                         color: '#F0F6FC',
+                        cursor: 'pointer',
                       }}
+                      onClick={() => handleDetailsClick(m)}
                     >
                       {m.member_name}
                     </div>
@@ -198,7 +186,7 @@ export default function AdminMemberships({ onSelectMember }) {
                     Details
                   </button>
                   <a
-                    href={`https://wa.me/91${cleanMobile}`}
+                    href={`https://wa.me/${cleanPhoneForWhatsApp(m.member_mobile)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="action-btn btn-whatsapp"

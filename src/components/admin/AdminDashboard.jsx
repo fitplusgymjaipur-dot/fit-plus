@@ -4,6 +4,7 @@ import { GymStore } from '../../lib/storage';
 import { formatCurrency } from '../../lib/invoice';
 import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates';
 import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
+import Avatar from '../common/Avatar.jsx';
 
 export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMember }) {
   const stats = GymStore.getAdminStats();
@@ -88,7 +89,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
   };
 
   return (
-    <div className="admin-dashboard-container" style={{ maxWidth: '480px', margin: '0 auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className="admin-dashboard-container" style={{ margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
       {/* Title & Live Floor Indicator */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.02em', margin: 0 }}>
@@ -109,8 +110,8 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
         </span>
       </div>
 
-      {/* 2-Column KPI Metrics Grid (from screenshot) */}
-      <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+      {/* KPI Metrics Grid */}
+      <section className="admin-metrics-desktop-grid">
         {/* Total Members */}
         <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div style={{ fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>Total Members</div>
@@ -279,7 +280,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
       </section>
 
       {/* Directory Snapshot Section (Recent Members from screenshot) */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <section style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
             <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--blue, #3B82F6)', letterSpacing: '0.1em', textTransform: 'uppercase', display: 'block' }}>
@@ -300,7 +301,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
         </div>
 
         {/* Filter Chips */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', paddingBottom: '4px', scrollbarWidth: 'none' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', paddingBottom: '4px', scrollbarWidth: 'none', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
           {[
             { id: 'ALL', label: `All (${members.length})` },
             { id: 'ACTIVE', label: 'Active' },
@@ -341,6 +342,10 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
           paddingBottom: '8px',
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
+          width: '100%',
+          maxWidth: '100%',
+          minWidth: 0,
+          boxSizing: 'border-box',
         }}>
           {filteredRecentMembers.map((m, idx) => {
             const mem = GymStore.getCurrentMembershipForUser(m.id);
@@ -376,31 +381,26 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
                 }}
               >
                 {/* Member Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '50%',
-                        background: getAvatarGradient(idx),
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 800,
-                        color: '#ffffff',
-                        fontSize: '13px',
-                        flexShrink: 0,
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      {getInitials(m.full_name)}
-                    </div>
-                    <div>
-                      <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', margin: 0, letterSpacing: '-0.01em' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                    <Avatar
+                      src={m.photo_url || m.avatar_url}
+                      name={m.full_name}
+                      size="md"
+                      onClick={() => onSelectMember(m)}
+                    />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <h3
+                        className="member-truncate-name"
+                        style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff', margin: 0, letterSpacing: '-0.01em', cursor: 'pointer' }}
+                        onClick={() => onSelectMember(m)}
+                      >
                         {m.full_name}
                       </h3>
-                      <span style={{ fontSize: '12px', color: '#8CA0BA', fontFamily: 'monospace' }}>
+                      <span
+                        className="member-truncate-name"
+                        style={{ fontSize: '12px', color: '#8CA0BA', fontFamily: 'monospace', display: 'block' }}
+                      >
                         @{m.username}
                       </span>
                     </div>
