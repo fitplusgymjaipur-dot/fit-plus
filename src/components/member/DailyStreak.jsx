@@ -3,7 +3,7 @@ import { Flame, Check, ShieldCheck, Calendar, Zap } from 'lucide-react';
 import { isSunday, formatDate } from '../../lib/dates.js';
 import CheckInModal from './CheckInModal.jsx';
 
-export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
+export default function DailyStreak({ streakData, profile, onCheckInSuccess, isExpired = false }) {
   const [showCheckInModal, setShowCheckInModal] = useState(false);
   const todayIsSunday = isSunday(new Date());
 
@@ -17,6 +17,10 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
   } = streakData || {};
 
   const handleConfirmCheckIn = async (username) => {
+    if (isExpired) {
+      alert('Membership has expired. Renewal required to check in.');
+      return;
+    }
     const res = await onCheckInSuccess(username);
     if (res !== false) {
       setShowCheckInModal(false);
@@ -51,7 +55,9 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
       </div>
 
       <p className="streak-status-text">
-        {checkedInToday
+        {isExpired
+          ? 'Membership expired. Your historic journey and badges remain safely preserved.'
+          : checkedInToday
           ? 'Great work today — session logged. See you tomorrow!'
           : todayIsSunday
           ? 'Sunday is a rest day. Recovery is part of training.'
@@ -60,22 +66,42 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess }) {
           : 'Show up today. Your future self is counting on it.'}
       </p>
 
+      {/* Check-In Honesty Notice */}
+      <div className="checkin-honesty-notice">
+        <ShieldCheck size={16} className="flex-shrink-0 mt-0.5" style={{ color: '#60A5FA' }} />
+        <p className="checkin-honesty-text">
+          <span className="checkin-honesty-highlight">Be honest</span> — check in only if you are actually at the gym. Your check-in directly affects your fitness journey and progress.
+        </p>
+      </div>
+
       <div className="streak-action-wrap">
-        <button
-          className={`btn-checkin ${checkedInToday ? 'btn-checkin-completed' : 'btn-primary'}`}
-          onClick={() => setShowCheckInModal(true)}
-          disabled={checkedInToday}
-        >
-          {checkedInToday ? (
-            <>
-              <Check size={18} /> Checked In Today
-            </>
-          ) : (
-            <>
-              <Flame size={18} /> Check In Today
-            </>
-          )}
-        </button>
+        {isExpired ? (
+          <button
+            type="button"
+            className="btn-checkin btn-checkin-expired"
+            disabled={true}
+            title="Membership has expired. Renewal required to check in."
+          >
+            Membership Expired — Renewal Required
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`btn-checkin ${checkedInToday ? 'btn-checkin-completed' : 'btn-primary'}`}
+            onClick={() => setShowCheckInModal(true)}
+            disabled={checkedInToday}
+          >
+            {checkedInToday ? (
+              <>
+                <Check size={18} /> Checked In Today
+              </>
+            ) : (
+              <>
+                <Flame size={18} /> Check In Today
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       <div className="streak-footer-details">

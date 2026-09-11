@@ -135,7 +135,7 @@ export default function FitnessJourney({ startDate, attendanceRecords = [], isEx
           textAlign: 'center',
         }}>
           <div style={{ fontSize: '18px', fontWeight: 800, color: '#10B981', fontFamily: 'monospace', lineHeight: 1.1 }}>
-            {journey.overallProgressPercent}%
+            {journey.overallProgressPercentFormatted || `${journey.overallProgressPercent}%`}
           </div>
           <div style={{ fontSize: '10px', fontWeight: 700, color: '#8CA0BA', textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: '3px' }}>
             Complete

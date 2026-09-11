@@ -92,7 +92,7 @@ export default function MemberDashboard({ navigate }) {
         };
       }
     }
-    const streak = calculateStreak(attendanceLogs);
+    const streak = calculateStreak(attendanceLogs, gymSettings, p.journey_start_date || p.created_at);
 
     setProfile(p);
     setMembership(curMem);
@@ -186,12 +186,16 @@ export default function MemberDashboard({ navigate }) {
 
   const handleCheckIn = async (confirmedUsername) => {
     if (!profile) return false;
+    if (!membership || daysRemaining < 0) {
+      alert('Your membership has expired. Please renew your membership to continue tracking attendance.');
+      return false;
+    }
     try {
       const result = await GymStore.checkInUser(profile.id, confirmedUsername);
 
       // Re-read attendance immediately
       const updatedLogs = GymStore.getUserAttendance(profile.id);
-      const updatedStreak = calculateStreak(updatedLogs);
+      const updatedStreak = calculateStreak(updatedLogs, settings, profile.journey_start_date || profile.created_at);
 
       setAttendance([...updatedLogs]);
       setStreakData(updatedStreak);
@@ -440,6 +444,7 @@ export default function MemberDashboard({ navigate }) {
             streakData={streakData}
             profile={profile}
             onCheckInSuccess={handleCheckIn}
+            isExpired={!membership || daysRemaining < 0}
           />
         </div>
 

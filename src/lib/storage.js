@@ -909,6 +909,12 @@ export const GymStore = {
     return data.profiles.find(p => p.id === id);
   },
 
+  getUserByUsername(username) {
+    const data = getLocalData();
+    const clean = String(username || '').trim().toLowerCase();
+    return (data.profiles || []).find(p => p.username?.toLowerCase() === clean) || null;
+  },
+
   findAdmin(identifier) {
     const data = getLocalData();
     const clean = String(identifier || '').trim().toLowerCase();
@@ -1230,9 +1236,13 @@ export const GymStore = {
 
     let apiPromise = Promise.resolve(syncData);
     if (isBrowser && typeof fetch !== 'undefined') {
+      const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = abortCtrl ? setTimeout(() => abortCtrl.abort(), 12000) : null;
+
       apiPromise = fetch('/api/admin/members', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: abortCtrl ? abortCtrl.signal : undefined,
         body: JSON.stringify({
           fullName,
           email,
@@ -1252,6 +1262,7 @@ export const GymStore = {
           avatarUrl: finalAvatar
         })
       }).then(async (res) => {
+        if (timeoutId) clearTimeout(timeoutId);
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.success) {
           if (res.status === 404) {
@@ -1291,6 +1302,13 @@ export const GymStore = {
         }
         saveLocalData(curData);
         return syncData;
+      }).catch((err) => {
+        if (timeoutId) clearTimeout(timeoutId);
+        if (err.name === 'AbortError') {
+          console.warn('Member creation request timed out after 12s, keeping local record.');
+          return syncData;
+        }
+        throw err;
       });
     }
 

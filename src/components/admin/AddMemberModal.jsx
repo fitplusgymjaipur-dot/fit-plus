@@ -46,6 +46,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
 
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [successState, setSuccessState] = useState(false);
   const [createdResult, setCreatedResult] = useState(null);
 
   // Derived financial numbers
@@ -114,77 +115,64 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
     setError('');
     setSubmitting(true);
 
-    if (!mobile || mobile.length < 10) {
-      setError('A valid 10-digit mobile number is required.');
-      setSubmitting(false);
-      return;
-    }
-
-    if (disc > orig) {
-      setError(`Discount (${formatCurrency(disc)}) cannot be greater than the original price (${formatCurrency(orig)}).`);
-      setSubmitting(false);
-      return;
-    }
-
-    if (paymentOption === 'partial' && paidAmount > finalPrice) {
-      setError(`Paid amount (${formatCurrency(paidAmount)}) cannot exceed the final price (${formatCurrency(finalPrice)}).`);
-      setSubmitting(false);
-      return;
-    }
-
-    let canonicalPaymentStatus = 'paid';
-    if (balanceAmount <= 0 && finalPrice > 0) {
-      canonicalPaymentStatus = 'paid';
-    } else if (paidAmount > 0) {
-      canonicalPaymentStatus = 'partially_paid';
-    } else {
-      canonicalPaymentStatus = 'pending';
-    }
-
-    if (!username.trim()) {
-      setError('Member portal username is required.');
-      setSubmitting(false);
-      return;
-    }
-
-    const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-    if (cleanUsername.length < 3) {
-      setError('Username must be at least 3 characters (letters, numbers, underscores).');
-      setSubmitting(false);
-      return;
-    }
-
-    const existingUser = GymStore.getUserByUsername(cleanUsername);
-    if (existingUser) {
-      setError(`Username "@${cleanUsername}" is already taken. Please choose another username.`);
-      setSubmitting(false);
-      return;
-    }
-
-    if (!password.trim()) {
-      setError('Member portal password is required.');
-      setSubmitting(false);
-      return;
-    }
-
-    if (password.trim().length < 4) {
-      setError('Password must be at least 4 characters.');
-      setSubmitting(false);
-      return;
-    }
-
-    const finalMobile = `+91${mobile}`;
-    const finalUsername = cleanUsername;
-    const finalPassword = password.trim();
-
     try {
-      // 1. If photo was selected, upload it to Supabase Storage first
+      if (!mobile || mobile.length < 10) {
+        throw new Error('A valid 10-digit mobile number is required.');
+      }
+
+      if (disc > orig) {
+        throw new Error(`Discount (${formatCurrency(disc)}) cannot be greater than the original price (${formatCurrency(orig)}).`);
+      }
+
+      if (paymentOption === 'partial' && paidAmount > finalPrice) {
+        throw new Error(`Paid amount (${formatCurrency(paidAmount)}) cannot exceed the final price (${formatCurrency(finalPrice)}).`);
+      }
+
+      let canonicalPaymentStatus = 'paid';
+      if (balanceAmount <= 0 && finalPrice > 0) {
+        canonicalPaymentStatus = 'paid';
+      } else if (paidAmount > 0) {
+        canonicalPaymentStatus = 'partially_paid';
+      } else {
+        canonicalPaymentStatus = 'pending';
+      }
+
+      if (!username.trim()) {
+        throw new Error('Member portal username is required.');
+      }
+
+      const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+      if (cleanUsername.length < 3) {
+        throw new Error('Username must be at least 3 characters (letters, numbers, underscores).');
+      }
+
+      const existingUser = (typeof GymStore.getUserByUsername === 'function' ? GymStore.getUserByUsername(cleanUsername) : null) ||
+                           (typeof GymStore.findMemberByIdentifier === 'function' ? GymStore.findMemberByIdentifier(cleanUsername) : null);
+      if (existingUser) {
+        throw new Error(`Username "@${cleanUsername}" is already taken. Please choose another username.`);
+      }
+
+      if (!password.trim()) {
+        throw new Error('Member portal password is required.');
+      }
+
+      if (password.trim().length < 4) {
+        throw new Error('Password must be at least 4 characters.');
+      }
+
+      const finalMobile = `+91${mobile}`;
+      const finalUsername = cleanUsername;
+      const finalPassword = password.trim();
+      // 1. If photo was selected, upload it to Supabase Storage with 4s safety timeout
       let uploadedAvatarUrl = null;
       if (avatarDataUrl) {
         try {
+          const uploadAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const upTimer = uploadAbort ? setTimeout(() => uploadAbort.abort(), 4000) : null;
           const uploadRes = await fetch('/api/admin/cms?type=upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: uploadAbort ? uploadAbort.signal : undefined,
             body: JSON.stringify({
               fileData: avatarDataUrl,
               folder: 'member-avatars',
@@ -192,12 +180,13 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
               contentType: 'image/jpeg'
             })
           });
+          if (upTimer) clearTimeout(upTimer);
           const uploadJson = await uploadRes.json().catch(() => ({}));
           if (uploadJson.success && uploadJson.url) {
             uploadedAvatarUrl = uploadJson.url;
           }
         } catch (uploadErr) {
-          console.warn('Profile photo upload warning:', uploadErr);
+          console.warn('Profile photo upload notice:', uploadErr.message);
         }
       }
 
@@ -227,7 +216,15 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       }
 
       setCreatedResult(result);
+      setSuccessState(true);
       if (onSuccess) onSuccess(result);
+
+      // Automatically transition directly to newly created member's details
+      setTimeout(() => {
+        if (onSelectMember && (result.member || result.profile)) {
+          onSelectMember(result.member || result.profile);
+        }
+      }, 700);
     } catch (err) {
       setError(err.message || 'Failed to create member account.');
     } finally {
@@ -557,16 +554,21 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                 <button type="button" className="btn-ghost" onClick={onClose} disabled={submitting}>
                   Cancel
                 </button>
-                <button type="submit" className="btn-primary" disabled={submitting || processingPhoto}>
+                <button type="submit" className="btn-primary" disabled={submitting || processingPhoto || successState}>
                   {submitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin mr-2" />
-                      <span>Creating New User...</span>
+                      <span>Creating Member...</span>
+                    </>
+                  ) : successState ? (
+                    <>
+                      <CheckCircle size={16} className="text-green mr-2" />
+                      <span>Member Created! Opening Details...</span>
                     </>
                   ) : (
                     <>
                       <UserPlus size={16} />
-                      <span>Create New User</span>
+                      <span>Create Member</span>
                     </>
                   )}
                 </button>

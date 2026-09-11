@@ -218,8 +218,15 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
                 </button>
               </div>
 
-              <div className="detail-meta-line mt-1 text-xs">
-                <span className="font-mono text-primary">@{member.username}</span> · <span>{member.mobile}</span> ·{' '}
+              <div className="detail-meta-line mt-1 text-xs flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-primary font-bold bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20" style={{ color: '#60A5FA' }}>
+                  GYM-ID: #{String(member.id).slice(0, 8).toUpperCase()}
+                </span>
+                <span>·</span>
+                <span className="font-mono text-primary">@{member.username}</span>
+                <span>·</span>
+                <span>{member.mobile}</span>
+                <span>·</span>
                 <span className="text-muted">Joined {formatDate(member.created_at)}</span>
               </div>
 

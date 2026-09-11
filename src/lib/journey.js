@@ -14,6 +14,12 @@ import { CHAMPION_LABEL } from '../config/gym.config.js';
  * 7. On Day 1, reflects positive initial progress so user immediately sees Day 1 progress.
  */
 
+export const TOTAL_JOURNEY_DAYS = 547;
+export const BRONZE_TARGET_DAYS = 90;
+export const SILVER_TARGET_DAYS = 180;
+export const GOLD_TARGET_DAYS = 360;
+export const CHAMPION_TARGET_DAYS = 547;
+
 export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
   const startDate = parseLocalDate(startDateInput);
   startDate.setHours(0, 0, 0, 0);
@@ -25,10 +31,10 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
   const championDate = addMonths(startDate, 18);
   championDate.setHours(0, 0, 0, 0);
 
-  // Total days in an 18-month athletic journey (540 check-in days or calendar target)
-  const totalDaysIn18Months = Math.max(1, Math.round((championDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
+  // Total days in an 18-month athletic journey (Strictly 547 target check-in days = 100%)
+  const totalDaysIn18Months = TOTAL_JOURNEY_DAYS;
   
-  // Real check-in attendance records: progress strictly ties to actual check-ins
+  // Real check-in attendance records: progress strictly ties to unique attendance records
   const uniqueAttendanceDates = new Set(
     (Array.isArray(attendanceRecords) ? attendanceRecords : [])
       .map(a => toISODateString(a.check_in_date))
@@ -38,17 +44,20 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
   const checkedInToday = uniqueAttendanceDates.has(todayStr);
 
   // Progress strictly relies on actual attendance check-in count (no auto-advancing by calendar without check-in)
-  const daysCompleted = Math.min(totalDaysIn18Months, uniqueAttendanceDates.size);
-  const daysRemaining = Math.max(0, totalDaysIn18Months - daysCompleted);
+  const daysCompleted = Math.min(TOTAL_JOURNEY_DAYS, uniqueAttendanceDates.size);
+  const daysRemaining = Math.max(0, TOTAL_JOURNEY_DAYS - daysCompleted);
   const daysToChampion = daysRemaining;
   
-  // Progress percentage strictly based on real completed check-in days
-  const overallProgressPercent = Math.min(100, Math.max(0, Number(((daysCompleted / totalDaysIn18Months) * 100).toFixed(1))));
+  // Exact 18-Month Progress Formula: Progress% = min((daysCompleted / 547) * 100, 100)
+  // Formatted with 2 decimals (1 check-in = 0.18%, 2 check-ins = 0.37%, ..., 547 = 100.00%)
+  const rawProgress = Math.min(100, Math.max(0, (daysCompleted / TOTAL_JOURNEY_DAYS) * 100));
+  const overallProgressPercent = daysCompleted === 0 ? 0 : Number(rawProgress.toFixed(2));
+  const overallProgressPercentFormatted = daysCompleted === 0 ? '0%' : `${rawProgress.toFixed(2)}%`;
 
-  const bronzeTargetDays = 90;
-  const silverTargetDays = 180;
-  const goldTargetDays = 360;
-  const championTargetDays = totalDaysIn18Months;
+  const bronzeTargetDays = BRONZE_TARGET_DAYS;
+  const silverTargetDays = SILVER_TARGET_DAYS;
+  const goldTargetDays = GOLD_TARGET_DAYS;
+  const championTargetDays = CHAMPION_TARGET_DAYS;
 
   const bronzeDate = addMonths(startDate, 3);
   const silverDate = addMonths(startDate, 6);
@@ -183,7 +192,7 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
       targetDateFormatted: formatDate(championDate),
       isUnlocked: badges.champion,
       nextGoal: CHAMPION_LABEL,
-      daysRemaining: daysToChampion
+      daysRemaining: Math.max(0, championTargetDays - daysCompleted)
     }
   ];
 
@@ -196,11 +205,12 @@ export function generate18MonthJourney(startDateInput, attendanceRecords = []) {
     currentMonthIndex,
     currentMonthProgress,
     overallProgressPercent,
+    overallProgressPercentFormatted,
     daysElapsed: daysCompleted,
     daysCompleted,
     daysRemaining,
     totalDaysIn18Months,
-    daysToChampion,
+    daysToChampion: Math.max(0, championTargetDays - daysCompleted),
     badges,
     isChampion: badges.champion,
     milestonesList

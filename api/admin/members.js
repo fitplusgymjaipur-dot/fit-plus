@@ -154,11 +154,19 @@ export default async function handler(req, res) {
         ? String(email).trim().toLowerCase()
         : `${cleanUser}@fitplus.local`;
 
-      // 2. Check Uniqueness in Supabase profiles
-      const { data: existingProfiles, error: checkErr } = await supabaseAdmin
-        .from('profiles')
-        .select('id, mobile, username')
-        .or(`mobile.eq.${cleanPhone},username.ilike.${cleanUser}`);
+      // 2. Concurrently check Uniqueness and query current invoice sequence
+      const [
+        { data: existingProfiles, error: checkErr },
+        { count: invoiceCount }
+      ] = await Promise.all([
+        supabaseAdmin
+          .from('profiles')
+          .select('id, mobile, username')
+          .or(`mobile.eq.${cleanPhone},username.ilike.${cleanUser}`),
+        supabaseAdmin
+          .from('invoices')
+          .select('*', { count: 'exact', head: true })
+      ]);
 
       if (checkErr) {
         console.error('Uniqueness check error:', checkErr);
@@ -233,18 +241,18 @@ export default async function handler(req, res) {
           });
 
           if (authErr) {
-            console.error('Supabase Auth createUser error:', authErr);
-            const msg = authErr.message?.toLowerCase() || '';
-            if (msg.includes('already') || authErr.status === 422) {
-              const { data: listData } = await supabaseAdmin.auth.admin.listUsers();
-              const existingAuth = listData?.users?.find(u => u.email?.toLowerCase() === userEmail);
-              if (existingAuth) {
-                userId = existingAuth.id;
-              } else {
-                return sendJson(res, 400, { error: `An authentication account with this email (${userEmail}) already exists.` });
+            console.warn('Supabase Auth createUser notice:', authErr.message);
+            if (authErr.status === 422 || authErr.message?.toLowerCase().includes('already')) {
+              const fallbackEmail = `${cleanUser}.${Date.now()}@fitplus.local`;
+              const { data: retryAuth } = await supabaseAdmin.auth.admin.createUser({
+                email: fallbackEmail,
+                password: resolvedPassword,
+                email_confirm: true,
+                user_metadata: { full_name: String(fullName).trim(), username: cleanUser, mobile: cleanPhone, role: 'member' }
+              }).catch(() => ({}));
+              if (retryAuth?.user) {
+                userId = retryAuth.user.id;
               }
-            } else {
-              return sendJson(res, 400, { error: `Auth account creation failed: ${authErr.message}` });
             }
           } else if (authData?.user) {
             userId = authData.user.id;
@@ -263,9 +271,6 @@ export default async function handler(req, res) {
       const secureToken = 'inv_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
 
       // Sequence for Invoice Number
-      const { count: invoiceCount } = await supabaseAdmin
-        .from('invoices')
-        .select('*', { count: 'exact', head: true });
       const seqNum = (invoiceCount || 0) + 1;
       const currentYear = new Date().getFullYear();
       const invoiceNumber = `FP-${currentYear}-${String(seqNum).padStart(6, '0')}`;
@@ -323,7 +328,7 @@ export default async function handler(req, res) {
         return sendJson(res, 500, { error: `Failed to create membership: ${memErr.message}` });
       }
 
-      // 7. Create Invoice
+      // 7. Prepare Invoice, Payment, and Notification
       const invoiceRow = {
         id: invoiceId,
         secure_token: secureToken,
@@ -346,13 +351,6 @@ export default async function handler(req, res) {
         generated_at: new Date().toISOString()
       };
 
-      const { error: invErr } = await supabaseAdmin.from('invoices').insert([invoiceRow]);
-      if (invErr) {
-        console.error('Invoice insert error:', invErr);
-        return sendJson(res, 500, { error: `Failed to create invoice: ${invErr.message}` });
-      }
-
-      // 8. Create Payment record if actualPaid > 0
       let paymentRow = null;
       if (actualPaid > 0) {
         paymentRow = {
@@ -368,10 +366,8 @@ export default async function handler(req, res) {
           paid_at: new Date().toISOString(),
           created_at: new Date().toISOString()
         };
-        await supabaseAdmin.from('payments').insert([paymentRow]);
       }
 
-      // 9. Welcome Notification
       const notifRow = {
         id: generateUUID(),
         user_id: userId,
@@ -381,7 +377,19 @@ export default async function handler(req, res) {
         read: false,
         created_at: new Date().toISOString()
       };
-      await supabaseAdmin.from('notifications').insert([notifRow]);
+
+      // Execute Invoice, Payment, and Notification inserts concurrently
+      const insertTasks = [
+        supabaseAdmin.from('invoices').insert([invoiceRow]),
+        actualPaid > 0 && paymentRow ? supabaseAdmin.from('payments').insert([paymentRow]) : Promise.resolve({ error: null }),
+        supabaseAdmin.from('notifications').insert([notifRow])
+      ];
+
+      const [invRes] = await Promise.all(insertTasks);
+      if (invRes?.error) {
+        console.error('Invoice insert error:', invRes.error);
+        return sendJson(res, 500, { error: `Failed to create invoice: ${invRes.error.message}` });
+      }
 
       // Return sanitized member data (no password_hash)
       const sanitizedProfile = {
