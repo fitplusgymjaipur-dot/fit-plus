@@ -13,8 +13,8 @@ function formatSettingsRow(row) {
     phone: row.phone || row.gym_phone || extended.phone || '+91 8078 624 048',
     gym_whatsapp: row.gym_whatsapp || row.whatsapp || extended.whatsapp || '918078624048',
     whatsapp: row.whatsapp || row.gym_whatsapp || extended.whatsapp || '918078624048',
-    gym_email: row.gym_email || row.email || extended.email || 'contact@fitplus.in',
-    email: row.email || row.gym_email || extended.email || 'contact@fitplus.in',
+    gym_email: row.gym_email || row.email || extended.email || '',
+    email: row.email || row.gym_email || extended.email || '',
     gym_address: row.gym_address || row.address || extended.address || 'MANGLAM CITY KALWAR ROAD JAIPUR',
     address: row.address || row.gym_address || extended.address || 'MANGLAM CITY KALWAR ROAD JAIPUR',
     owner_name: row.owner_name || extended.owner_name || '',
@@ -108,10 +108,10 @@ export default async function handler(req, res) {
   if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
     try {
       const updates = await parseBody(req);
-      const gym_phone = updates.gym_phone || updates.phone;
-      const gym_whatsapp = updates.gym_whatsapp || updates.whatsapp;
-      const gym_email = updates.gym_email || updates.email;
-      const gym_address = updates.gym_address || updates.address;
+      const gym_phone = updates.phone !== undefined ? updates.phone : updates.gym_phone;
+      const gym_whatsapp = updates.whatsapp !== undefined ? updates.whatsapp : updates.gym_whatsapp;
+      const gym_email = updates.email !== undefined ? updates.email : updates.gym_email;
+      const gym_address = updates.address !== undefined ? updates.address : updates.gym_address;
 
       // Check if a settings row exists in gym_settings
       const { data: existingRow, error: checkError } = await supabaseAdmin
@@ -134,6 +134,10 @@ export default async function handler(req, res) {
 
       const extendedCmsData = {
         ...existingExt,
+        email: gym_email !== undefined ? gym_email : (existingExt.email || ''),
+        phone: gym_phone !== undefined ? gym_phone : (existingExt.phone || ''),
+        whatsapp: gym_whatsapp !== undefined ? gym_whatsapp : (existingExt.whatsapp || ''),
+        address: gym_address !== undefined ? gym_address : (existingExt.address || ''),
         owner_name: updates.owner_name !== undefined ? updates.owner_name : (existingExt.owner_name || ''),
         currency: updates.currency !== undefined ? updates.currency : (existingExt.currency || '₹'),
         sunday_status: updates.sunday_status !== undefined ? updates.sunday_status : (existingExt.sunday_status || 'closed'),

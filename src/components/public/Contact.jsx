@@ -91,8 +91,8 @@ export default function Contact() {
             <Mail className="contact-icon" size={20} />
             <div>
               <span className="contact-label">Email</span>
-              <a href={`mailto:${settings.email}`} className="contact-link">
-                <strong>{settings.email}</strong>
+              <a href={`mailto:${settings.email || settings.gym_email}`} className="contact-link">
+                <strong>{settings.email || settings.gym_email}</strong>
               </a>
             </div>
           </div>

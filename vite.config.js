@@ -1,5 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import path from 'path';
+import { pathToFileURL } from 'url';
 
 export default defineConfig(({ mode }) => {
   // Load environment variables for server-side Node execution
@@ -44,37 +46,39 @@ export default defineConfig(({ mode }) => {
               req.query = { ...searchParamsObj };
 
               let handlerModule = null;
+              const loadApiModule = (relPath) => import(pathToFileURL(path.resolve(process.cwd(), relPath)).href + `?t=${Date.now()}`);
+
               if (pathname === '/api/auth/login' || pathname === '/api/admin/login') {
-                handlerModule = await import('./api/auth/login.js');
+                handlerModule = await loadApiModule('api/auth/login.js');
               } else if (pathname === '/api/admin/members') {
-                handlerModule = await import('./api/admin/members.js');
+                handlerModule = await loadApiModule('api/admin/members.js');
               } else if (pathname === '/api/admin/memberships') {
-                handlerModule = await import('./api/admin/memberships.js');
+                handlerModule = await loadApiModule('api/admin/memberships.js');
               } else if (pathname === '/api/admin/payments') {
-                handlerModule = await import('./api/admin/payments.js');
+                handlerModule = await loadApiModule('api/admin/payments.js');
               } else if (pathname === '/api/admin/settings') {
-                handlerModule = await import('./api/admin/settings.js');
+                handlerModule = await loadApiModule('api/admin/settings.js');
               } else if (pathname === '/api/admin/notifications') {
-                handlerModule = await import('./api/admin/notifications.js');
+                handlerModule = await loadApiModule('api/admin/notifications.js');
               } else if (pathname === '/api/admin/enquiries') {
-                handlerModule = await import('./api/admin/enquiries.js');
+                handlerModule = await loadApiModule('api/admin/enquiries.js');
               } else if (pathname === '/api/checkin') {
-                handlerModule = await import('./api/checkin.js');
+                handlerModule = await loadApiModule('api/checkin.js');
               } else if (pathname === '/api/invoices') {
-                handlerModule = await import('./api/invoices.js');
+                handlerModule = await loadApiModule('api/invoices.js');
               } else if (pathname === '/api/member/data') {
-                handlerModule = await import('./api/member/data.js');
+                handlerModule = await loadApiModule('api/member/data.js');
               } else if (pathname === '/api/admin/plans') {
                 req.query.type = 'plans';
-                handlerModule = await import('./api/admin/cms.js');
+                handlerModule = await loadApiModule('api/admin/cms.js');
               } else if (pathname === '/api/admin/homepage-sections') {
                 req.query.type = 'sections';
-                handlerModule = await import('./api/admin/cms.js');
+                handlerModule = await loadApiModule('api/admin/cms.js');
               } else if (pathname === '/api/admin/upload') {
                 req.query.type = 'upload';
-                handlerModule = await import('./api/admin/cms.js');
+                handlerModule = await loadApiModule('api/admin/cms.js');
               } else if (pathname === '/api/admin/cms') {
-                handlerModule = await import('./api/admin/cms.js');
+                handlerModule = await loadApiModule('api/admin/cms.js');
               }
 
               if (handlerModule && handlerModule.default) {

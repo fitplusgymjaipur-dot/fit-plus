@@ -100,14 +100,12 @@ export const AuthService = {
             }
             return data.session;
           }
-        } else if (res.status === 401) {
+        } else {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || 'Invalid member credentials.');
         }
       } catch (err) {
-        if (err.message === 'Invalid member credentials.') {
-          throw err;
-        }
+        throw err;
       }
     }
 
@@ -116,7 +114,7 @@ export const AuthService = {
     if (!member) {
       throw new Error('Account not found. Member accounts are created by the gym.');
     }
-    if (member.password && member.password !== cleanPass) {
+    if (!member.password || member.password !== cleanPass) {
       throw new Error('Incorrect password. Please verify your credentials.');
     }
     if (member.is_active === false) {
@@ -147,7 +145,7 @@ export const AuthService = {
 
     // Authenticate via secure server-side endpoint
     try {
-      const res = await fetch('/api/admin/login', {
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: clean, password: cleanPass, role: 'admin' })
@@ -170,15 +168,12 @@ export const AuthService = {
           notifyAuthSubscribers(session);
           return session;
         }
-      } else if (res.status === 401) {
-        throw new Error('Invalid administrator credentials.');
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Invalid administrator credentials.');
       }
     } catch (err) {
-      if (err.message === 'Invalid administrator credentials.') {
-        throw err;
-      }
-      console.warn('Server auth endpoint error:', err);
-      throw new Error('Authentication service error. Please try again.');
+      throw err;
     }
 
     throw new Error('Invalid administrator credentials.');

@@ -32,7 +32,7 @@ export const BG_CARD = '#0E1424';
 export const BG_CARD_2 = '#1E1E1E';
 
 // Default member password
-export const DEFAULT_MEMBER_PASSWORD = 'gym2024';
+export const DEFAULT_MEMBER_PASSWORD = '';
 
 // Internal session & storage keys (fitplus prefix)
 export const STORAGE_KEY = 'fitplus_db_v1';

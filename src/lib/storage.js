@@ -110,9 +110,9 @@ const INITIAL_DATA = {
   profiles: [
     {
       id: 'admin-001',
-      full_name: 'Gym Owner',
-      mobile: '+919999999999',
-      username: 'admin',
+      full_name: 'Fit Plus Admin',
+      mobile: '+918078624048',
+      username: 'fitplus',
       role: 'admin',
       is_active: true,
       created_at: new Date().toISOString()
@@ -551,10 +551,15 @@ export const GymStore = {
           const formatted = {
             ...data,
             phone: data.gym_phone || data.phone || extended.phone || '',
+            gym_phone: data.gym_phone || data.phone || extended.phone || '',
             whatsapp: data.gym_whatsapp || data.whatsapp || extended.whatsapp || '',
+            gym_whatsapp: data.gym_whatsapp || data.whatsapp || extended.whatsapp || '',
             email: data.gym_email || data.email || extended.email || '',
+            gym_email: data.gym_email || data.email || extended.email || '',
             address: data.gym_address || data.address || extended.address || '',
+            gym_address: data.gym_address || data.address || extended.address || '',
             tagline: data.gym_tagline || data.tagline || extended.tagline || '',
+            gym_tagline: data.gym_tagline || data.tagline || extended.tagline || '',
             hero_badge_image: data.hero_badge_image || extended.hero_badge_image || '',
             member_announcement: data.member_announcement || extended.member_announcement || '',
             opening_hours: data.opening_hours || extended.opening_hours || ''
@@ -612,7 +617,23 @@ export const GymStore = {
         }
         // Only update local state AFTER confirmed Supabase write
         const data = getLocalData();
-        data.settings = { ...data.settings, ...(json.settings || newSettings) };
+        const returnedSettings = json.settings || newSettings;
+        const finalEmail = returnedSettings.email !== undefined ? returnedSettings.email : (returnedSettings.gym_email || '');
+        const finalPhone = returnedSettings.phone !== undefined ? returnedSettings.phone : (returnedSettings.gym_phone || '');
+        const finalWhatsapp = returnedSettings.whatsapp !== undefined ? returnedSettings.whatsapp : (returnedSettings.gym_whatsapp || '');
+        const finalAddress = returnedSettings.address !== undefined ? returnedSettings.address : (returnedSettings.gym_address || '');
+        data.settings = {
+          ...data.settings,
+          ...returnedSettings,
+          email: finalEmail,
+          gym_email: finalEmail,
+          phone: finalPhone,
+          gym_phone: finalPhone,
+          whatsapp: finalWhatsapp,
+          gym_whatsapp: finalWhatsapp,
+          address: finalAddress,
+          gym_address: finalAddress
+        };
         saveLocalData(data);
         return data.settings;
       } catch (err) {
@@ -1137,7 +1158,7 @@ export const GymStore = {
       full_name: resolvedFullName,
       mobile: cleanPhone,
       username: cleanUser,
-      password: password || DEFAULT_MEMBER_PASSWORD,
+      password: password || '',
       role: 'member',
       is_active: true,
       avatar_url: finalAvatar,
@@ -1248,7 +1269,7 @@ export const GymStore = {
           email,
           mobile: cleanPhone,
           username: cleanUser,
-          password: password || DEFAULT_MEMBER_PASSWORD,
+          password: password || '',
           planName,
           originalAmount: orig,
           discountAmount: disc,

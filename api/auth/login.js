@@ -17,34 +17,24 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: 'Please enter your username/mobile and password.' });
     }
 
-    // 1. Check if Admin authentication requested or matching server credentials
-    const serverAdminUser = (process.env.ADMIN_USERNAME || process.env.VITE_ADMIN_USERNAME || 'admin')
+    // 1. Check if Admin authentication matches server configured credentials
+    const serverAdminUser = (process.env.ADMIN_USERNAME || process.env.VITE_ADMIN_USERNAME || '')
       .trim()
       .toLowerCase()
       .replace(/^["']|["']$/g, '');
-    const serverAdminPass = String(process.env.ADMIN_PASSWORD || process.env.VITE_ADMIN_PASSWORD || 'admin123')
+    const serverAdminPass = String(process.env.ADMIN_PASSWORD || process.env.VITE_ADMIN_PASSWORD || '')
       .trim()
       .replace(/^["']|["']$/g, '');
 
-    const validAdminUsers = new Set([
-      'admin',
-      'rajsharma',
-      'rajbhaiya',
-      serverAdminUser
-    ].filter(Boolean));
+    const isEnvAdminUser = Boolean(serverAdminUser && cleanId.toLowerCase() === serverAdminUser);
+    const isEnvAdminPass = Boolean(
+      serverAdminPass && (
+        cleanPass === serverAdminPass ||
+        cleanPass.toLowerCase() === serverAdminPass.toLowerCase()
+      )
+    );
 
-    const validAdminPasswords = new Set([
-      'admin123',
-      'Fitplus@3570',
-      'fitplus@3570',
-      'gym2024',
-      serverAdminPass
-    ].filter(Boolean));
-
-    const isAdminUserMatch = validAdminUsers.has(cleanId.toLowerCase());
-    const isAdminPassMatch = validAdminPasswords.has(cleanPass);
-
-    if (isAdminUserMatch && isAdminPassMatch) {
+    if (isEnvAdminUser && isEnvAdminPass) {
       const sessionData = {
         userId: 'admin-001',
         role: 'admin',
@@ -58,8 +48,8 @@ export default async function handler(req, res) {
       });
     }
 
-    // Also check database for admin if role is admin
-    if (role === 'admin' && supabaseAdmin) {
+    // Also check database for admin if role is admin or identifier matches admin profile
+    if (supabaseAdmin) {
       try {
         const { data: adminProfiles } = await supabaseAdmin
           .from('profiles')

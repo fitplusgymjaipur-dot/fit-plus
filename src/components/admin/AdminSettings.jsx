@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Save,
   CheckCircle,
@@ -29,15 +29,16 @@ const DAYS_OF_WEEK = [
 export default function AdminSettings() {
   const [activeTab, setActiveTab] = useState('hours'); // 'hours', 'brand', 'splashes'
   const [settings, setSettings] = useState(() => {
-    const s = GymStore.getSettings();
+    const s = GymStore.getSettings() || {};
     return {
       ...s,
       gym_name: s.gym_name || 'Fit Plus',
-      owner_name: s.owner_name || 'Admin',
-      phone: s.phone || '+91 92576 88282',
-      whatsapp: s.whatsapp || '+91 92576 88282',
-      email: s.email || 'contact@fitplusgym.com',
-      address: s.address || 'Sector 14, Jaipur, Rajasthan',
+      owner_name: s.owner_name || 'Fit Plus Admin',
+      phone: s.phone || s.gym_phone || '+91 8078 624 048',
+      whatsapp: s.whatsapp || s.gym_whatsapp || '918078624048',
+      email: s.email !== undefined ? s.email : (s.gym_email || ''),
+      gym_email: s.gym_email !== undefined ? s.gym_email : (s.email || ''),
+      address: s.address || s.gym_address || 'MANGLAM CITY KALWAR ROAD JAIPUR',
       currency: s.currency || '₹',
       sunday_status: s.sunday_status || 'closed',
       weekly_hours: {
@@ -76,6 +77,47 @@ export default function AdminSettings() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const syncSettings = () => {
+      const s = GymStore.getSettings();
+      if (s) {
+        setSettings((prev) => ({
+          ...prev,
+          ...s,
+          email: s.email !== undefined ? s.email : (s.gym_email || ''),
+          gym_email: s.gym_email !== undefined ? s.gym_email : (s.email || ''),
+          phone: s.phone || s.gym_phone || prev.phone,
+          gym_phone: s.gym_phone || s.phone || prev.phone,
+          whatsapp: s.whatsapp || s.gym_whatsapp || prev.whatsapp,
+          gym_whatsapp: s.gym_whatsapp || s.whatsapp || prev.whatsapp,
+          address: s.address || s.gym_address || prev.address,
+          gym_address: s.gym_address || s.address || prev.address,
+          gym_name: s.gym_name || prev.gym_name,
+          owner_name: s.owner_name || prev.owner_name,
+          weekly_hours: s.weekly_hours || prev.weekly_hours,
+          homepage_splash: s.homepage_splash ? {
+            ...prev.homepage_splash,
+            ...s.homepage_splash,
+            active: Boolean(s.homepage_splash.active ?? s.homepage_splash.enabled),
+            enabled: Boolean(s.homepage_splash.active ?? s.homepage_splash.enabled),
+          } : prev.homepage_splash,
+          member_splash: s.member_splash ? {
+            ...prev.member_splash,
+            ...s.member_splash,
+            active: Boolean(s.member_splash.active ?? s.member_splash.enabled),
+            enabled: Boolean(s.member_splash.active ?? s.member_splash.enabled),
+          } : prev.member_splash,
+          member_announcement: s.member_announcement ?? prev.member_announcement,
+          announcement_active: s.announcement_active ?? prev.announcement_active
+        }));
+      }
+    };
+
+    GymStore.fetchSettings().then(syncSettings).catch(console.error);
+    const unsubscribe = GymStore.subscribe(syncSettings);
+    return unsubscribe;
+  }, []);
 
   // Hour change handler
   const handleHourChange = (dayKey, slot, field, value) => {
@@ -234,12 +276,28 @@ export default function AdminSettings() {
 
       const payload = {
         ...settings,
+        email: settings.email,
+        gym_email: settings.email,
+        phone: settings.phone,
+        gym_phone: settings.phone,
+        whatsapp: settings.whatsapp,
+        gym_whatsapp: settings.whatsapp,
+        address: settings.address,
+        gym_address: settings.address,
         homepage_splash: hpSplash,
         member_splash: memSplash,
         opening_hours: openingHoursSummary,
       };
 
-      await GymStore.updateSettings(payload);
+      const updated = await GymStore.updateSettings(payload);
+      if (updated) {
+        setSettings((prev) => ({
+          ...prev,
+          ...updated,
+          email: updated.email !== undefined ? updated.email : (updated.gym_email || ''),
+          gym_email: updated.gym_email !== undefined ? updated.gym_email : (updated.email || ''),
+        }));
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
@@ -506,9 +564,9 @@ export default function AdminSettings() {
             />
             <SettingsField
               label="Support Email"
-              value={settings.email}
-              onChange={(v) => setSettings({ ...settings, email: v })}
-              placeholder="contact@fitplusgym.com"
+              value={settings.email ?? ''}
+              onChange={(v) => setSettings({ ...settings, email: v, gym_email: v })}
+              placeholder="contact@fitplus.in"
             />
             <SettingsField
               label="Floor Address"

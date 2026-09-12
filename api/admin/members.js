@@ -73,6 +73,17 @@ export default async function handler(req, res) {
 
       const mergedSettings = rawSettings ? {
         ...rawSettings,
+        gym_name: rawSettings.gym_name || 'FIT PLUS',
+        gym_email: rawSettings.gym_email || rawSettings.email || extended.email || '',
+        email: rawSettings.email || rawSettings.gym_email || extended.email || '',
+        gym_phone: rawSettings.gym_phone || rawSettings.phone || extended.phone || '',
+        phone: rawSettings.phone || rawSettings.gym_phone || extended.phone || '',
+        gym_whatsapp: rawSettings.gym_whatsapp || rawSettings.whatsapp || extended.whatsapp || '',
+        whatsapp: rawSettings.whatsapp || rawSettings.gym_whatsapp || extended.whatsapp || '',
+        gym_address: rawSettings.gym_address || rawSettings.address || extended.address || '',
+        address: rawSettings.address || rawSettings.gym_address || extended.address || '',
+        gym_tagline: rawSettings.gym_tagline || rawSettings.tagline || extended.tagline || '',
+        tagline: rawSettings.tagline || rawSettings.gym_tagline || extended.tagline || '',
         owner_name: rawSettings.owner_name || extended.owner_name || 'Gym Owner',
         currency: rawSettings.currency || extended.currency || '₹',
         sunday_status: rawSettings.sunday_status || extended.sunday_status || 'closed',
@@ -145,9 +156,10 @@ export default async function handler(req, res) {
         cleanUser = `m${phoneDigits}`;
       }
 
-      const resolvedPassword = (password && String(password).trim().length >= 4)
-        ? String(password).trim()
-        : 'gym2024';
+      if (!password || String(password).trim().length < 4) {
+        return sendJson(res, 400, { error: 'Member portal password is required (minimum 4 characters).' });
+      }
+      const resolvedPassword = String(password).trim();
 
       // Email calculation (user provided or auto-generated fallback)
       const userEmail = (email && String(email).trim())
