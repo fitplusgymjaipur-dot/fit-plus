@@ -566,7 +566,7 @@ export const GymStore = {
           };
           const cur = getLocalData();
           cur.settings = { ...cur.settings, ...formatted };
-          saveLocalData(cur);
+          globalThis.__fitplus_mem_data = cur;
           return cur.settings;
         }
       } catch (err) {
@@ -583,7 +583,7 @@ export const GymStore = {
           if (json.success && json.settings) {
             const cur = getLocalData();
             cur.settings = { ...cur.settings, ...json.settings };
-            saveLocalData(cur);
+            globalThis.__fitplus_mem_data = cur;
             return cur.settings;
           }
         }

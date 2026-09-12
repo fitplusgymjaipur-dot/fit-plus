@@ -354,9 +354,10 @@ export default function AdminLayout({ navigate }) {
       </aside>
 
       {/* Main Dynamic View Content */}
-      <main className="admin-main-viewport" key={dataVersion}>
+      <main className="admin-main-viewport">
         {activeTab === 'Dashboard' && (
           <AdminDashboard
+            key={dataVersion}
             onNavigateTo={handleNavigateTo}
             onSelectMember={setSelectedMember}
             onRenewMember={setRenewingMember}
@@ -364,22 +365,23 @@ export default function AdminLayout({ navigate }) {
         )}
         {activeTab === 'Members' && (
           <AdminMembers
+            key={dataVersion}
             initialFilter={memberFilter}
             onSelectMember={setSelectedMember}
             onRenewMember={setRenewingMember}
           />
         )}
         {activeTab === 'Memberships' && (
-          <AdminMemberships onSelectMember={setSelectedMember} />
+          <AdminMemberships key={dataVersion} onSelectMember={setSelectedMember} />
         )}
         {activeTab === 'Pending Payments' && (
-          <AdminPendingPayments onSelectMember={setSelectedMember} />
+          <AdminPendingPayments key={dataVersion} onSelectMember={setSelectedMember} />
         )}
         {activeTab === 'Renewals' && (
-          <AdminRenewals onRenewMember={setRenewingMember} />
+          <AdminRenewals key={dataVersion} onRenewMember={setRenewingMember} />
         )}
-        {activeTab === 'Invoices' && <AdminInvoices />}
-        {activeTab === 'Attendance' && <AdminAttendance />}
+        {activeTab === 'Invoices' && <AdminInvoices key={dataVersion} />}
+        {activeTab === 'Attendance' && <AdminAttendance key={dataVersion} />}
         {activeTab === 'Enquiries' && (
           <AdminEnquiries onConvertToMember={handleConvertToMember} />
         )}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Save,
   CheckCircle,
@@ -28,6 +28,10 @@ const DAYS_OF_WEEK = [
 
 export default function AdminSettings() {
   const [activeTab, setActiveTab] = useState('hours'); // 'hours', 'brand', 'splashes'
+  const isMountedRef = useRef(true);
+  const userEditedRef = useRef(false);
+  const [copyNotice, setCopyNotice] = useState(false);
+
   const [settings, setSettings] = useState(() => {
     const s = GymStore.getSettings() || {};
     return {
@@ -79,48 +83,58 @@ export default function AdminSettings() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const syncSettings = () => {
-      const s = GymStore.getSettings();
-      if (s) {
-        setSettings((prev) => ({
-          ...prev,
-          ...s,
-          email: s.email !== undefined ? s.email : (s.gym_email || ''),
-          gym_email: s.gym_email !== undefined ? s.gym_email : (s.email || ''),
-          phone: s.phone || s.gym_phone || prev.phone,
-          gym_phone: s.gym_phone || s.phone || prev.phone,
-          whatsapp: s.whatsapp || s.gym_whatsapp || prev.whatsapp,
-          gym_whatsapp: s.gym_whatsapp || s.whatsapp || prev.whatsapp,
-          address: s.address || s.gym_address || prev.address,
-          gym_address: s.gym_address || s.address || prev.address,
-          gym_name: s.gym_name || prev.gym_name,
-          owner_name: s.owner_name || prev.owner_name,
-          weekly_hours: s.weekly_hours || prev.weekly_hours,
-          homepage_splash: s.homepage_splash ? {
-            ...prev.homepage_splash,
-            ...s.homepage_splash,
-            active: Boolean(s.homepage_splash.active ?? s.homepage_splash.enabled),
-            enabled: Boolean(s.homepage_splash.active ?? s.homepage_splash.enabled),
-          } : prev.homepage_splash,
-          member_splash: s.member_splash ? {
-            ...prev.member_splash,
-            ...s.member_splash,
-            active: Boolean(s.member_splash.active ?? s.member_splash.enabled),
-            enabled: Boolean(s.member_splash.active ?? s.member_splash.enabled),
-          } : prev.member_splash,
-          member_announcement: s.member_announcement ?? prev.member_announcement,
-          announcement_active: s.announcement_active ?? prev.announcement_active
-        }));
-      }
-    };
+    isMountedRef.current = true;
 
-    GymStore.fetchSettings().then(syncSettings).catch(console.error);
-    const unsubscribe = GymStore.subscribe(syncSettings);
-    return unsubscribe;
+    // Load initial settings once on mount from Supabase
+    GymStore.fetchSettings()
+      .then((s) => {
+        if (!isMountedRef.current) return;
+        // Only populate if the user hasn't edited anything yet
+        if (s && !userEditedRef.current) {
+          setSettings((prev) => ({
+            ...prev,
+            ...s,
+            email: s.email !== undefined ? s.email : (s.gym_email || prev.email || ''),
+            gym_email: s.gym_email !== undefined ? s.gym_email : (s.email || prev.gym_email || ''),
+            phone: s.phone || s.gym_phone || prev.phone,
+            gym_phone: s.gym_phone || s.phone || prev.phone,
+            whatsapp: s.whatsapp || s.gym_whatsapp || prev.whatsapp,
+            gym_whatsapp: s.gym_whatsapp || s.whatsapp || prev.whatsapp,
+            address: s.address || s.gym_address || prev.address,
+            gym_address: s.gym_address || s.address || prev.address,
+            gym_name: s.gym_name || prev.gym_name,
+            owner_name: s.owner_name || prev.owner_name,
+            weekly_hours: s.weekly_hours ? {
+              ...DEFAULT_WEEKLY_HOURS,
+              ...s.weekly_hours
+            } : prev.weekly_hours,
+            homepage_splash: s.homepage_splash ? {
+              ...prev.homepage_splash,
+              ...s.homepage_splash,
+              active: Boolean(s.homepage_splash.active ?? s.homepage_splash.enabled),
+              enabled: Boolean(s.homepage_splash.active ?? s.homepage_splash.enabled),
+            } : prev.homepage_splash,
+            member_splash: s.member_splash ? {
+              ...prev.member_splash,
+              ...s.member_splash,
+              active: Boolean(s.member_splash.active ?? s.member_splash.enabled),
+              enabled: Boolean(s.member_splash.active ?? s.member_splash.enabled),
+            } : prev.member_splash,
+            member_announcement: s.member_announcement ?? prev.member_announcement,
+            announcement_active: s.announcement_active ?? prev.announcement_active
+          }));
+        }
+      })
+      .catch(console.error);
+
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
 
   // Hour change handler
   const handleHourChange = (dayKey, slot, field, value) => {
+    userEditedRef.current = true;
     setSettings((prev) => {
       const curDay = prev.weekly_hours?.[dayKey] || { ...DEFAULT_WEEKLY_HOURS[dayKey] };
       const curSlot = curDay[slot] || { start: '05:00', end: '10:00', open: '05:00', close: '10:00' };
@@ -150,6 +164,7 @@ export default function AdminSettings() {
   };
 
   const handleClosedToggle = (dayKey, isClosed) => {
+    userEditedRef.current = true;
     setSettings((prev) => {
       const curDay = prev.weekly_hours?.[dayKey] || { ...DEFAULT_WEEKLY_HOURS[dayKey] };
       const updated = {
@@ -170,6 +185,7 @@ export default function AdminSettings() {
   };
 
   const copyWeekdayHoursToAll = () => {
+    userEditedRef.current = true;
     const mon = settings.weekly_hours?.monday || DEFAULT_WEEKLY_HOURS.monday;
     setSettings((prev) => {
       const updatedHours = { ...prev.weekly_hours };
@@ -185,12 +201,14 @@ export default function AdminSettings() {
         weekly_hours: updatedHours
       };
     });
-    alert('Monday hours copied to Tuesday through Saturday!');
+    setCopyNotice(true);
+    setTimeout(() => setCopyNotice(false), 3000);
   };
 
   const handleBannerUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    userEditedRef.current = true;
     try {
       const { dataUrl } = await compressAndResizeImage(file, { maxWidth: 1200, maxHeight: 800, quality: 0.85 });
       setSettings((prev) => ({
@@ -211,6 +229,7 @@ export default function AdminSettings() {
   };
 
   const handleRemoveBanner = () => {
+    userEditedRef.current = true;
     setSettings((prev) => ({
       ...prev,
       homepage_splash: {
@@ -225,6 +244,7 @@ export default function AdminSettings() {
   };
 
   const updateSplashText = (field, value) => {
+    userEditedRef.current = true;
     setSettings((prev) => ({
       ...prev,
       homepage_splash: {
@@ -347,6 +367,24 @@ export default function AdminSettings() {
         </div>
       )}
 
+      {copyNotice && (
+        <div style={{
+          margin: '0 16px 16px',
+          background: 'rgba(59, 130, 246, 0.15)',
+          border: '1px solid rgba(59, 130, 246, 0.3)',
+          borderRadius: 10,
+          padding: '12px 14px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          color: '#60A5FA',
+          fontSize: 13,
+          fontWeight: 600,
+        }}>
+          <CheckCircle size={16} /> Monday schedule copied to Tuesday through Saturday!
+        </div>
+      )}
+
       {/* Tabs pills */}
       <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {[
@@ -359,25 +397,32 @@ export default function AdminSettings() {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              type="button"
+              data-tab={tab.id}
+              onClick={() => {
+                userEditedRef.current = true;
+                setActiveTab(tab.id);
+              }}
               style={{
                 flexShrink: 0,
-                height: 36,
-                padding: '0 14px',
+                height: 38,
+                padding: '0 16px',
                 borderRadius: 20,
                 background: isActive ? '#3B82F6' : '#0E1424',
-                border: `1px solid ${isActive ? '#3B82F6' : 'rgba(59,130,246,0.2)'}`,
-                color: isActive ? 'white' : '#8CA0BA',
-                fontSize: 12,
-                fontWeight: 600,
+                border: `1px solid ${isActive ? '#3B82F6' : 'rgba(59,130,246,0.25)'}`,
+                color: isActive ? '#ffffff' : '#8CA0BA',
+                fontSize: 13,
+                fontWeight: 700,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 7,
+                boxShadow: isActive ? '0 0 14px rgba(59,130,246,0.45)' : 'none',
+                transition: 'all 0.15s ease',
               }}
             >
-              <Icon size={14} />
+              <Icon size={15} color={isActive ? '#ffffff' : '#8CA0BA'} />
               <span>{tab.label}</span>
             </button>
           );
@@ -540,44 +585,65 @@ export default function AdminSettings() {
           <div className="section-card">
             <SettingsField
               label="Gym Name"
-              value={settings.gym_name}
-              onChange={(v) => setSettings({ ...settings, gym_name: v })}
+              value={settings.gym_name || ''}
+              onChange={(v) => {
+                userEditedRef.current = true;
+                setSettings({ ...settings, gym_name: v });
+              }}
               placeholder="Fit Plus"
             />
             <SettingsField
               label="Owner / Admin Name"
-              value={settings.owner_name}
-              onChange={(v) => setSettings({ ...settings, owner_name: v })}
-              placeholder="Gym Owner"
+              value={settings.owner_name || ''}
+              onChange={(v) => {
+                userEditedRef.current = true;
+                setSettings({ ...settings, owner_name: v });
+              }}
+              placeholder="Fit Plus Admin"
             />
             <SettingsField
               label="Phone Number"
-              value={settings.phone}
-              onChange={(v) => setSettings({ ...settings, phone: v })}
-              placeholder="+91 92576 88282"
+              value={settings.phone || ''}
+              onChange={(v) => {
+                userEditedRef.current = true;
+                setSettings({ ...settings, phone: v, gym_phone: v });
+              }}
+              placeholder="+91 8078 624 048"
             />
             <SettingsField
               label="WhatsApp Number (With country code)"
-              value={settings.whatsapp}
-              onChange={(v) => setSettings({ ...settings, whatsapp: v })}
-              placeholder="+91 92576 88282"
+              value={settings.whatsapp || ''}
+              onChange={(v) => {
+                userEditedRef.current = true;
+                setSettings({ ...settings, whatsapp: v, gym_whatsapp: v });
+              }}
+              placeholder="918078624048"
             />
             <SettingsField
               label="Support Email"
               value={settings.email ?? ''}
-              onChange={(v) => setSettings({ ...settings, email: v, gym_email: v })}
+              onChange={(v) => {
+                userEditedRef.current = true;
+                setSettings({ ...settings, email: v, gym_email: v });
+              }}
               placeholder="contact@fitplus.in"
             />
             <SettingsField
               label="Floor Address"
-              value={settings.address}
-              onChange={(v) => setSettings({ ...settings, address: v })}
-              placeholder="Plot 42, Sector 14, Near City Park, Jaipur"
+              value={settings.address || ''}
+              onChange={(v) => {
+                userEditedRef.current = true;
+                setSettings({ ...settings, address: v, gym_address: v });
+              }}
+              placeholder="MANGLAM CITY KALWAR ROAD JAIPUR"
             />
             <SettingsField
               label="Currency Symbol"
-              value={settings.currency}
-              onChange={(v) => setSettings({ ...settings, currency: v })}
+              value={settings.currency || '₹'}
+              onChange={(v) => {
+                userEditedRef.current = true;
+                setSettings({ ...settings, currency: v });
+              }}
               placeholder="₹"
             />
           </div>
@@ -619,7 +685,8 @@ export default function AdminSettings() {
                     <input
                       type="checkbox"
                       checked={Boolean(settings.homepage_splash?.active)}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        userEditedRef.current = true;
                         setSettings((prev) => ({
                           ...prev,
                           homepage_splash: {
@@ -627,8 +694,8 @@ export default function AdminSettings() {
                             active: e.target.checked,
                             enabled: e.target.checked,
                           },
-                        }))
-                      }
+                        }));
+                      }}
                       style={{ width: 18, height: 18, accentColor: '#3B82F6', cursor: 'pointer', marginTop: 2 }}
                     />
                     <div>
@@ -645,7 +712,8 @@ export default function AdminSettings() {
                     <input
                       type="checkbox"
                       checked={Boolean(settings.member_splash?.active)}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        userEditedRef.current = true;
                         setSettings((prev) => ({
                           ...prev,
                           member_splash: {
@@ -653,8 +721,8 @@ export default function AdminSettings() {
                             active: e.target.checked,
                             enabled: e.target.checked,
                           },
-                        }))
-                      }
+                        }));
+                      }}
                       style={{ width: 18, height: 18, accentColor: '#3B82F6', cursor: 'pointer', marginTop: 2 }}
                     />
                     <div>
@@ -859,7 +927,10 @@ export default function AdminSettings() {
                 <textarea
                   rows={3}
                   value={settings.member_announcement}
-                  onChange={(e) => setSettings({ ...settings, member_announcement: e.target.value })}
+                  onChange={(e) => {
+                    userEditedRef.current = true;
+                    setSettings({ ...settings, member_announcement: e.target.value });
+                  }}
                   placeholder="e.g. Welcome to Fit Plus! Training floor is active. Check in daily to build your streak!"
                   style={{
                     width: '100%',
@@ -880,7 +951,10 @@ export default function AdminSettings() {
                 <input
                   type="checkbox"
                   checked={settings.announcement_active}
-                  onChange={(e) => setSettings({ ...settings, announcement_active: e.target.checked })}
+                  onChange={(e) => {
+                    userEditedRef.current = true;
+                    setSettings({ ...settings, announcement_active: e.target.checked });
+                  }}
                   style={{ width: 18, height: 18, accentColor: '#F59E0B', cursor: 'pointer' }}
                 />
                 <span style={{ fontSize: 13, color: '#F0F6FC', fontWeight: 600 }}>
