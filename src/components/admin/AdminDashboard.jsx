@@ -113,27 +113,69 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
       {/* KPI Metrics Grid */}
       <section className="admin-metrics-desktop-grid">
         {/* Total Members */}
-        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div
+          onClick={() => onNavigateTo('Members', 'ALL')}
+          style={{
+            background: '#0E1424',
+            border: '1px solid rgba(59, 130, 246, 0.18)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease, border-color 0.15s ease',
+            touchAction: 'manipulation'
+          }}
+        >
           <div style={{ fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>Total Members</div>
           <div style={{ fontSize: '30px', fontWeight: 800, color: '#ffffff', margin: '4px 0', lineHeight: 1 }}>{stats.totalMembers}</div>
           <div style={{ fontSize: '10px', color: '#5B6E8A', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3B82F6', flexShrink: 0 }} />
-            <span>Full directory headcount</span>
+            <span>Full directory headcount →</span>
           </div>
         </div>
 
         {/* Active Memberships */}
-        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div
+          onClick={() => onNavigateTo('Members', 'ACTIVE')}
+          style={{
+            background: '#0E1424',
+            border: '1px solid rgba(59, 130, 246, 0.18)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease, border-color 0.15s ease',
+            touchAction: 'manipulation'
+          }}
+        >
           <div style={{ fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>Active Memberships</div>
           <div style={{ fontSize: '30px', fontWeight: 800, color: '#ffffff', margin: '4px 0', lineHeight: 1 }}>{stats.activeMembers}</div>
           <div style={{ fontSize: '10px', color: '#60A5FA', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3B82F6', flexShrink: 0 }} />
-            <span>Valid floor access</span>
+            <span>Valid floor access →</span>
           </div>
         </div>
 
         {/* Paid Revenue */}
-        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div
+          onClick={() => onNavigateTo('Invoices')}
+          style={{
+            background: '#0E1424',
+            border: '1px solid rgba(59, 130, 246, 0.18)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease, border-color 0.15s ease',
+            touchAction: 'manipulation'
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
             <span>Paid Revenue</span>
             <ReceiptText size={14} color="#60A5FA" />
@@ -142,12 +184,26 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             ₹{Number(stats.paidRevenue || 0).toLocaleString('en-IN')}
           </div>
           <div style={{ fontSize: '10px', color: '#5B6E8A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Strictly confirmed payments
+            Confirmed invoices & receipts →
           </div>
         </div>
 
         {/* Receivables */}
-        <div style={{ background: '#0E1424', border: '1px solid rgba(245, 158, 11, 0.25)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div
+          onClick={() => onNavigateTo('Pending Payments')}
+          style={{
+            background: '#0E1424',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease, border-color 0.15s ease',
+            touchAction: 'manipulation'
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
             <span>Receivables</span>
             <AlertOctagon size={14} color="#F59E0B" />
@@ -156,31 +212,59 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             ₹{Number(stats.totalBalanceDue || 0).toLocaleString('en-IN')}
           </div>
           <div style={{ fontSize: '10px', color: '#F59E0B', opacity: 0.9, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {stats.pendingPaymentsCount} member(s) with balance
+            {stats.pendingPaymentsCount} member(s) with balance →
           </div>
         </div>
 
         {/* Today's Check-Ins */}
-        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div
+          onClick={() => onNavigateTo('Attendance')}
+          style={{
+            background: '#0E1424',
+            border: '1px solid rgba(59, 130, 246, 0.18)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease, border-color 0.15s ease',
+            touchAction: 'manipulation'
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
             <span>Today's Check-Ins</span>
             <CalendarCheck size={14} color="#60A5FA" />
           </div>
           <div style={{ fontSize: '30px', fontWeight: 800, color: '#ffffff', margin: '4px 0', lineHeight: 1 }}>{stats.todayAttendanceCount}</div>
           <div style={{ fontSize: '10px', color: '#5B6E8A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Attended floor sessions
+            Attended floor sessions →
           </div>
         </div>
 
         {/* Expiring Soon */}
-        <div style={{ background: '#0E1424', border: '1px solid rgba(59, 130, 246, 0.12)', borderRadius: '14px', padding: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div
+          onClick={() => onNavigateTo('Renewals')}
+          style={{
+            background: '#0E1424',
+            border: '1px solid rgba(59, 130, 246, 0.18)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease, border-color 0.15s ease',
+            touchAction: 'manipulation'
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
             <span>Expiring Soon</span>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#3B82F6' }} />
           </div>
           <div style={{ fontSize: '30px', fontWeight: 800, color: '#E2E8F0', margin: '4px 0', lineHeight: 1 }}>{stats.expiringSoon}</div>
           <div style={{ fontSize: '10px', color: '#5B6E8A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Renewal targets
+            Renewal targets →
           </div>
         </div>
 
@@ -197,6 +281,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             justifyContent: 'space-between',
             cursor: 'pointer',
             transition: 'transform 0.15s ease',
+            touchAction: 'manipulation'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, color: '#F59E0B' }}>
@@ -212,13 +297,13 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             </span>
           </div>
           <div style={{ fontSize: '10px', color: '#8CA0BA', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Action required
+            Action required →
           </div>
         </div>
 
         {/* Expired (RED CARD) */}
         <div
-          onClick={() => onNavigateTo('Members', 'expired')}
+          onClick={() => onNavigateTo('Members', 'EXPIRED')}
           style={{
             background: '#0E1424',
             border: '1px solid rgba(239, 68, 68, 0.4)',
@@ -229,6 +314,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             justifyContent: 'space-between',
             cursor: 'pointer',
             transition: 'transform 0.15s ease',
+            touchAction: 'manipulation'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 700, color: '#EF4444' }}>
@@ -244,7 +330,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             </span>
           </div>
           <div style={{ fontSize: '10px', color: '#8CA0BA', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Immediate follow-up
+            Immediate follow-up →
           </div>
         </div>
       </section>

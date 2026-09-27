@@ -62,9 +62,9 @@ export async function generateInvoiceNumber(firestoreDb) {
     const counterRef = firestoreDb.collection('counters').doc('invoice_seq');
     const newSeq = await firestoreDb.runTransaction(async (t) => {
       const snap = await t.get(counterRef);
-      const current = snap.exists ? (snap.data().value || 0) : 0;
+      const current = snap.exists ? (Number(snap.data().value) || 0) : 0;
       const next = current + 1;
-      t.set(counterRef, { value: next });
+      t.set(counterRef, { value: next }, { merge: true });
       return next;
     });
     const year = new Date().getFullYear();

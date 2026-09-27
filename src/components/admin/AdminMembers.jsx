@@ -49,7 +49,8 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
 
   React.useEffect(() => {
     if (initialFilter) {
-      setStatusFilter(initialFilter);
+      const normalized = initialFilter.toLowerCase() === 'expired' ? 'EXPIRED' : initialFilter;
+      setStatusFilter(normalized);
     }
   }, [initialFilter]);
 

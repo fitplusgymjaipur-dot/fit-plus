@@ -62,21 +62,26 @@ export default async function handler(req, res) {
         splashesSnap, enquiriesSnap, sectionsSnap
       ] = await Promise.all([
         db.collection('profiles').orderBy('created_at', 'desc').get(),
-        db.collection('memberships').orderBy('created_at', 'desc').get(),
-        db.collection('invoices').orderBy('generated_at', 'desc').get(),
-        db.collection('payments').orderBy('created_at', 'desc').get(),
-        db.collection('attendance').orderBy('check_in_date', 'desc').get(),
+        db.collection('memberships').get(),
+        db.collection('invoices').get(),
+        db.collection('payments').get(),
+        db.collection('attendance').get(),
         db.collection('membership_plans').orderBy('display_order', 'asc').get(),
         db.collection('gym_settings').doc('main').get(),
-        db.collection('notifications').orderBy('created_at', 'desc').get(),
-        db.collection('member_splashes').orderBy('created_at', 'desc').get(),
-        db.collection('membership_enquiries').orderBy('created_at', 'desc').get(),
+        db.collection('notifications').get(),
+        db.collection('member_splashes').get(),
+        db.collection('membership_enquiries').get(),
         db.collection('homepage_sections').orderBy('display_order', 'asc').get()
       ]);
 
       const rawSettings = settingsSnap.exists ? docToObj(settingsSnap) : null;
-      const rawMemberships = snapToArray(membershipsSnap);
+      const rawMemberships = snapToArray(membershipsSnap).sort((a, b) => 
+        (b.created_at || b.start_date || '').localeCompare(a.created_at || a.start_date || '')
+      );
+
+      const memMap = new Map();
       const correctedMemberships = rawMemberships.map(mem => {
+        if (mem.id && mem.user_id) memMap.set(mem.id, mem.user_id);
         if (mem.start_date && mem.duration_months) {
           const expectedEnd = addMonthsToDate(mem.start_date, mem.duration_months);
           if (mem.end_date !== expectedEnd) {
@@ -87,19 +92,67 @@ export default async function handler(req, res) {
         return mem;
       });
 
+      // Normalize payments to ensure old/legacy records have user_id and dates
+      const rawPayments = snapToArray(paymentsSnap);
+      const normalizedPayments = rawPayments.map(p => {
+        const resolvedUserId = p.user_id || (p.membership_id ? memMap.get(p.membership_id) : null) || null;
+        return {
+          ...p,
+          user_id: resolvedUserId,
+          amount: Number(p.amount) || 0,
+          status: p.status || 'paid',
+          paid_at: p.paid_at || p.created_at || p.date || new Date().toISOString(),
+          created_at: p.created_at || p.paid_at || p.date || new Date().toISOString()
+        };
+      }).sort((a, b) => (b.paid_at || b.created_at || '').localeCompare(a.paid_at || a.created_at || ''));
+
+      // Normalize invoices to ensure user_id and dates
+      const rawInvoices = snapToArray(invoicesSnap);
+      const normalizedInvoices = rawInvoices.map(inv => {
+        const resolvedUserId = inv.user_id || (inv.membership_id ? memMap.get(inv.membership_id) : null) || null;
+        return {
+          ...inv,
+          user_id: resolvedUserId,
+          secure_token: inv.secure_token || inv.id,
+          amount: Number(inv.amount || inv.final_amount || inv.total_amount) || 0,
+          generated_at: inv.generated_at || inv.created_at || new Date().toISOString(),
+          created_at: inv.created_at || inv.generated_at || new Date().toISOString()
+        };
+      }).sort((a, b) => (b.generated_at || b.created_at || '').localeCompare(a.generated_at || a.created_at || ''));
+
+      // Sort attendance safely
+      const normalizedAttendance = snapToArray(attendanceSnap).sort((a, b) => 
+        (b.check_in_date || b.date || '').localeCompare(a.check_in_date || a.date || '')
+      );
+
+      // Sort notifications safely
+      const normalizedNotifs = snapToArray(notifSnap).sort((a, b) => 
+        (b.created_at || '').localeCompare(a.created_at || '')
+      );
+
+      // Sort splashes safely
+      const normalizedSplashes = snapToArray(splashesSnap).sort((a, b) => 
+        (b.created_at || '').localeCompare(a.created_at || '')
+      );
+
+      // Sort enquiries safely
+      const normalizedEnquiries = snapToArray(enquiriesSnap).sort((a, b) => 
+        (b.created_at || '').localeCompare(a.created_at || '')
+      );
+
       return sendJson(res, 200, {
         success: true,
         data: {
           profiles: snapToArray(profilesSnap),
           memberships: correctedMemberships,
-          invoices: snapToArray(invoicesSnap),
-          payments: snapToArray(paymentsSnap),
-          attendance: snapToArray(attendanceSnap),
+          invoices: normalizedInvoices,
+          payments: normalizedPayments,
+          attendance: normalizedAttendance,
           plans: snapToArray(plansSnap),
           settings: rawSettings ? formatSettingsRow(rawSettings) : null,
-          notifications: snapToArray(notifSnap),
-          splashes: snapToArray(splashesSnap),
-          enquiries: snapToArray(enquiriesSnap),
+          notifications: normalizedNotifs,
+          splashes: normalizedSplashes,
+          enquiries: normalizedEnquiries,
           homepage_sections: snapToArray(sectionsSnap)
         }
       });

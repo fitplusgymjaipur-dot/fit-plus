@@ -79,6 +79,8 @@ export default defineConfig(({ mode }) => {
                 handlerModule = await loadApiModule('api/admin/cms.js');
               } else if (pathname === '/api/admin/cms') {
                 handlerModule = await loadApiModule('api/admin/cms.js');
+              } else if (pathname === '/api/debug') {
+                handlerModule = await loadApiModule('api/debug.js');
               }
 
               if (handlerModule && handlerModule.default) {
