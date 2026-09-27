@@ -1,8 +1,8 @@
-import { supabaseAdmin } from './_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from './_lib/supabaseAdmin.js';
 import { sendJson } from './_lib/helpers.js';
 
 export default async function handler(req, res) {
-  if (!supabaseAdmin) {
+  if (!isFirebaseAdminConfigured) {
     return sendJson(res, 500, { error: 'Database service is not configured.' });
   }
 
@@ -19,44 +19,57 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: 'Invoice identifier is required.' });
     }
 
-    // Lookup by id (if UUID), secure_token, or invoice_number
+    // ── Lookup by id (UUID), secure_token, or invoice_number ─────────────────
+    let invoiceSnap = null;
+
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(searchVal);
-    let invoiceQuery = supabaseAdmin.from('invoices').select('*');
+
     if (isUUID) {
-      invoiceQuery = invoiceQuery.or(`id.eq.${searchVal},secure_token.eq.${searchVal}`);
+      // Try direct doc lookup first
+      const directSnap = await db.collection('invoices').doc(searchVal).get();
+      if (directSnap.exists) {
+        invoiceSnap = directSnap;
+      } else {
+        // Try secure_token field
+        const tokenSnap = await db.collection('invoices')
+          .where('secure_token', '==', searchVal)
+          .limit(1).get();
+        invoiceSnap = tokenSnap.empty ? null : tokenSnap.docs[0];
+      }
+    } else if (searchVal.startsWith('inv_')) {
+      // secure_token
+      const tokenSnap = await db.collection('invoices')
+        .where('secure_token', '==', searchVal)
+        .limit(1).get();
+      invoiceSnap = tokenSnap.empty ? null : tokenSnap.docs[0];
     } else {
-      invoiceQuery = invoiceQuery.or(`secure_token.eq.${searchVal},invoice_number.eq.${searchVal}`);
-    }
-    const { data: invoices, error: invErr } = await invoiceQuery.limit(1);
-
-    if (invErr) {
-      console.error('Invoice query error:', invErr);
-      return sendJson(res, 500, { error: 'Database error retrieving invoice.' });
+      // invoice_number (e.g. FP-2026-000001)
+      const numSnap = await db.collection('invoices')
+        .where('invoice_number', '==', searchVal)
+        .limit(1).get();
+      invoiceSnap = numSnap.empty ? null : numSnap.docs[0];
     }
 
-    const invoice = invoices && invoices.length > 0 ? invoices[0] : null;
-    if (!invoice) {
+    if (!invoiceSnap) {
       return sendJson(res, 404, { error: 'Invoice not found.' });
     }
 
-    // Fetch associated member and membership snapshot
-    const [{ data: profiles }, { data: memberships }, { data: gymSettings }] = await Promise.all([
-      supabaseAdmin.from('profiles').select('id, full_name, mobile, username').eq('id', invoice.user_id).limit(1),
-      supabaseAdmin.from('memberships').select('*').eq('id', invoice.membership_id).limit(1),
-      supabaseAdmin.from('gym_settings').select('*').limit(1)
+    const invoice = docToObj(invoiceSnap);
+
+    // ── Fetch associated member, membership, settings ─────────────────────────
+    const [profileSnap, membershipSnap, settingsSnap] = await Promise.all([
+      db.collection('profiles').doc(invoice.user_id).get(),
+      invoice.membership_id ? db.collection('memberships').doc(invoice.membership_id).get() : Promise.resolve(null),
+      db.collection('gym_settings').doc('main').get()
     ]);
 
-    const member = profiles && profiles.length > 0 ? profiles[0] : null;
-    const membership = memberships && memberships.length > 0 ? memberships[0] : null;
-    const settings = gymSettings && gymSettings.length > 0 ? gymSettings[0] : null;
+    const member = docToObj(profileSnap);
+    const membership = membershipSnap ? docToObj(membershipSnap) : null;
+    const settings = settingsSnap.exists ? docToObj(settingsSnap) : null;
 
     return sendJson(res, 200, {
       success: true,
-      invoice: {
-        ...invoice,
-        member,
-        membership
-      },
+      invoice: { ...invoice, member, membership },
       settings
     });
   } catch (err) {

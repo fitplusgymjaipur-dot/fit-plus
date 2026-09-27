@@ -1,22 +1,16 @@
-import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/supabaseAdmin.js';
 import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
-  if (!supabaseAdmin) {
+  if (!isFirebaseAdminConfigured) {
     return sendJson(res, 500, { error: 'Database service is not configured.' });
   }
 
   if (req.method === 'GET') {
     try {
-      const { data: enquiries } = await supabaseAdmin
-        .from('membership_enquiries')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      return sendJson(res, 200, {
-        success: true,
-        enquiries: enquiries || []
-      });
+      const snap = await db.collection('membership_enquiries')
+        .orderBy('created_at', 'desc').get();
+      return sendJson(res, 200, { success: true, enquiries: snapToArray(snap) });
     } catch (err) {
       console.error('Enquiries fetch error:', err);
       return sendJson(res, 500, { error: 'Failed to fetch enquiries.' });
@@ -28,22 +22,19 @@ export default async function handler(req, res) {
       const body = await parseBody(req);
       const { action = 'create', id, status, name, mobile, planName, notes } = body;
 
+      // ── Update existing enquiry ─────────────────────────────────────────────
       if (action === 'update' || id) {
-        const { data, error } = await supabaseAdmin
-          .from('membership_enquiries')
-          .update({ status, notes, updated_at: new Date().toISOString() })
-          .eq('id', id)
-          .select();
-
-        if (error) {
-          return sendJson(res, 500, { error: error.message });
-        }
-        return sendJson(res, 200, { success: true, enquiry: data && data[0] });
+        await db.collection('membership_enquiries').doc(id).update({
+          status, notes, updated_at: new Date().toISOString()
+        });
+        const snap = await db.collection('membership_enquiries').doc(id).get();
+        return sendJson(res, 200, { success: true, enquiry: docToObj(snap) });
       }
 
-      // Public enquiry creation
+      // ── Create new enquiry (public form submission) ─────────────────────────
+      const enquiryId = generateUUID();
       const enquiryRow = {
-        id: generateUUID(),
+        id: enquiryId,
         name: String(name || '').trim(),
         mobile: String(mobile || '').trim(),
         plan_name: String(planName || 'General').trim(),
@@ -52,14 +43,7 @@ export default async function handler(req, res) {
         created_at: new Date().toISOString()
       };
 
-      const { error: insErr } = await supabaseAdmin
-        .from('membership_enquiries')
-        .insert([enquiryRow]);
-
-      if (insErr) {
-        return sendJson(res, 500, { error: insErr.message });
-      }
-
+      await db.collection('membership_enquiries').doc(enquiryId).set(enquiryRow);
       return sendJson(res, 201, { success: true, enquiry: enquiryRow });
     } catch (err) {
       console.error('Enquiry handler error:', err);
