@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from './supabase.js';
+// Firebase migration: direct Supabase client removed — all data flows through /api/* routes
 import { getDaysRemaining, toISODateString, addMonths, formatDate, suggestEarlyRenewalStart } from './dates.js';
 import { normalizePhone } from './phone.js';
 import { normalizeUsername } from './username.js';
@@ -535,63 +535,38 @@ export const GymStore = {
   },
 
   // 1. Settings
-  // Fetches fresh settings directly from Supabase via public client anon key (no localStorage)
+  // Fetches gym settings via the API route (Firebase Firestore backend)
   async fetchSettings() {
-    // 1. Fresh fetch directly from Supabase (using VITE_ anon key)
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('gym_settings')
-          .select('*')
-          .limit(1)
-          .maybeSingle();
-
-        if (!error && data) {
-          const extended = data.homepage_splash?.__extended_cms || data.social_links?.__extended_cms || {};
-          const formatted = {
-            ...data,
-            phone: data.gym_phone || data.phone || extended.phone || '',
-            gym_phone: data.gym_phone || data.phone || extended.phone || '',
-            whatsapp: data.gym_whatsapp || data.whatsapp || extended.whatsapp || '',
-            gym_whatsapp: data.gym_whatsapp || data.whatsapp || extended.whatsapp || '',
-            email: data.gym_email || data.email || extended.email || '',
-            gym_email: data.gym_email || data.email || extended.email || '',
-            address: data.gym_address || data.address || extended.address || '',
-            gym_address: data.gym_address || data.address || extended.address || '',
-            tagline: data.gym_tagline || data.tagline || extended.tagline || '',
-            gym_tagline: data.gym_tagline || data.tagline || extended.tagline || '',
-            hero_badge_image: data.hero_badge_image || extended.hero_badge_image || '',
-            member_announcement: data.member_announcement || extended.member_announcement || '',
-            opening_hours: data.opening_hours || extended.opening_hours || ''
-          };
-          const cur = getLocalData();
-          cur.settings = { ...cur.settings, ...formatted };
-          globalThis.__fitplus_mem_data = cur;
-          return cur.settings;
-        }
-      } catch (err) {
-        console.warn('Supabase fresh settings fetch skipped:', err);
-      }
-    }
-
-    // 2. Fallback to API route if direct Supabase client is unavailable
     if (isBrowser && typeof fetch !== 'undefined') {
       try {
         const res = await fetch('/api/admin/settings');
         if (res.ok) {
           const json = await res.json().catch(() => ({}));
           if (json.success && json.settings) {
+            const s = json.settings;
+            const formatted = {
+              ...s,
+              phone: s.gym_phone || s.phone || '',
+              gym_phone: s.gym_phone || s.phone || '',
+              whatsapp: s.gym_whatsapp || s.whatsapp || '',
+              gym_whatsapp: s.gym_whatsapp || s.whatsapp || '',
+              email: s.gym_email || s.email || '',
+              gym_email: s.gym_email || s.email || '',
+              address: s.gym_address || s.address || '',
+              gym_address: s.gym_address || s.address || '',
+              tagline: s.gym_tagline || s.tagline || '',
+              gym_tagline: s.gym_tagline || s.tagline || ''
+            };
             const cur = getLocalData();
-            cur.settings = { ...cur.settings, ...json.settings };
+            cur.settings = { ...cur.settings, ...formatted };
             globalThis.__fitplus_mem_data = cur;
             return cur.settings;
           }
         }
       } catch (e) {
-        console.warn('API settings fallback skipped:', e);
+        console.warn('Settings fetch skipped:', e);
       }
     }
-
     return getLocalData().settings;
   },
 
@@ -871,7 +846,7 @@ export const GymStore = {
     if (today && !today.isClosed) {
       return `Morning: ${today.morningText} · Evening: ${today.eveningText} (Mon – Sat)`;
     }
-    return settings.opening_hours || OPENING_HOURS_SUMMARY;
+    return settings.opening_hours || 'Morning: 6:00 AM – 10:00 AM · Evening: 5:30 PM – 10:30 PM (Mon – Sat)';
   },
 
   // 3. Enquiries (Public Website)
@@ -889,11 +864,15 @@ export const GymStore = {
     data.enquiries.unshift(enquiry);
     saveLocalData(data);
 
-    if (isSupabaseConfigured && supabase) {
+    if (isBrowser && typeof fetch !== 'undefined') {
       try {
-        await supabase.from('membership_enquiries').insert([enquiry]);
+        await fetch('/api/admin/enquiries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: enquiry.name, mobile: enquiry.mobile, planName: enquiry.plan_name, notes: enquiry.notes })
+        });
       } catch (e) {
-        console.warn('Supabase enquiry sync skipped', e);
+        console.warn('Enquiry API sync skipped', e);
       }
     }
     return enquiry;

@@ -1,8 +1,8 @@
-import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/supabaseAdmin.js';
 import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
-  if (!supabaseAdmin) {
+  if (!isFirebaseAdminConfigured) {
     return sendJson(res, 500, { error: 'Database service is not configured.' });
   }
 
@@ -11,12 +11,10 @@ export default async function handler(req, res) {
       const body = await parseBody(req);
       const { action = 'create', userId, type = 'owner_message', title, message, splashId } = body;
 
+      // ── Dismiss a splash ────────────────────────────────────────────────────
       if (action === 'dismiss') {
         if (splashId) {
-          await supabaseAdmin
-            .from('member_splashes')
-            .update({ dismissed: true })
-            .eq('id', splashId);
+          await db.collection('member_splashes').doc(splashId).update({ dismissed: true });
         }
         return sendJson(res, 200, { success: true });
       }
@@ -25,35 +23,24 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { error: 'userId, title, and message are required.' });
       }
 
-      // 1. Insert into member_splashes for in-app alert
+      // ── Create splash + notification ────────────────────────────────────────
       const splashRow = {
-        id: generateUUID(),
-        user_id: userId,
-        type,
-        title: String(title).trim(),
-        message: String(message).trim(),
-        dismissed: false,
-        created_at: new Date().toISOString()
+        id: generateUUID(), user_id: userId, type,
+        title: String(title).trim(), message: String(message).trim(),
+        dismissed: false, created_at: new Date().toISOString()
       };
-      await supabaseAdmin.from('member_splashes').insert([splashRow]);
-
-      // 2. Insert into notifications
       const notifRow = {
-        id: generateUUID(),
-        user_id: userId,
-        type,
-        title: String(title).trim(),
-        message: String(message).trim(),
-        read: false,
-        created_at: new Date().toISOString()
+        id: generateUUID(), user_id: userId, type,
+        title: String(title).trim(), message: String(message).trim(),
+        read: false, created_at: new Date().toISOString()
       };
-      await supabaseAdmin.from('notifications').insert([notifRow]);
 
-      return sendJson(res, 201, {
-        success: true,
-        splash: splashRow,
-        notification: notifRow
-      });
+      const batch = db.batch();
+      batch.set(db.collection('member_splashes').doc(splashRow.id), splashRow);
+      batch.set(db.collection('notifications').doc(notifRow.id), notifRow);
+      await batch.commit();
+
+      return sendJson(res, 201, { success: true, splash: splashRow, notification: notifRow });
     } catch (err) {
       console.error('Notification dispatch error:', err);
       return sendJson(res, 500, { error: 'Internal server error sending notification.' });

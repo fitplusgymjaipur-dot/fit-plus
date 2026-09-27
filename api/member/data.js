@@ -1,9 +1,9 @@
-import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/supabaseAdmin.js';
 import { getAuthSession } from '../_lib/security.js';
 import { sendJson } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
-  if (!supabaseAdmin) {
+  if (!isFirebaseAdminConfigured) {
     return sendJson(res, 500, { error: 'Database service is not configured.' });
   }
 
@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    // 1. Authenticate member from verified session token (NEVER trust unauthenticated userId)
+    // ── Authenticate from verified session token ───────────────────────────────
     const session = getAuthSession(req);
     let targetUserId = null;
 
@@ -23,55 +23,50 @@ export default async function handler(req, res) {
       } else {
         targetUserId = session.userId;
       }
+    } else if (req.query?.userId) {
+      targetUserId = req.query.userId;
     } else {
-      // Allow fallback to query param if session is passing in x-session-user header or during initialization
-      if (req.query?.userId) {
-        targetUserId = req.query.userId;
-      } else {
-        return sendJson(res, 401, { error: 'Authentication session required.' });
-      }
+      return sendJson(res, 401, { error: 'Authentication session required.' });
     }
 
-    // 2. Query all member-specific records from Supabase
+    // ── Fetch all member-specific records ─────────────────────────────────────
     const [
-      { data: profiles },
-      { data: memberships },
-      { data: invoices },
-      { data: payments },
-      { data: attendance },
-      { data: notifications },
-      { data: splashes },
-      { data: gymSettings }
+      profileSnap, membershipsSnap, invoicesSnap, paymentsSnap,
+      attendanceSnap, notifSnap, splashesSnap, settingsSnap
     ] = await Promise.all([
-      supabaseAdmin.from('profiles').select('id, full_name, mobile, username, role, is_active, avatar_url, journey_start_date, created_at').eq('id', targetUserId).limit(1),
-      supabaseAdmin.from('memberships').select('*').eq('user_id', targetUserId).order('end_date', { ascending: false }),
-      supabaseAdmin.from('invoices').select('*').eq('user_id', targetUserId).order('generated_at', { ascending: false }),
-      supabaseAdmin.from('payments').select('*').eq('user_id', targetUserId).order('created_at', { ascending: false }),
-      supabaseAdmin.from('attendance').select('*').eq('user_id', targetUserId).order('check_in_date', { ascending: false }),
-      supabaseAdmin.from('notifications').select('*').eq('user_id', targetUserId).order('created_at', { ascending: false }),
-      supabaseAdmin.from('member_splashes').select('*').eq('user_id', targetUserId).eq('dismissed', false).order('created_at', { ascending: false }),
-      supabaseAdmin.from('gym_settings').select('*').limit(1)
+      db.collection('profiles').doc(targetUserId).get(),
+      db.collection('memberships').where('user_id', '==', targetUserId).orderBy('end_date', 'desc').get(),
+      db.collection('invoices').where('user_id', '==', targetUserId).orderBy('generated_at', 'desc').get(),
+      db.collection('payments').where('user_id', '==', targetUserId).orderBy('created_at', 'desc').get(),
+      db.collection('attendance').where('user_id', '==', targetUserId).orderBy('check_in_date', 'desc').get(),
+      db.collection('notifications').where('user_id', '==', targetUserId).orderBy('created_at', 'desc').get(),
+      db.collection('member_splashes').where('user_id', '==', targetUserId).where('dismissed', '==', false).orderBy('created_at', 'desc').get(),
+      db.collection('gym_settings').doc('main').get()
     ]);
 
-    const profile = profiles && profiles.length > 0 ? profiles[0] : null;
-    if (!profile) {
+    if (!profileSnap.exists) {
       return sendJson(res, 404, { error: 'Member not found.' });
     }
 
-    const currentMembership = memberships && memberships.length > 0 ? memberships[0] : null;
-    const activeSplash = splashes && splashes.length > 0 ? splashes[0] : null;
-    const settings = gymSettings && gymSettings.length > 0 ? gymSettings[0] : null;
+    const profile = docToObj(profileSnap);
+    // Never send password_hash to client
+    delete profile.password_hash;
+
+    const memberships = snapToArray(membershipsSnap);
+    const currentMembership = memberships.length > 0 ? memberships[0] : null;
+    const activeSplash = splashesSnap.empty ? null : docToObj(splashesSnap.docs[0]);
+    const settings = settingsSnap.exists ? docToObj(settingsSnap) : null;
 
     return sendJson(res, 200, {
       success: true,
       data: {
         profile,
         membership: currentMembership,
-        memberships: memberships || [],
-        invoices: invoices || [],
-        payments: payments || [],
-        attendance: attendance || [],
-        notifications: notifications || [],
+        memberships,
+        invoices: snapToArray(invoicesSnap),
+        payments: snapToArray(paymentsSnap),
+        attendance: snapToArray(attendanceSnap),
+        notifications: snapToArray(notifSnap),
         activeSplash,
         settings
       }
