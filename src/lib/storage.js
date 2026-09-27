@@ -1,5 +1,5 @@
 // Firebase migration: direct Supabase client removed — all data flows through /api/* routes
-import { getDaysRemaining, toISODateString, addMonths, formatDate, suggestEarlyRenewalStart } from './dates.js';
+import { getDaysRemaining, toISODateString, addMonths, formatDate, suggestEarlyRenewalStart, parseLocalDate } from './dates.js';
 import { normalizePhone } from './phone.js';
 import { normalizeUsername } from './username.js';
 import { generateInvoiceNumber, formatCurrency } from './invoice.js';
@@ -1212,8 +1212,8 @@ export const GymStore = {
     data.profiles.push(newProfile);
 
     // Membership creation
-    const duration = Number(durationMonths || duration_months) || 1;
-    const rawStart = startDate || start_date;
+    const duration = Number(durationMonths) || 1;
+    const rawStart = startDate;
     const start = rawStart ? parseLocalDate(rawStart) : new Date();
     const end = addMonths(start, duration);
     const membershipId = generateUUID();
