@@ -36,6 +36,23 @@ export function formatTime24to12(timeStr) {
   return `${h}:${m} ${ampm}`;
 }
 
+export const OPENING_HOURS_SUMMARY = "Mon-Sat: 5:00 AM - 10:00 AM & 4:30 PM - 10:30 PM | Sunday: Closed";
+
+export function getOpeningHoursSummary(weeklyHours) {
+  try {
+    if (!weeklyHours) {
+      return "Mon-Sat: 5:00 AM - 10:00 AM & 4:30 PM - 10:30 PM | Sunday: Closed";
+    }
+    const today = getTodayOperatingHours(weeklyHours);
+    if (today && !today.isClosed) {
+      return `Morning: ${today.morningText} · Evening: ${today.eveningText} (Mon – Sat)`;
+    }
+    return "Mon-Sat: 5:00 AM - 10:00 AM & 4:30 PM - 10:30 PM | Sunday: Closed";
+  } catch (e) {
+    return "Mon-Sat: 5:00 AM - 10:00 AM & 4:30 PM - 10:30 PM | Sunday: Closed";
+  }
+}
+
 export function getTodayOperatingHours(settingsOrHours) {
   let weekly = null;
   if (settingsOrHours && settingsOrHours.monday) {
@@ -865,13 +882,20 @@ export const GymStore = {
     return getTodayOperatingHours(settings);
   },
 
-  getOpeningHoursSummary() {
-    const settings = this.getSettings();
-    const today = this.getTodayOperatingHours();
-    if (today && !today.isClosed) {
-      return `Morning: ${today.morningText} · Evening: ${today.eveningText} (Mon – Sat)`;
+  getOpeningHoursSummary(weeklyHours) {
+    try {
+      if (weeklyHours) {
+        return getOpeningHoursSummary(weeklyHours);
+      }
+      const settings = this.getSettings();
+      const today = this.getTodayOperatingHours();
+      if (today && !today.isClosed) {
+        return `Morning: ${today.morningText} · Evening: ${today.eveningText} (Mon – Sat)`;
+      }
+      return settings?.opening_hours || "Mon-Sat: 5:00 AM - 10:00 AM & 4:30 PM - 10:30 PM | Sunday: Closed";
+    } catch (e) {
+      return "Mon-Sat: 5:00 AM - 10:00 AM & 4:30 PM - 10:30 PM | Sunday: Closed";
     }
-    return settings.opening_hours || OPENING_HOURS_SUMMARY;
   },
 
   // 3. Enquiries (Public Website)
