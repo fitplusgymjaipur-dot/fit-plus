@@ -33,7 +33,7 @@ export default function Footer({ navigate }) {
           </span>
         </div>
 
-        {/* Contact Numbers & Actions: Clean Vertical Stack (FIX 9) */}
+        {/* Contact Numbers & Actions: Clean Vertical Stack (BUG 7) */}
         <div
           className="footer-contact-cluster"
           style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', width: '100%', maxWidth: '340px' }}
@@ -51,19 +51,19 @@ export default function Footer({ navigate }) {
               width: '100%',
               padding: '12px 18px',
               borderRadius: '12px',
-              backgroundColor: '#ffffff',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              color: '#040711',
+              backgroundColor: '#0E1424',
+              border: '1px solid rgba(59, 130, 246, 0.35)',
+              color: '#F0F6FC',
               fontSize: '14px',
               fontWeight: 800,
               textDecoration: 'none',
               letterSpacing: '0.02em',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
               transition: 'all 0.2s',
             }}
           >
-            <Phone size={16} color="#040711" style={{ flexShrink: 0 }} />
-            <span style={{ color: '#040711', fontWeight: 800 }}>Call: {phone}</span>
+            <Phone size={16} color="#3B82F6" style={{ flexShrink: 0 }} />
+            <span style={{ color: '#F0F6FC', fontWeight: 800 }}>Call Now: {phone}</span>
           </a>
 
           {/* Line 2: WhatsApp number and WhatsApp icon on the line BELOW it */}
@@ -81,26 +81,29 @@ export default function Footer({ navigate }) {
               width: '100%',
               padding: '12px 18px',
               borderRadius: '12px',
-              backgroundColor: '#25D366',
-              border: '1px solid rgba(37, 211, 102, 0.4)',
-              color: '#040711',
+              backgroundColor: '#0E1424',
+              border: '1px solid rgba(0, 229, 255, 0.35)',
+              color: '#F0F6FC',
               fontSize: '14px',
               fontWeight: 800,
               textDecoration: 'none',
               letterSpacing: '0.02em',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
               transition: 'all 0.2s',
             }}
           >
-            <MessageCircle size={16} color="#040711" style={{ flexShrink: 0 }} />
-            <span style={{ color: '#040711', fontWeight: 800 }}>WhatsApp: {whatsapp}</span>
+            <MessageCircle size={16} color="#00E5FF" style={{ flexShrink: 0 }} />
+            <span style={{ color: '#F0F6FC', fontWeight: 800 }}>WhatsApp: {whatsapp}</span>
           </a>
         </div>
 
         {/* Address / Motto */}
-        <p className="footer-copy" style={{ color: '#8CA0BA', fontSize: '12px', lineHeight: 1.5, margin: 0, maxWidth: '340px' }}>
-          Train with purpose. Built for everyday athletes. <br />
-          © {new Date().getFullYear()} {gymName}. All rights reserved.
+        <p className="footer-copy" style={{ color: '#F0F6FC', fontSize: '13px', lineHeight: 1.6, margin: 0, maxWidth: '340px' }}>
+          {settings.address || 'MANGLAM CITY KALWAR ROAD JAIPUR'} <br />
+          <span style={{ color: '#8CA0BA', fontSize: '12px' }}>
+            Train with purpose. Built for everyday athletes. <br />
+            © {new Date().getFullYear()} {gymName}. All rights reserved.
+          </span>
         </p>
 
         {/* Admin Portal Link */}
@@ -115,7 +118,7 @@ export default function Footer({ navigate }) {
               gap: '6px',
               background: 'none',
               border: 'none',
-              color: '#5B6E8A',
+              color: '#8CA0BA',
               fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -124,10 +127,10 @@ export default function Footer({ navigate }) {
               transition: 'color 0.2s',
             }}
             onMouseEnter={(e) => (e.currentTarget.style.color = '#3B82F6')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = '#5B6E8A')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#8CA0BA')}
           >
-            <Shield size={13} />
-            <span>Admin Portal →</span>
+            <Shield size={13} color="#3B82F6" />
+            <span style={{ color: '#8CA0BA' }}>Admin Portal →</span>
           </button>
         </div>
       </div>

@@ -58,14 +58,22 @@ export function snapToArray(querySnap) {
 
 /** Generate an invoice number using an atomic Firestore counter transaction */
 export async function generateInvoiceNumber(firestoreDb) {
-  const counterRef = firestoreDb.collection('counters').doc('invoice_seq');
-  const newSeq = await firestoreDb.runTransaction(async (t) => {
-    const snap = await t.get(counterRef);
-    const current = snap.exists ? (snap.data().value || 0) : 0;
-    const next = current + 1;
-    t.set(counterRef, { value: next });
-    return next;
-  });
-  const year = new Date().getFullYear();
-  return `FP-${year}-${String(newSeq).padStart(6, '0')}`;
+  try {
+    const counterRef = firestoreDb.collection('counters').doc('invoice_seq');
+    const newSeq = await firestoreDb.runTransaction(async (t) => {
+      const snap = await t.get(counterRef);
+      const current = snap.exists ? (snap.data().value || 0) : 0;
+      const next = current + 1;
+      t.set(counterRef, { value: next });
+      return next;
+    });
+    const year = new Date().getFullYear();
+    return `FP-${year}-${String(newSeq).padStart(6, '0')}`;
+  } catch (err) {
+    console.warn('[Invoice] Firestore counter transaction fallback:', err.message);
+    const fallbackSeq = Math.floor(100000 + Math.random() * 900000);
+    const year = new Date().getFullYear();
+    return `FP-${year}-${String(fallbackSeq).padStart(6, '0')}`;
+  }
 }
+

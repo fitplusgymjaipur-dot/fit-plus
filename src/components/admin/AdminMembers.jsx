@@ -206,125 +206,120 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '6px' }}>
-                  {/* Action 1: Eye Icon -> Details */}
-                  <button
-                    type="button"
-                    onClick={() => onSelectMember(m)}
-                    title="View Member Details & Invoices"
-                    style={{
-                      flex: 1,
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
-                      color: '#F0F6FC',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '5px',
-                    }}
-                  >
-                    <Eye size={14} color="#60A5FA" />
-                    <span>Details</span>
-                  </button>
+                <div className="member-row" style={{ paddingTop: '6px' }}>
+                  <div className="member-actions" style={{ width: '100%', justifyContent: 'space-between', gap: '6px' }}>
+                    {/* Action 1: Eye Icon -> Details */}
+                    <button
+                      type="button"
+                      onClick={() => onSelectMember(m)}
+                      title="View Member Details & Invoices"
+                      style={{
+                        flex: 1,
+                        padding: '6px 8px',
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                        border: '1px solid rgba(255, 255, 255, 0.12)',
+                        color: '#F0F6FC',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '4px',
+                        minWidth: 0,
+                      }}
+                    >
+                      <Eye size={13} color="#60A5FA" />
+                      <span>Details</span>
+                    </button>
 
-                  {/* Action 2: Call Icon -> Direct tel */}
-                  <a
-                    href={`tel:${cleanPhoneForTel(m.mobile)}`}
-                    title={`Call ${m.full_name}`}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                      border: '1px solid rgba(59, 130, 246, 0.25)',
-                      color: '#60A5FA',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      textDecoration: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '4px',
-                    }}
-                  >
-                    <Phone size={14} />
-                    <span>Call</span>
-                  </a>
+                    {/* Action 2: Call Icon -> Direct tel */}
+                    <a
+                      href={`tel:${cleanPhoneForTel(m.mobile)}`}
+                      title={`Call ${m.full_name}`}
+                      style={{
+                        padding: '6px 9px',
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                        border: '1px solid rgba(59, 130, 246, 0.25)',
+                        color: '#60A5FA',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textDecoration: 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '3px',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Phone size={13} />
+                      <span>Call</span>
+                    </a>
 
-                  {/* Action 3: Message Icon -> Composer */}
-                  <button
-                    type="button"
-                    onClick={() => setMessagingMember(m)}
-                    title={`Message ${m.full_name}`}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                      border: '1px solid rgba(16, 185, 129, 0.25)',
-                      color: '#10B981',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '4px',
-                    }}
-                  >
-                    <MessageCircle size={14} />
-                    <span>Message</span>
-                  </button>
+                    {/* Action 3: Message Icon -> Composer */}
+                    <button
+                      type="button"
+                      onClick={() => setMessagingMember(m)}
+                      title={`Message ${m.full_name}`}
+                      style={{
+                        padding: '6px 9px',
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                        border: '1px solid rgba(16, 185, 129, 0.25)',
+                        color: '#10B981',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '3px',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <MessageCircle size={13} />
+                      <span>Msg</span>
+                    </button>
 
-                  {/* Renew Button */}
-                  <button
-                    type="button"
-                    onClick={() => onRenewMember(m)}
-                    title="Renew Membership"
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                      border: '1px solid rgba(245, 158, 11, 0.25)',
-                      color: '#F59E0B',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '4px',
-                    }}
-                  >
-                    <RefreshCw size={13} />
-                  </button>
+                    {/* Renew Button */}
+                    <button
+                      type="button"
+                      onClick={() => onRenewMember(m)}
+                      title="Renew Membership"
+                      style={{
+                        minWidth: '32px',
+                        width: '32px',
+                        height: '32px',
+                        padding: 0,
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                        border: '1px solid rgba(245, 158, 11, 0.25)',
+                        color: '#F59E0B',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <RefreshCw size={13} />
+                    </button>
 
-                  {/* Delete Button (FIX 8) */}
-                  <button
-                    type="button"
-                    onClick={() => setDeletingMember(m)}
-                    title={`Delete ${m.full_name}`}
-                    style={{
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                      border: '1px solid rgba(239, 68, 68, 0.25)',
-                      color: '#EF4444',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '4px',
-                    }}
-                  >
-                    <Trash2 size={13} color="#EF4444" />
-                  </button>
+                    {/* Delete Button (FIX 4 & FIX 8) */}
+                    <button
+                      type="button"
+                      className="delete-btn"
+                      onClick={() => setDeletingMember(m)}
+                      title={`Delete ${m.full_name}`}
+                    >
+                      <Trash2 size={13} color="#EF4444" />
+                    </button>
+                  </div>
                 </div>
               </article>
             );
@@ -429,7 +424,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                         <span className="font-bold text-orange">🔥 {streak.currentStreak}</span>
                       </td>
                       <td>
-                        <div className="table-actions-cell">
+                        <div className="table-actions-cell member-actions">
                           <button
                             className="btn-table-action"
                             onClick={() => onSelectMember(m)}
@@ -459,7 +454,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                             <Phone size={14} />
                           </a>
                           <button
-                            className="btn-table-action"
+                            className="btn-table-action delete-btn"
                             style={{ color: '#EF4444' }}
                             onClick={() => setDeletingMember(m)}
                             title={`Delete ${m.full_name}`}

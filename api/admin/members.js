@@ -175,9 +175,27 @@ export default async function handler(req, res) {
       }
       const actualBalance = Math.max(0, computedFinal - actualPaid);
 
-      const rawStart = start_date || startDate;
-      const start = rawStart ? String(rawStart).slice(0, 10) : new Date().toISOString().slice(0, 10);
-      const end = addMonthsToDate(start, duration);
+      const rawStart = start_date || startDate || body.start_date || body.startDate;
+      let start = '';
+      if (rawStart) {
+        if (typeof rawStart === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawStart)) {
+          start = rawStart.slice(0, 10);
+        } else {
+          const parsedD = new Date(rawStart);
+          if (!isNaN(parsedD.getTime())) {
+            start = parsedD.toISOString().slice(0, 10);
+          }
+        }
+      }
+      if (!start) {
+        start = new Date().toISOString().slice(0, 10);
+      }
+
+      // Exact end_date calculation from selected start_date
+      const startObj = new Date(start);
+      const endObj = new Date(startObj);
+      endObj.setMonth(endObj.getMonth() + parseInt(duration, 10));
+      const end = endObj.toISOString().split('T')[0];
 
       // ── IDs & invoice number ────────────────────────────────────────────────
       const userId = generateUUID();
@@ -190,7 +208,7 @@ export default async function handler(req, res) {
       // ── Build all rows ──────────────────────────────────────────────────────
       const profileRow = {
         id: userId,
-        full_name: String(fullName).trim(),
+        full_name: String(resolvedName).trim(),
         mobile: cleanPhone,
         username: cleanUser,
         password_hash: passwordHash,
@@ -205,7 +223,7 @@ export default async function handler(req, res) {
       const membershipRow = {
         id: membershipId,
         user_id: userId,
-        plan_name_snapshot: planName || 'STANDARD',
+        plan_name_snapshot: resolvedPlan,
         original_amount: orig,
         discount_amount: disc,
         final_amount: computedFinal,
@@ -227,7 +245,7 @@ export default async function handler(req, res) {
         invoice_number: invoiceNumber,
         membership_id: membershipId,
         user_id: userId,
-        plan_name_snapshot: planName || 'STANDARD',
+        plan_name_snapshot: resolvedPlan,
         original_amount: orig,
         discount_amount: disc,
         final_amount: computedFinal,
@@ -266,7 +284,7 @@ export default async function handler(req, res) {
         user_id: userId,
         type: 'welcome',
         title: 'Welcome to Fit Plus!',
-        message: `Your ${planName} membership has been activated. Start building your athletic streak today!`,
+        message: `Your ${resolvedPlan} membership has been activated. Start building your athletic streak today!`,
         read: false,
         created_at: new Date().toISOString()
       };
@@ -288,13 +306,26 @@ export default async function handler(req, res) {
         created_at: profileRow.created_at
       };
 
-      return sendJson(res, 201, {
-        success: true, member: sanitizedProfile, profile: sanitizedProfile,
-        membership: membershipRow, invoice: invoiceRow, payment: paymentRow
-      });
+      const responsePayload = {
+        success: true,
+        member: sanitizedProfile,
+        profile: sanitizedProfile,
+        membership: membershipRow,
+        invoice: invoiceRow,
+        payment: paymentRow
+      };
+
+      if (typeof res.status === 'function' && typeof res.json === 'function') {
+        return res.status(200).json(responsePayload);
+      }
+      return sendJson(res, 200, responsePayload);
     } catch (err) {
-      console.error('Error in addMember transaction:', err);
-      return sendJson(res, 500, { error: 'Internal server error creating member.' });
+      console.error('Member creation error:', err);
+      const errPayload = { success: false, error: err.message || 'Internal server error creating member.' };
+      if (typeof res.status === 'function' && typeof res.json === 'function') {
+        return res.status(500).json(errPayload);
+      }
+      return sendJson(res, 500, errPayload);
     }
   }
 
@@ -338,7 +369,14 @@ export default async function handler(req, res) {
 
       if (!id) return sendJson(res, 400, { error: 'Member ID is required.' });
 
-      // Delete in order — child docs before parent
+      // Prevent deleting admin accounts (BUG 8)
+      const profileSnap = await db.collection('profiles').doc(id).get();
+      if (profileSnap.exists && profileSnap.data()?.role === 'admin') {
+        if (typeof res.status === 'function' && typeof res.json === 'function') {
+          return res.status(403).json({ error: 'Cannot delete admin accounts' });
+        }
+        return sendJson(res, 403, { error: 'Cannot delete admin accounts' });
+      }
       const collections = [
         'attendance', 'notifications', 'member_splashes', 
         'payments', 'invoices', 'memberships'

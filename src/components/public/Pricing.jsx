@@ -199,13 +199,21 @@ export default function Pricing({ isOpen, onClose }) {
                   </h3>
 
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginBottom: 16 }}>
-                    <span style={{ color: 'var(--text-secondary, #8CA0BA)', fontSize: 16 }}>{currencySymbol}</span>
-                    <span style={{ fontSize: 36, fontWeight: 800, color: 'var(--text-primary, #F0F6FC)', lineHeight: 1 }}>
-                      {Number(plan.amount || 0).toLocaleString('en-IN')}
-                    </span>
-                    <span style={{ color: 'var(--text-secondary, #8CA0BA)', fontSize: 13 }}>
-                      /{plan.duration_months} mo{plan.duration_months > 1 ? 's' : ''}
-                    </span>
+                    {Number(plan.amount || 0) === 0 ? (
+                      <span style={{ fontSize: 24, fontWeight: 800, color: 'var(--blue, #3B82F6)', lineHeight: 1.4 }}>
+                        Custom Pricing
+                      </span>
+                    ) : (
+                      <>
+                        <span style={{ color: 'var(--text-secondary, #8CA0BA)', fontSize: 16 }}>{currencySymbol}</span>
+                        <span style={{ fontSize: 36, fontWeight: 800, color: 'var(--text-primary, #F0F6FC)', lineHeight: 1 }}>
+                          {Number(plan.amount || 0).toLocaleString('en-IN')}
+                        </span>
+                        <span style={{ color: 'var(--text-secondary, #8CA0BA)', fontSize: 13 }}>
+                          /{plan.duration_months || 1} mo{(plan.duration_months || 1) > 1 ? 's' : ''}
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <div style={{ borderTop: '1px solid var(--border-dim, rgba(59, 130, 246, 0.15))', paddingTop: 14, marginBottom: 16 }}>

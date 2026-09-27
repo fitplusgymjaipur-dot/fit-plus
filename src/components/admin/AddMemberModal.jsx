@@ -218,13 +218,6 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       setCreatedResult(result);
       setSuccessState(true);
       if (onSuccess) onSuccess(result);
-
-      // Automatically transition directly to newly created member's details
-      setTimeout(() => {
-        if (onSelectMember && (result.member || result.profile)) {
-          onSelectMember(result.member || result.profile);
-        }
-      }, 700);
     } catch (err) {
       setError(err.message || 'Failed to create member account.');
     } finally {

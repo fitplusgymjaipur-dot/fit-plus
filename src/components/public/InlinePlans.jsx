@@ -165,13 +165,21 @@ export default function InlinePlans({ onOpenPlans }) {
 
               {/* Price Row */}
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '0.85rem' }}>
-                <span style={{ fontSize: '18px', fontWeight: 800, color: '#ffffff' }}>{currencySymbol}</span>
-                <span style={{ fontSize: '28px', fontWeight: 900, color: '#ffffff', lineHeight: 1 }}>
-                  {plan.price?.toLocaleString() || '0'}
-                </span>
-                <span style={{ fontSize: '12px', color: '#8CA0BA', fontWeight: 500 }}>
-                  /{plan.duration_months || 1} mo
-                </span>
+                {Number(plan.amount || 0) === 0 ? (
+                  <span style={{ fontSize: '20px', fontWeight: 800, color: '#60A5FA', letterSpacing: '0.02em', lineHeight: 1.4 }}>
+                    Custom Pricing
+                  </span>
+                ) : (
+                  <>
+                    <span style={{ fontSize: '18px', fontWeight: 800, color: '#ffffff' }}>{currencySymbol}</span>
+                    <span style={{ fontSize: '28px', fontWeight: 900, color: '#ffffff', lineHeight: 1 }}>
+                      {Number(plan.amount).toLocaleString('en-IN')}
+                    </span>
+                    <span style={{ fontSize: '12px', color: '#8CA0BA', fontWeight: 500 }}>
+                      /{plan.duration_months || 1} mo{(plan.duration_months || 1) > 1 ? 's' : ''}
+                    </span>
+                  </>
+                )}
               </div>
 
               {/* Divider Line (Screenshot 1) */}

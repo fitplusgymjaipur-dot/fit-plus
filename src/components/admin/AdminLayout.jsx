@@ -495,11 +495,6 @@ export default function AdminLayout({ navigate }) {
           initialData={addModalInitialData}
           onSuccess={(created) => {
             triggerRefresh();
-            if (created && (created.member || created.profile)) {
-              setShowAddModal(false);
-              setAddModalInitialData(null);
-              setSelectedMember(created.member || created.profile);
-            }
           }}
           onSelectMember={(m) => {
             triggerRefresh();

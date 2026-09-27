@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
+import { motion, AnimatePresence } from 'framer-motion';
 import './style.css';
 
 // Libs
@@ -65,7 +66,16 @@ function App() {
   const [currentView, setCurrentView] = useState(determineInitialView);
   const [customSections, setCustomSections] = useState(() => GymStore.getHomepageSections());
   const [publicSplash, setPublicSplash] = useState(() => GymStore.getSettings().homepage_splash);
+  const [showPlans, setShowPlans] = useState(false);
   const [showPlansModal, setShowPlansModal] = useState(false);
+
+  const handleOpenPlans = () => {
+    setShowPlans(true);
+    setTimeout(() => {
+      const el = document.getElementById('memberships');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 100);
+  };
   const [showSplash, setShowSplash] = useState(() => {
     try {
       return !sessionStorage.getItem(SPLASH_SESSION_KEY);
@@ -256,10 +266,10 @@ function App() {
       <Navbar
         navigate={navigate}
         currentView={currentView}
-        onOpenPlans={() => setShowPlansModal(true)}
+        onOpenPlans={handleOpenPlans}
       />
       <main>
-        <Hero navigate={navigate} onOpenPlans={() => setShowPlansModal(true)} />
+        <Hero navigate={navigate} onOpenPlans={handleOpenPlans} />
         {renderSectionsAt(1)}
         {renderSectionsAt(2)}
         {renderSectionsAt(3)}
@@ -268,7 +278,18 @@ function App() {
         <About />
         {renderSectionsAt(5)}
         <Facilities />
-        <InlinePlans onOpenPlans={() => setShowPlansModal(true)} />
+        <AnimatePresence>
+          {showPlans && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.45, ease: 'easeOut' }}
+            >
+              <InlinePlans onOpenPlans={handleOpenPlans} />
+            </motion.div>
+          )}
+        </AnimatePresence>
         {renderSectionsAt(6)}
         <Contact />
       </main>
@@ -280,7 +301,7 @@ function App() {
           if (tabId === 'home') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           } else if (tabId === 'plans') {
-            setShowPlansModal(true);
+            handleOpenPlans();
           } else if (tabId === 'profile') {
             const activeSession = AuthService.getSession();
             if (activeSession) {

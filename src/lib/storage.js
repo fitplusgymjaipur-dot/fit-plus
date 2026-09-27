@@ -259,6 +259,7 @@ const INITIAL_DATA = {
   invoices: [
     {
       id: 'inv-rohit-001',
+      secure_token: 'inv-rohit-001',
       invoice_number: 'INV-2026-0001',
       user_id: 'a7c40cea-df05-4ffe-8ecd-7b1be0115650',
       membership_id: 'mem-rohit-001',
@@ -1422,6 +1423,10 @@ export const GymStore = {
 
   deleteMember(userId) {
     const data = getLocalData();
+    const target = (data.profiles || []).find(p => p.id === userId);
+    if (target?.role === 'admin') {
+      throw new Error('Cannot delete admin accounts');
+    }
     data.profiles = (data.profiles || []).filter(p => p.id !== userId);
     data.memberships = (data.memberships || []).filter(m => m.user_id !== userId);
     data.invoices = (data.invoices || []).filter(i => i.user_id !== userId);
