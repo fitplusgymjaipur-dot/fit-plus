@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GymStore } from '../../lib/storage.js';
 import { formatDate } from '../../lib/dates.js';
 import { PageHeader, EmptyState } from './AdminCommon.jsx';
@@ -6,6 +6,16 @@ import { PageHeader, EmptyState } from './AdminCommon.jsx';
 export default function AdminEnquiries({ onConvertToMember }) {
   const [enquiries, setEnquiries] = useState(() => GymStore.getEnquiries());
   const [statusFilter, setStatusFilter] = useState('ALL');
+
+  useEffect(() => {
+    GymStore.fetchEnquiries().then((res) => {
+      if (res) setEnquiries([...res]);
+    });
+    const unsub = GymStore.subscribe(() => {
+      setEnquiries([...GymStore.getEnquiries()]);
+    });
+    return unsub;
+  }, []);
 
   const reload = () => {
     setEnquiries([...GymStore.getEnquiries()]);

@@ -1,13 +1,16 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { GymStore } from '../../lib/storage.js';
 import { toISODateString, formatDate } from '../../lib/dates.js';
+import { isGymDayClosed } from '../../lib/streak.js';
 import { PageHeader, EmptyState } from './AdminCommon.jsx';
 
 export default function AdminAttendance() {
   const [activeFilter, setActiveFilter] = useState('Today'); // 'Today', 'This Week', 'This Month'
   const allAttendance = GymStore.getAllAttendanceWithDetails();
+  const settings = GymStore.getSettings();
   const today = new Date();
   const todayStr = toISODateString(today);
+  const isClosedToday = isGymDayClosed(today, settings);
 
   // Compute start of week (last 7 days) and start of month
   const sevenDaysAgo = new Date(today.getTime() - 7 * 86400000);
@@ -41,6 +44,25 @@ export default function AdminAttendance() {
   return (
     <div style={{ padding: '0 0 24px', minHeight: '100%', boxSizing: 'border-box' }}>
       <PageHeader title="Attendance" count={filtered.length} />
+
+      {isClosedToday && (
+        <div style={{
+          margin: '0 16px 14px',
+          padding: '12px 16px',
+          borderRadius: 12,
+          backgroundColor: 'rgba(245, 158, 11, 0.12)',
+          border: '1px solid rgba(245, 158, 11, 0.3)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          color: '#F59E0B',
+          fontSize: 13,
+          fontWeight: 600,
+        }}>
+          <span>💪</span>
+          <span>Gym is closed today — enjoy your rest day! Attendance cannot be logged on closed days.</span>
+        </div>
+      )}
 
       {/* Filter Pills */}
       <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px', overflowX: 'auto', scrollbarWidth: 'none' }}>

@@ -35,12 +35,12 @@ export default async function handler(req, res) {
       attendanceSnap, notifSnap, splashesSnap, settingsSnap
     ] = await Promise.all([
       db.collection('profiles').doc(targetUserId).get(),
-      db.collection('memberships').where('user_id', '==', targetUserId).orderBy('end_date', 'desc').get(),
-      db.collection('invoices').where('user_id', '==', targetUserId).orderBy('generated_at', 'desc').get(),
-      db.collection('payments').where('user_id', '==', targetUserId).orderBy('created_at', 'desc').get(),
-      db.collection('attendance').where('user_id', '==', targetUserId).orderBy('check_in_date', 'desc').get(),
-      db.collection('notifications').where('user_id', '==', targetUserId).orderBy('created_at', 'desc').get(),
-      db.collection('member_splashes').where('user_id', '==', targetUserId).where('dismissed', '==', false).orderBy('created_at', 'desc').get(),
+      db.collection('memberships').where('user_id', '==', targetUserId).get(),
+      db.collection('invoices').where('user_id', '==', targetUserId).get(),
+      db.collection('payments').where('user_id', '==', targetUserId).get(),
+      db.collection('attendance').where('user_id', '==', targetUserId).get(),
+      db.collection('notifications').where('user_id', '==', targetUserId).get(),
+      db.collection('member_splashes').where('user_id', '==', targetUserId).get(),
       db.collection('gym_settings').doc('main').get()
     ]);
 
@@ -52,9 +52,15 @@ export default async function handler(req, res) {
     // Never send password_hash to client
     delete profile.password_hash;
 
-    const memberships = snapToArray(membershipsSnap);
+    const memberships = snapToArray(membershipsSnap).sort((a, b) => (b.end_date || '').localeCompare(a.end_date || ''));
+    const invoices = snapToArray(invoicesSnap).sort((a, b) => (b.generated_at || b.created_at || '').localeCompare(a.generated_at || a.created_at || ''));
+    const payments = snapToArray(paymentsSnap).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    const attendance = snapToArray(attendanceSnap).sort((a, b) => (b.check_in_date || b.date || '').localeCompare(a.check_in_date || a.date || ''));
+    const notifications = snapToArray(notifSnap).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    const memberSplashes = snapToArray(splashesSnap).filter(s => !s.dismissed).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
     const currentMembership = memberships.length > 0 ? memberships[0] : null;
-    const activeSplash = splashesSnap.empty ? null : docToObj(splashesSnap.docs[0]);
+    const activeSplash = memberSplashes.length > 0 ? memberSplashes[0] : null;
     const settings = settingsSnap.exists ? docToObj(settingsSnap) : null;
 
     return sendJson(res, 200, {
@@ -63,10 +69,10 @@ export default async function handler(req, res) {
         profile,
         membership: currentMembership,
         memberships,
-        invoices: snapToArray(invoicesSnap),
-        payments: snapToArray(paymentsSnap),
-        attendance: snapToArray(attendanceSnap),
-        notifications: snapToArray(notifSnap),
+        invoices,
+        payments,
+        attendance,
+        notifications,
         activeSplash,
         settings
       }

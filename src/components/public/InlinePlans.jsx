@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Check, ArrowRight } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
+import EnquiryModal from './EnquiryModal.jsx';
 
 export default function InlinePlans({ onOpenPlans }) {
   const [plans, setPlans] = useState(() => GymStore.getPlans());
+  const [selectedPlan, setSelectedPlan] = useState(null);
   const [settings, setSettings] = useState(() => GymStore.getSettings());
   const currencySymbol = settings.currency || '₹';
 
@@ -205,10 +207,10 @@ export default function InlinePlans({ onOpenPlans }) {
                 ))}
               </div>
 
-              {/* SELECT PLAN Button (Screenshot 1) */}
+              {/* JOIN NOW / ENQUIRE NOW Button */}
               <button
                 type="button"
-                onClick={onOpenPlans}
+                onClick={() => setSelectedPlan(plan)}
                 style={{
                   width: '100%',
                   padding: '0.85rem 1rem',
@@ -230,12 +232,16 @@ export default function InlinePlans({ onOpenPlans }) {
                   transition: 'all 0.2s ease',
                 }}
               >
-                SELECT PLAN
+                {isPopular ? 'JOIN NOW' : 'ENQUIRE NOW'}
               </button>
             </motion.div>
           );
         })}
       </div>
+
+      {selectedPlan && (
+        <EnquiryModal plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
+      )}
     </section>
   );
 }

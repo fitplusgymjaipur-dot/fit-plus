@@ -270,16 +270,9 @@ Thank you for training with ${GYM_NAME_FULL}.`;
  * 6. Member Renewal Request (Sent by Member TO Gym Owner WhatsApp)
  * When member clicks "RENEW MEMBERSHIP", opens WhatsApp addressed to the GYM OWNER only.
  */
-export function buildMemberRenewalRequestWhatsAppUrl({ username, customMessage }) {
-  const defaultText = `Hello ${GYM_NAME_FULL},
-
-My username is ${username}.
-My membership is expiring soon.
-
-I would like to renew my gym membership. Please let me know the steps to complete the renewal.
-
-Thank you.`;
-
+export function buildMemberRenewalRequestWhatsAppUrl({ name, username, customMessage }) {
+  const memberName = name || username || 'Member';
+  const defaultText = `Hi, I want to renew my Fit Plus Gym membership. Name: ${memberName}, Username: ${username}`;
   const text = customMessage || defaultText;
   return `https://wa.me/${getOwnerWhatsApp()}?text=${encodeURIComponent(text)}`;
 }

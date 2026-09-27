@@ -78,7 +78,7 @@ export default function Contact() {
           </div>
 
           <div className="contact-row">
-            <Phone className="contact-icon" size={20} />
+            <Phone className="contact-icon" size={20} color="#040711" />
             <div>
               <span className="contact-label">Phone & Call</span>
               <a href={`tel:${cleanPhoneForTel(settings.phone)}`} className="contact-link">
@@ -88,7 +88,22 @@ export default function Contact() {
           </div>
 
           <div className="contact-row">
-            <Mail className="contact-icon" size={20} />
+            <MessageCircle className="contact-icon" size={20} color="#040711" />
+            <div>
+              <span className="contact-label">WhatsApp</span>
+              <a
+                href={buildGeneralWhatsAppUrl(WA_VISIT_GREETING)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="contact-link"
+              >
+                <strong>{settings.whatsapp || settings.phone}</strong>
+              </a>
+            </div>
+          </div>
+
+          <div className="contact-row">
+            <Mail className="contact-icon" size={20} color="#040711" />
             <div>
               <span className="contact-label">Email</span>
               <a href={`mailto:${settings.email || settings.gym_email}`} className="contact-link">
@@ -98,7 +113,7 @@ export default function Contact() {
           </div>
 
           <div className="contact-row">
-            <MapPin className="contact-icon" size={20} />
+            <MapPin className="contact-icon" size={20} color="#040711" />
             <div>
               <span className="contact-label">Location Address</span>
               <strong className="contact-value">{settings.address}</strong>

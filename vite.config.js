@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
 
             try {
               // Pre-buffer request body stream immediately before any async imports
-              if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
+              if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE') {
                 const buffers = [];
                 for await (const chunk of req) {
                   buffers.push(chunk);

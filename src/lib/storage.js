@@ -396,6 +396,10 @@ export const GymStore = {
     };
   },
 
+  notifySubscribers() {
+    notifyStorageSubscribers();
+  },
+
   // Backend initialization: Load shared production database state
   async init() {
     if (!isBrowser) return getLocalData();
@@ -893,23 +897,60 @@ export const GymStore = {
         await fetch('/api/admin/enquiries', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: enquiry.name, mobile: enquiry.mobile, planName: enquiry.plan_name, notes: enquiry.notes })
+          body: JSON.stringify({
+            name: enquiry.name,
+            full_name: enquiry.name,
+            mobile: enquiry.mobile,
+            planName: enquiry.plan_name,
+            plan_name: enquiry.plan_name,
+            notes: enquiry.notes
+          })
         });
       } catch (e) {
         console.warn('Enquiry API sync skipped', e);
       }
     }
+    notifyStorageSubscribers();
     return enquiry;
   },
 
   getEnquiries() {
-    return getLocalData().enquiries;
+    return getLocalData().enquiries || [];
+  },
+
+  async fetchEnquiries() {
+    if (!isBrowser || typeof fetch === 'undefined') return this.getEnquiries();
+    try {
+      const res = await fetch('/api/admin/enquiries');
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.enquiries) {
+          const data = getLocalData();
+          data.enquiries = json.enquiries;
+          saveLocalData(data);
+          notifyStorageSubscribers();
+          return json.enquiries;
+        }
+      }
+    } catch (e) {
+      console.warn('Fetch enquiries error:', e);
+    }
+    return this.getEnquiries();
   },
 
   updateEnquiryStatus(id, status) {
     const data = getLocalData();
-    data.enquiries = data.enquiries.map(e => e.id === id ? { ...e, status } : e);
+    data.enquiries = (data.enquiries || []).map(e => e.id === id ? { ...e, status } : e);
     saveLocalData(data);
+    notifyStorageSubscribers();
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/enquiries', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update', id, status })
+      }).catch(e => console.warn('Update enquiry API error:', e));
+    }
     return data.enquiries;
   },
 
@@ -1170,8 +1211,9 @@ export const GymStore = {
     data.profiles.push(newProfile);
 
     // Membership creation
-    const duration = Number(durationMonths) || 1;
-    const start = startDate ? new Date(startDate) : new Date();
+    const duration = Number(durationMonths || duration_months) || 1;
+    const rawStart = startDate || start_date;
+    const start = rawStart ? parseLocalDate(rawStart) : new Date();
     const end = addMonths(start, duration);
     const membershipId = generateUUID();
 
@@ -1376,6 +1418,36 @@ export const GymStore = {
     }
 
     return makeSyncPromise({ ...updatedProfile, profile: updatedProfile }, apiPromise);
+  },
+
+  deleteMember(userId) {
+    const data = getLocalData();
+    data.profiles = (data.profiles || []).filter(p => p.id !== userId);
+    data.memberships = (data.memberships || []).filter(m => m.user_id !== userId);
+    data.invoices = (data.invoices || []).filter(i => i.user_id !== userId);
+    data.payments = (data.payments || []).filter(p => p.user_id !== userId);
+    data.attendance = (data.attendance || []).filter(a => a.user_id !== userId);
+    data.notifications = (data.notifications || []).filter(n => n.user_id !== userId);
+    data.splashes = (data.splashes || []).filter(s => s.user_id !== userId);
+    data.member_splashes = (data.member_splashes || []).filter(s => s.user_id !== userId);
+    saveLocalData(data);
+    notifyStorageSubscribers();
+
+    let apiPromise = Promise.resolve({ success: true });
+    if (isBrowser && typeof fetch !== 'undefined') {
+      apiPromise = fetch(`/api/admin/members?id=${userId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' }
+      }).then(async res => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || 'Failed to delete member from database.');
+        }
+        return json;
+      });
+    }
+
+    return makeSyncPromise({ success: true }, apiPromise);
   },
 
   collectPayment({
@@ -1688,17 +1760,27 @@ export const GymStore = {
       throw new Error('Username confirmation did not match your account.');
     }
 
+    // 0. Check closed day or admin leave day
+    const settings = this.getSettings();
+    const todayHours = this.getTodayOperatingHours();
+    if (todayHours?.isClosed) {
+      throw new Error('Gym is closed today. No check-in allowed.');
+    }
+    const todayStr = toISODateString(new Date());
+    const leaveDays = settings?.leave_dates || [];
+    if (leaveDays.includes(todayStr)) {
+      throw new Error('Gym holiday today. No check-in allowed.');
+    }
+
     // Membership eligibility validation
     const currentMembership = this.getCurrentMembershipForUser(userId);
     if (!currentMembership) {
       throw new Error('Active membership required to check in. Please contact front desk.');
     }
     const daysRemaining = getDaysRemaining(currentMembership.end_date);
-    if (daysRemaining < 0) {
+    if (daysRemaining <= 0) {
       throw new Error('Your membership has expired. Please renew your membership to continue tracking attendance.');
     }
-
-    const todayStr = toISODateString(new Date());
     const alreadyCheckedIn = data.attendance.some(a => a.user_id === userId && a.check_in_date === todayStr);
     if (alreadyCheckedIn) {
       throw new Error('You have already checked in today! See you tomorrow.');
@@ -1914,6 +1996,78 @@ export const GymStore = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'dismiss', splashId })
       }).catch(err => console.warn('dismissMemberSplash backend sync error:', err));
+    }
+  },
+
+  // ── Enquiries ─────────────────────────────────────────────────────────────
+  getEnquiries() {
+    const data = getLocalData();
+    return (data.enquiries || []).slice();
+  },
+
+  async fetchEnquiries() {
+    if (!isBrowser || typeof fetch === 'undefined') return this.getEnquiries();
+    try {
+      const res = await fetch('/api/admin/enquiries');
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.enquiries) {
+          const data = getLocalData();
+          data.enquiries = json.enquiries;
+          saveLocalData(data);
+          return json.enquiries;
+        }
+      }
+    } catch (err) {
+      console.warn('fetchEnquiries error:', err);
+    }
+    return this.getEnquiries();
+  },
+
+  async addEnquiry(enquiry) {
+    const data = getLocalData();
+    const newEnquiry = {
+      id: generateUUID(),
+      full_name: enquiry.full_name || enquiry.name || 'Anonymous',
+      name: enquiry.name || enquiry.full_name || 'Anonymous',
+      mobile: enquiry.mobile || '',
+      plan_name: enquiry.plan_name || enquiry.planName || 'General',
+      notes: enquiry.notes || '',
+      status: 'new',
+      created_at: new Date().toISOString()
+    };
+    data.enquiries = data.enquiries || [];
+    data.enquiries.unshift(newEnquiry);
+    saveLocalData(data);
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newEnquiry)
+      }).catch(err => console.warn('addEnquiry backend sync error:', err));
+    }
+
+    return newEnquiry;
+  },
+
+  async updateEnquiryStatus(id, status, notes = '') {
+    const data = getLocalData();
+    data.enquiries = data.enquiries || [];
+    const item = data.enquiries.find(e => e.id === id);
+    if (item) {
+      item.status = status;
+      if (notes) item.notes = notes;
+      item.updated_at = new Date().toISOString();
+      saveLocalData(data);
+    }
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      fetch('/api/admin/enquiries', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update', id, status, notes })
+      }).catch(err => console.warn('updateEnquiryStatus backend sync error:', err));
     }
   }
 };

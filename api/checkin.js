@@ -19,6 +19,35 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: 'User ID and username confirmation are required.' });
     }
 
+    // ── 0. Check if today is a closed day or leave day ────────────────────────
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const dayOfWeekFormatter = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' });
+    const todayName = dayOfWeekFormatter.format(new Date()).toLowerCase();
+
+    const gymSnap = await db.collection('gym_settings').doc('main').get();
+    const gymData = gymSnap.exists ? gymSnap.data() : {};
+    const weeklyHours = gymData.weekly_hours || {};
+
+    const todaySchedule = weeklyHours[todayName];
+    const isSunday = todayName === 'sunday';
+    const isClosedDay = (todaySchedule && todaySchedule.closed === true) || 
+      (isSunday && gymData.sunday_status !== 'open' && todaySchedule?.closed !== false);
+
+    if (isClosedDay) {
+      return sendJson(res, 400, {
+        error: 'Gym is closed today. No check-in allowed.',
+        reason: 'closed_day'
+      });
+    }
+
+    const leaveDays = gymData.leave_dates || [];
+    if (leaveDays.includes(todayStr)) {
+      return sendJson(res, 400, {
+        error: 'Gym holiday today. No check-in allowed.',
+        reason: 'admin_leave'
+      });
+    }
+
     // ── 1. Fetch member profile ───────────────────────────────────────────────
     const profileSnap = await db.collection('profiles').doc(userId).get();
     if (!profileSnap.exists) {
@@ -33,18 +62,15 @@ export default async function handler(req, res) {
     // ── 2. Fetch active membership ────────────────────────────────────────────
     const memSnap = await db.collection('memberships')
       .where('user_id', '==', userId)
-      .where('status', '==', 'active')
-      .orderBy('end_date', 'desc')
-      .limit(1)
       .get();
 
-    const activeMem = memSnap.empty ? null : docToObj(memSnap.docs[0]);
+    const userMems = memSnap.docs.map(docToObj).sort((a, b) => (b.end_date || '').localeCompare(a.end_date || ''));
+    const activeMem = userMems.find(m => m.status === 'active') || userMems[0] || null;
     if (!activeMem) {
       return sendJson(res, 400, { error: 'Active membership required to check in. Please contact front desk.' });
     }
 
     // Validate membership hasn't expired (using IST)
-    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const endDateStr = String(activeMem.end_date).slice(0, 10);
     if (endDateStr < todayStr) {
       return sendJson(res, 400, { error: 'Your membership has expired. Please renew to continue tracking attendance.' });

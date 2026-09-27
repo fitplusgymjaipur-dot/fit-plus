@@ -25,7 +25,8 @@ export default async function handler(req, res) {
     const body = await parseBody(req);
     const {
       userId, planName, originalAmount, discountAmount = 0,
-      durationMonths = 1, customStartDate, paymentStatus = 'paid',
+      durationMonths = 1, customStartDate, custom_start_date, startDate, start_date,
+      paymentStatus = 'paid',
       paidAmount = null, paymentMethod = 'UPI', reference = '', notes = ''
     } = body;
 
@@ -34,19 +35,20 @@ export default async function handler(req, res) {
     // ── 1. Fetch member and current memberships ───────────────────────────────
     const [profileSnap, existingMemSnap] = await Promise.all([
       db.collection('profiles').doc(userId).get(),
-      db.collection('memberships').where('user_id', '==', userId).orderBy('end_date', 'desc').get()
+      db.collection('memberships').where('user_id', '==', userId).get()
     ]);
 
     if (!profileSnap.exists) return sendJson(res, 404, { error: 'Member not found.' });
 
-    const memberships = existingMemSnap.docs.map(docToObj);
+    const memberships = existingMemSnap.docs.map(docToObj).sort((a, b) => (b.end_date || '').localeCompare(a.end_date || ''));
     const latestMem = memberships.length > 0 ? memberships[0] : null;
 
     // ── 2. Calculate start date ───────────────────────────────────────────────
     const today = new Date().toISOString().slice(0, 10);
     let start = today;
-    if (customStartDate) {
-      start = String(customStartDate).slice(0, 10);
+    const rawStart = customStartDate || custom_start_date || startDate || start_date;
+    if (rawStart) {
+      start = String(rawStart).slice(0, 10);
     } else if (latestMem?.end_date) {
       const curEnd = String(latestMem.end_date).slice(0, 10);
       if (curEnd >= today) {

@@ -17,7 +17,7 @@ import { CHAMPION_LABEL } from '../config/gym.config.js';
 export const TOTAL_JOURNEY_DAYS = 547;
 export const BRONZE_TARGET_DAYS = 90;
 export const SILVER_TARGET_DAYS = 180;
-export const GOLD_TARGET_DAYS = 360;
+export const GOLD_TARGET_DAYS = 365;
 export const CHAMPION_TARGET_DAYS = 547;
 
 export function generate18MonthJourney(startDateInput, attendanceRecords = []) {

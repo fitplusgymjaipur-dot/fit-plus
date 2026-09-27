@@ -20,10 +20,10 @@ export default async function handler(req, res) {
   if (req.method === 'POST' || req.method === 'PATCH') {
     try {
       const body = await parseBody(req);
-      const { action = 'create', id, status, name, mobile, planName, notes } = body;
+      const { action = 'create', id, status, name, full_name, mobile, planName, plan_name, notes } = body;
 
-      // ── Update existing enquiry ─────────────────────────────────────────────
-      if (action === 'update' || id) {
+      if (action === 'update') {
+        if (!id) return sendJson(res, 400, { error: 'Enquiry ID is required for update.' });
         await db.collection('membership_enquiries').doc(id).update({
           status, notes, updated_at: new Date().toISOString()
         });
@@ -32,12 +32,15 @@ export default async function handler(req, res) {
       }
 
       // ── Create new enquiry (public form submission) ─────────────────────────
-      const enquiryId = generateUUID();
+      const enquiryId = id || generateUUID();
+      const resolvedName = String(name || full_name || '').trim();
+      const resolvedPlan = String(planName || plan_name || 'General').trim();
       const enquiryRow = {
         id: enquiryId,
-        name: String(name || '').trim(),
+        full_name: resolvedName,
+        name: resolvedName,
         mobile: String(mobile || '').trim(),
-        plan_name: String(planName || 'General').trim(),
+        plan_name: resolvedPlan,
         status: 'new',
         notes: String(notes || '').trim(),
         created_at: new Date().toISOString()

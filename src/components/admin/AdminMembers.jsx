@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Search, Filter, Phone, MessageCircle, RefreshCw, Eye } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, Filter, Phone, MessageCircle, RefreshCw, Eye, Trash2, Loader2 } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { cleanPhoneForTel } from '../../lib/phone.js';
 import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates';
@@ -10,11 +10,42 @@ import AdminMessageModal from './AdminMessageModal';
 import Avatar from '../common/Avatar.jsx';
 
 export default function AdminMembers({ onSelectMember, onRenewMember, initialFilter = 'ALL' }) {
-  const members = GymStore.getMembers();
+  const [membersList, setMembersList] = useState(() => GymStore.getMembers());
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialFilter); // ALL, ACTIVE, EXPIRING, EXPIRED, exp3, expired
   const [sortBy, setSortBy] = useState('name'); // name, expiry, days
   const [messagingMember, setMessagingMember] = useState(null);
+  const [deletingMember, setDeletingMember] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+
+  useEffect(() => {
+    const unsub = GymStore.subscribe(() => {
+      setMembersList([...GymStore.getMembers()]);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (toastMessage) {
+      const timer = setTimeout(() => setToastMessage(''), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [toastMessage]);
+
+  const handleDeleteMember = async () => {
+    if (!deletingMember) return;
+    try {
+      setIsDeleting(true);
+      await GymStore.deleteMember(deletingMember.id);
+      setToastMessage(`${deletingMember.full_name} has been deleted`);
+      setDeletingMember(null);
+    } catch (err) {
+      alert(err.message || 'Failed to delete member');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   React.useEffect(() => {
     if (initialFilter) {
@@ -23,7 +54,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
   }, [initialFilter]);
 
   // Filter & Search
-  const filteredMembers = members.filter((m) => {
+  const filteredMembers = membersList.filter((m) => {
     const mem = GymStore.getCurrentMembershipForUser(m.id);
     const days = mem ? getDaysRemaining(mem.end_date) : -1;
     const status = mem ? getMembershipStatus(mem.end_date) : 'none';
@@ -53,7 +84,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
           <h1 className="admin-page-title">Members Management</h1>
         </div>
         <div className="member-count-badge">
-          <strong>{filteredMembers.length}</strong> of {members.length} Members
+          <strong>{filteredMembers.length}</strong> of {membersList.length} Members
         </div>
       </div>
 
@@ -271,6 +302,29 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                   >
                     <RefreshCw size={13} />
                   </button>
+
+                  {/* Delete Button (FIX 8) */}
+                  <button
+                    type="button"
+                    onClick={() => setDeletingMember(m)}
+                    title={`Delete ${m.full_name}`}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                      border: '1px solid rgba(239, 68, 68, 0.25)',
+                      color: '#EF4444',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <Trash2 size={13} color="#EF4444" />
+                  </button>
                 </div>
               </article>
             );
@@ -404,6 +458,14 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                           >
                             <Phone size={14} />
                           </a>
+                          <button
+                            className="btn-table-action"
+                            style={{ color: '#EF4444' }}
+                            onClick={() => setDeletingMember(m)}
+                            title={`Delete ${m.full_name}`}
+                          >
+                            <Trash2 size={14} color="#EF4444" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -425,6 +487,130 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
           member={messagingMember}
           onClose={() => setMessagingMember(null)}
         />
+      )}
+
+      {/* Delete Confirmation Modal (FIX 8) */}
+      {deletingMember && (
+        <div
+          className="modal-overlay"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99999,
+            backgroundColor: 'rgba(4, 7, 17, 0.85)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            backdropFilter: 'blur(6px)',
+          }}
+          onClick={!isDeleting ? () => setDeletingMember(null) : undefined}
+        >
+          <div
+            className="modal-card"
+            style={{
+              backgroundColor: '#0E1424',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
+              borderRadius: '16px',
+              padding: '24px',
+              maxWidth: '440px',
+              width: '100%',
+              boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
+              <div
+                style={{
+                  width: '42px',
+                  height: '42px',
+                  borderRadius: '50%',
+                  backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Trash2 size={22} color="#EF4444" />
+              </div>
+              <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#ffffff', margin: 0 }}>
+                Delete {deletingMember.full_name}?
+              </h3>
+            </div>
+
+            <p style={{ color: '#CBD5E1', fontSize: '14px', lineHeight: 1.5, margin: '0 0 20px' }}>
+              This will permanently delete this member and all their data including attendance history, payments, and invoices. This action cannot be undone.
+            </p>
+
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{
+                  padding: '10px 18px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  color: '#F0F6FC',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                }}
+                onClick={() => setDeletingMember(null)}
+                disabled={isDeleting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                style={{
+                  padding: '10px 18px',
+                  borderRadius: '8px',
+                  backgroundColor: '#EF4444',
+                  border: 'none',
+                  color: '#ffffff',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+                onClick={handleDeleteMember}
+                disabled={isDeleting}
+              >
+                {isDeleting && <Loader2 size={14} className="animate-spin" />}
+                <span>{isDeleting ? 'Deleting...' : 'Delete Permanently'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Success Toast */}
+      {toastMessage && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '24px',
+            right: '24px',
+            backgroundColor: '#10B981',
+            color: '#ffffff',
+            padding: '12px 20px',
+            borderRadius: '10px',
+            boxShadow: '0 10px 25px rgba(0,0,0,0.4)',
+            fontSize: '14px',
+            fontWeight: 700,
+            zIndex: 999999,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <span>✓</span>
+          <span>{toastMessage}</span>
+        </div>
       )}
     </div>
   );

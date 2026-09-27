@@ -1096,7 +1096,7 @@ input, select, textarea {
 }
 
 .contact-icon {
-  color: #1D4ED8;
+  color: #040711;
   margin-top: 3px;
   flex-shrink: 0;
 }
@@ -1107,19 +1107,37 @@ input, select, textarea {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: #1D4ED8;
+  color: #1a1a2e;
   margin-bottom: 2px;
 }
 
 .contact-value {
   display: block;
   font-size: 16px;
-  color: #ffffff;
+  color: #040711;
+  font-weight: 600;
+}
+
+.contact-link {
+  color: #040711;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.contact-link:hover {
+  color: #1a1a2e;
+  text-decoration: underline;
 }
 
 .contact-sub {
   font-size: 12px;
   color: #334155;
+}
+
+.streak-card-expired {
+  opacity: 0.55 !important;
+  filter: grayscale(0.85) !important;
 }
 
 /* ==========================================================

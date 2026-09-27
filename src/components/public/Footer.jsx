@@ -16,6 +16,7 @@ export default function Footer({ navigate }) {
 
   const gymName = settings.gym_name || GYM_NAME || 'FIT PLUS';
   const phone = settings.phone || '+91 92574 67854';
+  const whatsapp = settings.whatsapp || settings.phone || '+91 92574 67854';
 
   return (
     <footer className="footer-container" style={{ padding: '40px 20px 100px', backgroundColor: '#040711', borderTop: '1px solid rgba(59, 130, 246, 0.12)' }}>
@@ -32,11 +33,12 @@ export default function Footer({ navigate }) {
           </span>
         </div>
 
-        {/* Contact Numbers & Actions: Clean Vertical / Wrap Stack */}
+        {/* Contact Numbers & Actions: Clean Vertical Stack (FIX 9) */}
         <div
           className="footer-contact-cluster"
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', width: '100%', maxWidth: '320px' }}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', width: '100%', maxWidth: '340px' }}
         >
+          {/* Line 1: Phone number and Call icon on ONE line */}
           <a
             href={getOwnerTelUrl()}
             className="footer-contact-link"
@@ -45,24 +47,26 @@ export default function Footer({ navigate }) {
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '8px',
+              gap: '10px',
               width: '100%',
-              padding: '11px 16px',
+              padding: '12px 18px',
               borderRadius: '12px',
-              backgroundColor: 'rgba(59, 130, 246, 0.10)',
-              border: '1px solid rgba(59, 130, 246, 0.25)',
-              color: '#60A5FA',
-              fontSize: '13px',
-              fontWeight: 700,
+              backgroundColor: '#ffffff',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              color: '#040711',
+              fontSize: '14px',
+              fontWeight: 800,
               textDecoration: 'none',
               letterSpacing: '0.02em',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
               transition: 'all 0.2s',
             }}
           >
-            <Phone size={15} color="#3B82F6" />
-            <span>Call: {phone}</span>
+            <Phone size={16} color="#040711" style={{ flexShrink: 0 }} />
+            <span style={{ color: '#040711', fontWeight: 800 }}>Call: {phone}</span>
           </a>
 
+          {/* Line 2: WhatsApp number and WhatsApp icon on the line BELOW it */}
           <a
             href={buildGeneralWhatsAppUrl(WA_GENERAL_GREETING)}
             target="_blank"
@@ -73,22 +77,23 @@ export default function Footer({ navigate }) {
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '8px',
+              gap: '10px',
               width: '100%',
-              padding: '11px 16px',
+              padding: '12px 18px',
               borderRadius: '12px',
-              backgroundColor: 'rgba(16, 185, 129, 0.10)',
-              border: '1px solid rgba(16, 185, 129, 0.25)',
-              color: '#34D399',
-              fontSize: '13px',
-              fontWeight: 700,
+              backgroundColor: '#25D366',
+              border: '1px solid rgba(37, 211, 102, 0.4)',
+              color: '#040711',
+              fontSize: '14px',
+              fontWeight: 800,
               textDecoration: 'none',
               letterSpacing: '0.02em',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.25)',
               transition: 'all 0.2s',
             }}
           >
-            <MessageCircle size={15} color="#10B981" />
-            <span>WhatsApp: Quick Support</span>
+            <MessageCircle size={16} color="#040711" style={{ flexShrink: 0 }} />
+            <span style={{ color: '#040711', fontWeight: 800 }}>WhatsApp: {whatsapp}</span>
           </a>
         </div>
 

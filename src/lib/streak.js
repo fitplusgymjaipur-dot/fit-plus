@@ -23,185 +23,156 @@ function subDays(date, days) {
   return result;
 }
 
-// Check if a day is a closed gym day (Sunday by default, or configured in weekly_hours)
-export function isGymDayClosed(dateInput, settings = null) {
+// Check if a day is a closed gym day (Sunday by default, or configured in weekly_hours, or admin leave date)
+export function isGymDayClosed(dateInput, settingsOrWeekly = null, leaveDates = []) {
   const d = parseLocalDate(dateInput);
   const dayIndex = d.getDay();
   const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const dayKey = dayNames[dayIndex];
+  const dateStr = toISODateString(d);
 
-  if (dayKey === 'sunday') {
-    if (!settings || settings.sunday_status !== 'open') {
-      return true; // Sunday is closed unless explicitly set to 'open'
-    }
+  const weekly = settingsOrWeekly?.weekly_hours || (settingsOrWeekly?.monday ? settingsOrWeekly : null);
+  const leaves = Array.isArray(leaveDates) && leaveDates.length > 0
+    ? leaveDates
+    : (settingsOrWeekly?.leave_dates || []);
+
+  if (leaves.includes(dateStr)) {
+    return true;
   }
 
-  const weekly = settings?.weekly_hours || null;
-  if (weekly && weekly[dayKey]) {
-    return Boolean(weekly[dayKey].closed);
+  if (weekly && weekly[dayKey] !== undefined) {
+    if (weekly[dayKey]?.closed === true) return true;
+    if (weekly[dayKey]?.closed === false) return false;
+  }
+
+  if (dayKey === 'sunday') {
+    if (settingsOrWeekly?.sunday_status === 'open') return false;
+    return true;
   }
 
   return false;
 }
 
+// Calculate open days strictly between lastCheckInDate and today (excluding today)
+export function getMissedDays(lastCheckInDate, weeklyHours = null, leaveDates = []) {
+  if (!lastCheckInDate) return 0;
+  const last = parseLocalDate(lastCheckInDate);
+  last.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  let missedOpenDays = 0;
+  let check = new Date(last);
+  check.setDate(check.getDate() + 1);
+
+  while (check < today) {
+    const isClosed = isGymDayClosed(check, weeklyHours, leaveDates);
+    if (!isClosed) {
+      missedOpenDays++;
+    }
+    check.setDate(check.getDate() + 1);
+  }
+
+  return missedOpenDays;
+}
+
 /**
  * Calculates current streak and longest streak from an array of attendance records.
- * attendanceRecords: Array of { check_in_date: 'YYYY-MM-DD', ... }
- * settings: gym settings containing sunday_status and weekly_hours
- * joinDateInput: member registration / journey start date
+ * Counter A: STREAK (consecutive open days)
+ * Counter B: TOTAL VISITS (attendanceRecords.length)
  */
-export function calculateStreak(attendanceRecords = [], settings = null, joinDateInput = null) {
+export function calculateStreak(attendanceRecords = [], settingsOrWeekly = null, leaveDatesOrJoin = []) {
   if (!attendanceRecords || attendanceRecords.length === 0) {
     return {
       currentStreak: 0,
       longestStreak: 0,
+      totalVisits: 0,
       checkedInToday: false,
       missedDay: null,
       lastCheckInDate: null,
-      dayNumber: 1, // Ready for Day 1
+      dayNumber: 1,
       totalCheckIns: 0,
       nextRequiredDay: 1
     };
   }
 
-  // Extract unique dates sorted descending (newest first)
-  const sortedDates = Array.from(new Set(attendanceRecords.map(r => toISODateString(r.check_in_date)))).sort((a, b) => b.localeCompare(a));
+  const sortedDates = Array.from(new Set(
+    attendanceRecords.map(r => toISODateString(r.check_in_date))
+  )).sort((a, b) => b.localeCompare(a));
 
+  const totalVisits = sortedDates.length;
   const today = new Date();
-  const todayKey = getDateKey(today);
-
+  today.setHours(0, 0, 0, 0);
+  const todayKey = toISODateString(today);
   const checkedInToday = sortedDates.includes(todayKey);
   const lastCheckInDate = sortedDates[0];
-  const earliestCheckInDate = sortedDates[sortedDates.length - 1];
 
-  // Join date or earliest check-in date is the earliest boundary for missed days
-  const joinDateKey = joinDateInput ? toISODateString(joinDateInput) : earliestCheckInDate;
-  const earliestBoundaryKey = joinDateKey < earliestCheckInDate ? joinDateKey : earliestCheckInDate;
-
-  // Set of checked in dates for fast lookup
-  const checkedSet = new Set(sortedDates);
+  const leaveDates = Array.isArray(leaveDatesOrJoin) ? leaveDatesOrJoin : (settingsOrWeekly?.leave_dates || []);
 
   // Compute current streak:
-  // Walk backwards starting from today (if checked in) or yesterday (if not checked in today)
-  let currentStreak = 0;
-  let cursor = parseLocalDate(today);
+  let streak = 0;
+  let checkDate = new Date(today);
 
-  if (isGymDayClosed(cursor, settings) && !checkedInToday) {
-    cursor = subDays(cursor, 1); // Skip rest day
-  } else if (!checkedInToday) {
-    cursor = subDays(cursor, 1);
-    if (isGymDayClosed(cursor, settings)) {
-      cursor = subDays(cursor, 1);
-    }
+  // If not checked in today and today is an open day, check from yesterday so active day isn't prematurely penalized
+  const todayIsClosed = isGymDayClosed(checkDate, settingsOrWeekly, leaveDates);
+  if (!checkedInToday && !todayIsClosed) {
+    checkDate.setDate(checkDate.getDate() - 1);
   }
 
-  // Count consecutive active days
   while (true) {
-    const key = getDateKey(cursor);
-    const dayIsClosed = isGymDayClosed(cursor, settings);
+    const dateStr = toISODateString(checkDate);
+    const isClosed = isGymDayClosed(checkDate, settingsOrWeekly, leaveDates);
 
-    if (dayIsClosed) {
-      cursor = subDays(cursor, 1);
+    if (isClosed) {
+      checkDate.setDate(checkDate.getDate() - 1);
       continue;
     }
 
-    if (checkedSet.has(key)) {
-      currentStreak++;
-      cursor = subDays(cursor, 1);
+    if (sortedDates.includes(dateStr)) {
+      streak++;
+      checkDate.setDate(checkDate.getDate() - 1);
     } else {
       break;
     }
   }
 
-  // Calculate consecutive missed operational days immediately preceding today
-  let missedDaysCount = 0;
-  const todayParsed = parseLocalDate(today);
-  todayParsed.setHours(0, 0, 0, 0);
+  const missedOpenDays = getMissedDays(lastCheckInDate, settingsOrWeekly, leaveDates);
 
-  let backwardCursor = subDays(todayParsed, 1);
-  while (true) {
-    const key = getDateKey(backwardCursor);
-    
-    // Stop if we have gone before the member's join date or earliest check-in
-    if (earliestBoundaryKey && key < earliestBoundaryKey) {
-      break;
-    }
-
-    // Skip closed days (Sundays / configured closed days do not count as missed)
-    if (isGymDayClosed(backwardCursor, settings)) {
-      backwardCursor = subDays(backwardCursor, 1);
-      continue;
-    }
-
-    if (!checkedSet.has(key)) {
-      missedDaysCount++;
-      backwardCursor = subDays(backwardCursor, 1);
-      if (missedDaysCount >= 30) break; // cap search window
-    } else {
-      break;
-    }
-  }
-
-  // Calculate Longest Historical Streak
-  let longestStreak = 0;
+  // Longest streak
+  let longestStreak = streak;
   if (sortedDates.length > 0) {
     const ascDates = [...sortedDates].sort((a, b) => a.localeCompare(b));
     let tempStreak = 0;
-    let prevDate = null;
-
-    for (const dateStr of ascDates) {
-      const curDate = parseLocalDate(dateStr);
-
-      if (!prevDate) {
+    let prev = null;
+    for (const dStr of ascDates) {
+      if (!prev) {
         tempStreak = 1;
       } else {
-        let checkStep = parseLocalDate(prevDate);
-        checkStep.setDate(checkStep.getDate() + 1);
-        let gapIsOnlySunday = false;
-
-        if (isSunday(checkStep)) {
-          checkStep.setDate(checkStep.getDate() + 1);
-          if (getDateKey(checkStep) === dateStr) {
-            gapIsOnlySunday = true;
-          }
+        let cursor = parseLocalDate(prev);
+        cursor.setDate(cursor.getDate() + 1);
+        while (cursor < parseLocalDate(dStr) && isGymDayClosed(cursor, settingsOrWeekly, leaveDates)) {
+          cursor.setDate(cursor.getDate() + 1);
         }
-
-        const dayDiff = Math.round((curDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24));
-
-        if (dayDiff === 1 || gapIsOnlySunday) {
+        if (toISODateString(cursor) === dStr) {
           tempStreak++;
         } else {
           tempStreak = 1;
         }
       }
-
-      if (tempStreak > longestStreak) {
-        longestStreak = tempStreak;
-      }
-      prevDate = curDate;
+      if (tempStreak > longestStreak) longestStreak = tempStreak;
+      prev = dStr;
     }
   }
 
-  if (currentStreak > longestStreak) {
-    longestStreak = currentStreak;
-  }
-
-  // Determine current day number
-  // If user is checked in today: dayNumber is current active streak
-  // If user is not checked in today: dayNumber is the target day they will achieve upon checking in
-  const totalCheckIns = sortedDates.length;
-  const dayNumber = checkedInToday ? Math.max(1, currentStreak) : (currentStreak + 1);
-  const nextRequiredDay = checkedInToday ? (currentStreak + 1) : Math.max(1, currentStreak + 1);
-
   return {
-    currentStreak,
-    longestStreak,
+    currentStreak: streak,
+    longestStreak: Math.max(longestStreak, streak),
+    totalVisits,
     checkedInToday,
-    missedDay: missedDaysCount > 0 ? missedDaysCount : null,
-    missedDaysCount,
+    missedDay: missedOpenDays > 0 ? missedOpenDays : null,
     lastCheckInDate,
-    dayNumber,
-    totalCheckIns,
-    nextRequiredDay
+    dayNumber: checkedInToday ? Math.max(1, streak) : (streak + 1),
+    totalCheckIns: totalVisits,
+    nextRequiredDay: checkedInToday ? (streak + 1) : Math.max(1, streak + 1)
   };
 }

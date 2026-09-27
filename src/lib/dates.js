@@ -42,9 +42,15 @@ export function formatDate(dateInput) {
   return `${day} ${month} ${year}`;
 }
 
-// Adds months accurately (handling month ends like 31 Aug + 1 month = 30 Sep)
+// Adds months accurately (handling month ends like 31 Jan + 1 month = 28 Feb)
 export function addMonths(dateInput, months) {
-  const d = parseLocalDate(dateInput);
+  let d;
+  if (typeof dateInput === 'string' && dateInput.includes('-')) {
+    const [y, m, day] = dateInput.split('T')[0].split('-').map(Number);
+    d = new Date(y, m - 1, day, 12, 0, 0);
+  } else {
+    d = parseLocalDate(dateInput);
+  }
   const targetDay = d.getDate();
   d.setMonth(d.getMonth() + Number(months));
   
@@ -72,7 +78,7 @@ export function getDaysRemaining(endDateInput) {
 // Determines status string: active, expiring_soon, expired
 export function getMembershipStatus(endDateInput, thresholdDays = 7) {
   const days = getDaysRemaining(endDateInput);
-  if (days < 0) return 'expired';
+  if (days <= 0) return 'expired';
   if (days <= thresholdDays) return 'expiring_soon';
   return 'active';
 }

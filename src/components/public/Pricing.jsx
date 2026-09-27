@@ -235,7 +235,7 @@ export default function Pricing({ isOpen, onClose }) {
                       transition: 'all 0.2s',
                     }}
                   >
-                    SELECT PLAN
+                    {isFeatured ? 'JOIN NOW' : 'ENQUIRE NOW'}
                   </button>
                 </div>
               );

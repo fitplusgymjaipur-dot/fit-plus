@@ -75,12 +75,23 @@ export default async function handler(req, res) {
       ]);
 
       const rawSettings = settingsSnap.exists ? docToObj(settingsSnap) : null;
+      const rawMemberships = snapToArray(membershipsSnap);
+      const correctedMemberships = rawMemberships.map(mem => {
+        if (mem.start_date && mem.duration_months) {
+          const expectedEnd = addMonthsToDate(mem.start_date, mem.duration_months);
+          if (mem.end_date !== expectedEnd) {
+            db.collection('memberships').doc(mem.id).update({ end_date: expectedEnd }).catch(() => {});
+            return { ...mem, end_date: expectedEnd };
+          }
+        }
+        return mem;
+      });
 
       return sendJson(res, 200, {
         success: true,
         data: {
           profiles: snapToArray(profilesSnap),
-          memberships: snapToArray(membershipsSnap),
+          memberships: correctedMemberships,
           invoices: snapToArray(invoicesSnap),
           payments: snapToArray(paymentsSnap),
           attendance: snapToArray(attendanceSnap),
@@ -103,14 +114,17 @@ export default async function handler(req, res) {
     try {
       const body = await parseBody(req);
       const {
-        fullName, email, mobile, username, password,
-        planName, originalAmount = 0, discountAmount = 0,
-        durationMonths = 1, startDate, paymentStatus = 'paid',
-        paidAmount = null, paymentMethod = 'UPI',
+        fullName, full_name, email, mobile, username, password,
+        planName, plan_name, originalAmount = 0, original_amount, discountAmount = 0, discount_amount,
+        durationMonths = 1, duration_months, startDate, start_date, paymentStatus = 'paid', payment_status,
+        paidAmount = null, paid_amount, paymentMethod = 'UPI', payment_method,
         reference = '', notes = '', avatarUrl = null, avatar_url = null
       } = body;
 
-      if (!fullName || !String(fullName).trim()) {
+      const resolvedName = fullName || full_name;
+      const resolvedPlan = planName || plan_name || 'STANDARD';
+
+      if (!resolvedName || !String(resolvedName).trim()) {
         return sendJson(res, 400, { error: 'Member full name is required.' });
       }
       const cleanPhone = normalizePhone(mobile);
@@ -140,27 +154,29 @@ export default async function handler(req, res) {
       }
 
       // ── Financial calculations ──────────────────────────────────────────────
-      const orig = Number(originalAmount) || 0;
-      const disc = Number(discountAmount) || 0;
+      const orig = Number(original_amount !== undefined ? original_amount : originalAmount) || 0;
+      const disc = Number(discount_amount !== undefined ? discount_amount : discountAmount) || 0;
       if (disc < 0 || orig < 0) return sendJson(res, 400, { error: 'Amounts cannot be negative.' });
       if (disc > orig) return sendJson(res, 400, { error: 'Discount cannot exceed original plan price.' });
       const computedFinal = Math.max(0, orig - disc);
-      const duration = Math.max(1, Number(durationMonths) || 1);
+      const duration = Math.max(1, Number(duration_months || durationMonths) || 1);
 
       let actualPaid = 0;
-      let finalPaymentStatus = paymentStatus;
-      if (paidAmount !== null && paidAmount !== undefined && paidAmount !== '') {
-        const parsed = Number(paidAmount);
+      let finalPaymentStatus = payment_status || paymentStatus;
+      const rawPaid = paid_amount !== undefined ? paid_amount : paidAmount;
+      if (rawPaid !== null && rawPaid !== undefined && rawPaid !== '') {
+        const parsed = Number(rawPaid);
         actualPaid = isNaN(parsed) ? 0 : Math.max(0, parsed);
         if (actualPaid >= computedFinal) { actualPaid = computedFinal; finalPaymentStatus = 'paid'; }
         else if (actualPaid > 0) { finalPaymentStatus = 'partially_paid'; }
         else { finalPaymentStatus = 'pending'; }
       } else {
-        actualPaid = paymentStatus === 'paid' ? computedFinal : 0;
+        actualPaid = finalPaymentStatus === 'paid' ? computedFinal : 0;
       }
       const actualBalance = Math.max(0, computedFinal - actualPaid);
 
-      const start = startDate ? String(startDate).slice(0, 10) : new Date().toISOString().slice(0, 10);
+      const rawStart = start_date || startDate;
+      const start = rawStart ? String(rawStart).slice(0, 10) : new Date().toISOString().slice(0, 10);
       const end = addMonthsToDate(start, duration);
 
       // ── IDs & invoice number ────────────────────────────────────────────────
@@ -315,26 +331,28 @@ export default async function handler(req, res) {
   // ─── DELETE: Delete Member ───────────────────────────────────────────────────
   if (req.method === 'DELETE') {
     try {
-      const url = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
+      const host = req.headers?.host || 'localhost';
+      const url = req.url ? new URL(req.url, `https://${host}`) : null;
       const body = await parseBody(req).catch(() => ({}));
-      const id = url.searchParams.get('id') || body.id || body.userId;
+      const id = req.query?.id || url?.searchParams.get('id') || body.id || body.userId;
 
       if (!id) return sendJson(res, 400, { error: 'Member ID is required.' });
 
-      // Fetch child records to delete them
-      const [memSnap, invSnap, paySnap, attSnap, notifSnap] = await Promise.all([
-        db.collection('memberships').where('user_id', '==', id).get(),
-        db.collection('invoices').where('user_id', '==', id).get(),
-        db.collection('payments').where('user_id', '==', id).get(),
-        db.collection('attendance').where('user_id', '==', id).get(),
-        db.collection('notifications').where('user_id', '==', id).get()
-      ]);
+      // Delete in order — child docs before parent
+      const collections = [
+        'attendance', 'notifications', 'member_splashes', 
+        'payments', 'invoices', 'memberships'
+      ];
 
-      const batch = db.batch();
-      [...memSnap.docs, ...invSnap.docs, ...paySnap.docs, ...attSnap.docs, ...notifSnap.docs]
-        .forEach(doc => batch.delete(doc.ref));
-      batch.delete(db.collection('profiles').doc(id));
-      await batch.commit();
+      const batch1 = db.batch();
+      for (const col of collections) {
+        const snap = await db.collection(col).where('user_id', '==', id).get();
+        snap.docs.forEach(doc => batch1.delete(doc.ref));
+      }
+      await batch1.commit();
+
+      // Finally delete profile
+      await db.collection('profiles').doc(id).delete();
 
       return sendJson(res, 200, { success: true, message: 'Member deleted successfully.' });
     } catch (err) {

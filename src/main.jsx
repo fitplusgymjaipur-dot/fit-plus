@@ -268,6 +268,7 @@ function App() {
         <About />
         {renderSectionsAt(5)}
         <Facilities />
+        <InlinePlans onOpenPlans={() => setShowPlansModal(true)} />
         {renderSectionsAt(6)}
         <Contact />
       </main>

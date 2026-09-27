@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Dumbbell, LogOut, Phone, MessageCircle, AlertCircle, Clock, RefreshCw, Megaphone, X, Loader2 } from 'lucide-react';
 import { AuthService } from '../../lib/auth.js';
 import { GymStore } from '../../lib/storage.js';
-import { calculateStreak } from '../../lib/streak.js';
+import { calculateStreak, isGymDayClosed } from '../../lib/streak.js';
 import { getMembershipStatus, getDaysRemaining, formatDate } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { generate18MonthJourney } from '../../lib/journey.js';
@@ -140,7 +140,7 @@ export default function MemberDashboard({ navigate }) {
     // Check for expired membership splash or subtle expiry warning popup (once per session)
     if (curMem) {
       const days = getDaysRemaining(curMem.end_date);
-      if (days < 0) {
+      if (days <= 0) {
         const hasExpiredWarned = sessionStorage.getItem('fitplus_expired_splash_dismissed');
         if (!hasExpiredWarned) {
           setShowExpiredModal(true);
@@ -186,7 +186,7 @@ export default function MemberDashboard({ navigate }) {
 
   const handleCheckIn = async (confirmedUsername) => {
     if (!profile) return false;
-    if (!membership || daysRemaining < 0) {
+    if (!membership || daysRemaining <= 0) {
       alert('Your membership has expired. Please renew your membership to continue tracking attendance.');
       return false;
     }
@@ -244,6 +244,8 @@ export default function MemberDashboard({ navigate }) {
   }
 
   const daysRemaining = membership ? getDaysRemaining(membership.end_date) : 0;
+  const isExpired = !membership || daysRemaining <= 0;
+  const isClosedToday = isGymDayClosed(new Date(), settings);
   const journeyStartDate = profile?.journey_start_date || profile?.created_at || new Date().toISOString();
 
   const handleCloseSplash = () => {
@@ -333,8 +335,30 @@ export default function MemberDashboard({ navigate }) {
           </h1>
         </div>
 
+        {/* Missed-Days Banner (FIX 4) */}
+        {!isExpired && streakData?.missedDay > 0 && !streakData?.checkedInToday && (
+          <div className="missed-days-banner mb-4 animate-rise-1" style={{
+            backgroundColor: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            borderRadius: '12px',
+            padding: '14px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+          }}>
+            <span style={{ fontSize: '20px', lineHeight: 1 }}>💪</span>
+            <div style={{ flex: 1 }}>
+              <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#F59E0B' }}>
+                {streakData.missedDay === 1
+                  ? 'You missed 1 day — get back on track! 💪'
+                  : `You missed ${streakData.missedDay} days — streak reset but your journey continues!`}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* 1A. Expiring Soon Alert Banner */}
-        {membership && daysRemaining >= 0 && daysRemaining <= 7 && (
+        {membership && daysRemaining > 0 && daysRemaining <= 7 && (
           <div className="pending-payment-member-card mb-4 animate-rise-1">
             <div className="flex items-start gap-3">
               <Clock size={22} className="text-orange flex-shrink-0 mt-0.5" />
@@ -344,7 +368,7 @@ export default function MemberDashboard({ navigate }) {
                     MEMBERSHIP EXPIRING SOON
                   </span>
                   <span className="status-pill pill-expiring_soon font-mono font-bold text-xs">
-                    [{daysRemaining === 0 ? 'EXPIRES TODAY' : `${daysRemaining} DAY${daysRemaining === 1 ? '' : 'S'} LEFT`}]
+                    [{daysRemaining === 1 ? '1 DAY LEFT' : `${daysRemaining} DAYS LEFT`}]
                   </span>
                 </div>
                 <p className="text-sm mt-1">
@@ -352,7 +376,7 @@ export default function MemberDashboard({ navigate }) {
                 </p>
                 <div className="flex gap-2 mt-2">
                   <a
-                    href={buildMemberRenewalRequestWhatsAppUrl({ username: profile.username })}
+                    href={buildMemberRenewalRequestWhatsAppUrl({ name: profile.full_name, username: profile.username })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-primary-xs"
@@ -365,26 +389,48 @@ export default function MemberDashboard({ navigate }) {
           </div>
         )}
 
-        {/* 1B. Expired Membership Alert Banner */}
-        {membership && daysRemaining < 0 && (
-          <div className="membership-expired-alert-banner mb-4 animate-rise-1">
+        {/* 1B. Expired Membership Alert Banner (FIX 5) */}
+        {isExpired && (
+          <div className="membership-expired-alert-banner mb-4 animate-rise-1" style={{
+            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+            border: '1.5px solid rgba(239, 68, 68, 0.45)',
+            borderRadius: '16px',
+            padding: '18px 20px',
+          }}>
             <div className="flex items-start gap-3">
-              <AlertCircle size={22} className="text-red flex-shrink-0 mt-0.5" />
+              <AlertCircle size={26} className="text-red flex-shrink-0 mt-0.5" />
               <div className="flex-1">
                 <span className="text-xs uppercase font-mono tracking-wider text-red font-bold block">
                   MEMBERSHIP EXPIRED
                 </span>
-                <p className="text-sm mt-0.5">
-                  Your Fit Plus membership expired on <strong>{formatDate(membership.end_date)}</strong>. Renew your membership to continue training and keep building your fitness streak.
+                <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#ffffff', margin: '4px 0 6px', lineHeight: 1.3 }}>
+                  Your membership has expired. Renew to continue your champion journey. 🏆
+                </h3>
+                <p className="text-sm" style={{ color: '#CBD5E1', margin: '0 0 12px' }}>
+                  {membership?.end_date ? `Expired on ${formatDate(membership.end_date)}. ` : ''}Your journey progress and badges are preserved.
                 </p>
-                <div className="flex gap-2 mt-2">
+                <div>
                   <a
-                    href={buildMemberRenewalRequestWhatsAppUrl({ username: profile.username })}
+                    href={buildMemberRenewalRequestWhatsAppUrl({ name: profile.full_name, username: profile.username })}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-primary-xs"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '10px 18px',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      backgroundColor: '#25D366',
+                      color: '#040711',
+                      border: 'none',
+                      borderRadius: '10px',
+                      textDecoration: 'none',
+                    }}
                   >
-                    <RefreshCw size={13} /> RENEW MEMBERSHIP
+                    <MessageCircle size={15} color="#040711" />
+                    <span>Renew via WhatsApp</span>
                   </a>
                 </div>
               </div>
@@ -444,7 +490,8 @@ export default function MemberDashboard({ navigate }) {
             streakData={streakData}
             profile={profile}
             onCheckInSuccess={handleCheckIn}
-            isExpired={!membership || daysRemaining < 0}
+            isExpired={isExpired}
+            isClosedToday={isClosedToday}
           />
         </div>
 
@@ -454,9 +501,9 @@ export default function MemberDashboard({ navigate }) {
             key={`journey-${attendance.length}-${attendance.map(a => a.check_in_date).join('_')}`}
             startDate={journeyStartDate}
             attendanceRecords={attendance}
-            isExpired={daysRemaining < 0}
+            isExpired={isExpired}
             username={profile.username || profile.full_name}
-            onRenew={() => window.open(buildMemberRenewalRequestWhatsAppUrl({ username: profile.username }), '_blank', 'noopener,noreferrer')}
+            onRenew={() => window.open(buildMemberRenewalRequestWhatsAppUrl({ name: profile.full_name, username: profile.username }), '_blank', 'noopener,noreferrer')}
           />
         </div>
 
@@ -548,7 +595,7 @@ export default function MemberDashboard({ navigate }) {
 
             <div className="flex flex-col gap-2.5 mt-5">
               <a
-                href={buildMemberRenewalRequestWhatsAppUrl({ username: profile.username })}
+                href={buildMemberRenewalRequestWhatsAppUrl({ name: profile.full_name, username: profile.username })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-primary w-full"
@@ -589,7 +636,7 @@ export default function MemberDashboard({ navigate }) {
 
             <div className="flex flex-col gap-2 mt-4">
               <a
-                href={buildMemberRenewalRequestWhatsAppUrl({ username: profile.username })}
+                href={buildMemberRenewalRequestWhatsAppUrl({ name: profile.full_name, username: profile.username })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-primary w-full"
