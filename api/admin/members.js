@@ -82,14 +82,33 @@ export default async function handler(req, res) {
       const memMap = new Map();
       const correctedMemberships = rawMemberships.map(mem => {
         if (mem.id && mem.user_id) memMap.set(mem.id, mem.user_id);
+        const planName = mem.plan_name_snapshot || mem.plan_name || 'Standard Plan';
+        const finalAmt = mem.final_amount !== undefined ? Number(mem.final_amount) : (mem.amount_snapshot !== undefined ? Number(mem.amount_snapshot) : Number(mem.amount || 0));
+        let updatedMem = {
+          ...mem,
+          plan_name_snapshot: planName,
+          final_amount: finalAmt,
+          amount_snapshot: finalAmt,
+          paid_amount: mem.paid_amount !== undefined ? Number(mem.paid_amount) : (mem.payment_status === 'paid' ? finalAmt : 0),
+          balance_amount: mem.balance_amount !== undefined ? Number(mem.balance_amount) : 0
+        };
         if (mem.start_date && mem.duration_months) {
           const expectedEnd = addMonthsToDate(mem.start_date, mem.duration_months);
           if (mem.end_date !== expectedEnd) {
             db.collection('memberships').doc(mem.id).update({ end_date: expectedEnd }).catch(() => {});
-            return { ...mem, end_date: expectedEnd };
+            updatedMem.end_date = expectedEnd;
           }
         }
-        return mem;
+        return updatedMem;
+      });
+
+      // Normalize profiles to ensure journey_start_date is populated
+      const normalizedProfiles = snapToArray(profilesSnap).map(p => {
+        const mem = correctedMemberships.find(m => m.user_id === p.id);
+        return {
+          ...p,
+          journey_start_date: p.journey_start_date || mem?.start_date || p.created_at
+        };
       });
 
       // Normalize payments to ensure old/legacy records have user_id and dates
@@ -110,10 +129,12 @@ export default async function handler(req, res) {
       const rawInvoices = snapToArray(invoicesSnap);
       const normalizedInvoices = rawInvoices.map(inv => {
         const resolvedUserId = inv.user_id || (inv.membership_id ? memMap.get(inv.membership_id) : null) || null;
+        const matchingMem = correctedMemberships.find(m => m.id === inv.membership_id || m.user_id === resolvedUserId);
         return {
           ...inv,
           user_id: resolvedUserId,
           secure_token: inv.secure_token || inv.id,
+          plan_name_snapshot: inv.plan_name_snapshot || inv.plan_name || matchingMem?.plan_name_snapshot || 'Standard Plan',
           amount: Number(inv.amount || inv.final_amount || inv.total_amount) || 0,
           generated_at: inv.generated_at || inv.created_at || new Date().toISOString(),
           created_at: inv.created_at || inv.generated_at || new Date().toISOString()
@@ -121,8 +142,11 @@ export default async function handler(req, res) {
       }).sort((a, b) => (b.generated_at || b.created_at || '').localeCompare(a.generated_at || a.created_at || ''));
 
       // Sort attendance safely
-      const normalizedAttendance = snapToArray(attendanceSnap).sort((a, b) => 
-        (b.check_in_date || b.date || '').localeCompare(a.check_in_date || a.date || '')
+      const normalizedAttendance = snapToArray(attendanceSnap).map(a => ({
+        ...a,
+        check_in_date: a.check_in_date || a.date || (a.created_at ? a.created_at.split('T')[0] : '')
+      })).sort((a, b) => 
+        (b.check_in_date || '').localeCompare(a.check_in_date || '')
       );
 
       // Sort notifications safely
@@ -143,7 +167,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, {
         success: true,
         data: {
-          profiles: snapToArray(profilesSnap),
+          profiles: normalizedProfiles,
           memberships: correctedMemberships,
           invoices: normalizedInvoices,
           payments: normalizedPayments,

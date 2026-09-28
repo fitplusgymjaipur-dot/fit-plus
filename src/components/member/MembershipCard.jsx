@@ -65,7 +65,7 @@ export default function MembershipCard({ membership, profile }) {
         </div>
       </div>
 
-      <h2 className="membership-plan-heading">{membership.plan_name_snapshot}</h2>
+      <h2 className="membership-plan-heading">{membership.plan_name_snapshot || membership.plan_name || 'Standard Plan'}</h2>
 
       {/* Countdown Badge */}
       <div className="days-remaining-badge">
@@ -106,7 +106,7 @@ export default function MembershipCard({ membership, profile }) {
         <div className="date-col">
           <span className="date-label">Agreed Amount</span>
           <div className="date-val">
-            <strong>{formatCurrency(membership.final_amount || membership.amount_snapshot)}</strong>
+            <strong>{formatCurrency(membership.final_amount || membership.amount_snapshot || membership.amount || 0)}</strong>
           </div>
         </div>
       </div>

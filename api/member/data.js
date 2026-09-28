@@ -52,10 +52,35 @@ export default async function handler(req, res) {
     // Never send password_hash to client
     delete profile.password_hash;
 
-    const memberships = snapToArray(membershipsSnap).sort((a, b) => (b.end_date || '').localeCompare(a.end_date || ''));
-    const invoices = snapToArray(invoicesSnap).sort((a, b) => (b.generated_at || b.created_at || '').localeCompare(a.generated_at || a.created_at || ''));
+    const rawMemberships = snapToArray(membershipsSnap);
+    const memberships = rawMemberships.map(mem => ({
+      ...mem,
+      plan_name_snapshot: mem.plan_name_snapshot || mem.plan_name || 'Standard Plan',
+      final_amount: mem.final_amount !== undefined ? Number(mem.final_amount) : (mem.amount_snapshot !== undefined ? Number(mem.amount_snapshot) : Number(mem.amount || 0)),
+      amount_snapshot: mem.amount_snapshot !== undefined ? Number(mem.amount_snapshot) : (mem.final_amount !== undefined ? Number(mem.final_amount) : Number(mem.amount || 0)),
+      paid_amount: mem.paid_amount !== undefined ? Number(mem.paid_amount) : (mem.payment_status === 'paid' ? Number(mem.final_amount || mem.amount || 0) : 0),
+      balance_amount: mem.balance_amount !== undefined ? Number(mem.balance_amount) : 0
+    })).sort((a, b) => (b.end_date || '').localeCompare(a.end_date || ''));
+
+    if (!profile.journey_start_date) {
+      profile.journey_start_date = memberships[0]?.start_date || profile.created_at;
+    }
+
+    const invoices = snapToArray(invoicesSnap).map(inv => ({
+      ...inv,
+      secure_token: inv.secure_token || inv.id,
+      plan_name_snapshot: inv.plan_name_snapshot || inv.plan_name || memberships[0]?.plan_name_snapshot || 'Standard Plan',
+      amount: Number(inv.amount || inv.final_amount || inv.total_amount || 0),
+      generated_at: inv.generated_at || inv.created_at || new Date().toISOString()
+    })).sort((a, b) => (b.generated_at || b.created_at || '').localeCompare(a.generated_at || a.created_at || ''));
+
     const payments = snapToArray(paymentsSnap).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-    const attendance = snapToArray(attendanceSnap).sort((a, b) => (b.check_in_date || b.date || '').localeCompare(a.check_in_date || a.date || ''));
+    
+    const attendance = snapToArray(attendanceSnap).map(a => ({
+      ...a,
+      check_in_date: a.check_in_date || a.date || (a.created_at ? a.created_at.split('T')[0] : '')
+    })).sort((a, b) => (b.check_in_date || '').localeCompare(a.check_in_date || ''));
+
     const notifications = snapToArray(notifSnap).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
     const memberSplashes = snapToArray(splashesSnap).filter(s => !s.dismissed).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
