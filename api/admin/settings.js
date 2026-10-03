@@ -21,6 +21,8 @@ const DEFAULT_SETTINGS = {
   member_announcement: '',
   announcement_active: false,
   opening_hours: '',
+  membershipPauseEnabled: false,
+  dailyAttendanceCode: null,
   updated_at: new Date().toISOString()
 };
 
@@ -49,6 +51,8 @@ function formatSettingsRow(data) {
     opening_hours: data.opening_hours || '',
     reminder_days_threshold: data.reminder_days_threshold || 7,
     announcement_active: data.announcement_active || false,
+    membershipPauseEnabled: Boolean(data.membershipPauseEnabled),
+    dailyAttendanceCode: data.dailyAttendanceCode || null,
     weekly_hours: data.weekly_hours || null,
     homepage_splash: data.homepage_splash || null,
     member_splash: data.member_splash || null
@@ -114,6 +118,8 @@ export default async function handler(req, res) {
       setField('opening_hours', updates.opening_hours);
       setField('reminder_days_threshold', updates.reminder_days_threshold);
       setField('hero_badge_image', updates.hero_badge_image);
+      setField('membershipPauseEnabled', updates.membershipPauseEnabled !== undefined ? Boolean(updates.membershipPauseEnabled) : undefined);
+      setField('dailyAttendanceCode', updates.dailyAttendanceCode);
 
       if (gym_phone !== undefined) { payload.gym_phone = gym_phone; payload.phone = gym_phone; }
       if (gym_whatsapp !== undefined) { payload.gym_whatsapp = gym_whatsapp; payload.whatsapp = gym_whatsapp; }

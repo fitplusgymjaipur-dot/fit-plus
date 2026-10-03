@@ -76,13 +76,14 @@ function App() {
       if (el) el.scrollIntoView({ behavior: 'smooth' });
     }, 100);
   };
-  const [showSplash, setShowSplash] = useState(() => {
-    try {
-      return !sessionStorage.getItem(SPLASH_SESSION_KEY);
-    } catch {
-      return false;
+  const [showSplash, setShowSplash] = useState(true);
+
+  // Re-trigger splash when navigating back to public homepage
+  useEffect(() => {
+    if (currentView === 'public') {
+      setShowSplash(true);
     }
-  });
+  }, [currentView]);
 
   const [showIntro, setShowIntro] = useState(() => {
     try {
@@ -109,7 +110,11 @@ function App() {
 
     const unsubscribeStore = GymStore.subscribe(() => {
       setCustomSections(GymStore.getHomepageSections());
-      setPublicSplash(GymStore.getSettings().homepage_splash);
+      const currentSettings = GymStore.getSettings();
+      setPublicSplash(currentSettings.homepage_splash);
+      if (currentSettings.homepage_splash?.active || currentSettings.homepage_splash?.enabled) {
+        setShowSplash(true);
+      }
     });
 
     return () => {
@@ -316,15 +321,10 @@ function App() {
       <Pricing isOpen={showPlansModal} onClose={() => setShowPlansModal(false)} />
 
       {/* Public Homepage Promotional Splash Modal */}
-      {showSplash && publicSplash?.active && (
+      {showSplash && currentView === 'public' && Boolean(publicSplash?.active ?? publicSplash?.enabled) && (
         <PublicSplashModal
           splash={publicSplash}
-          onClose={() => {
-            try {
-              sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
-            } catch {}
-            setShowSplash(false);
-          }}
+          onClose={() => setShowSplash(false)}
         />
       )}
     </div>

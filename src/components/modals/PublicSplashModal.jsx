@@ -24,7 +24,9 @@ export default function PublicSplashModal({ splash, onClose }) {
     };
   }, [durationMs, onClose]);
 
-  if (!splash || !splash.active) return null;
+  if (!splash || (!splash.active && !splash.enabled)) return null;
+  const hasContent = Boolean(splash.headline?.trim() || splash.subtitle?.trim() || splash.image_url);
+  if (!hasContent) return null;
 
   const handleActionClick = (e) => {
     const targetUrl = splash.button_url || '#memberships';

@@ -355,3 +355,27 @@ ${formatDate(receiptDate || new Date())}`;
 export function buildGeneralWhatsAppUrl(message = `Hi ${GYM_NAME}!`) {
   return `https://wa.me/${getOwnerWhatsApp()}?text=${encodeURIComponent(message)}`;
 }
+
+/**
+ * 10. Member Pause Request WhatsApp (Sent to Gym Owner)
+ */
+export function buildMemberPauseRequestWhatsAppUrl({
+  memberName,
+  memberMobile,
+  days,
+  reason
+}) {
+  const text = `Hi ${GYM_NAME}, I would like to request a membership pause for ${days} days. Reason: ${reason || 'Personal reasons'}. Member: ${memberName} (${memberMobile || 'N/A'})`;
+  return `https://wa.me/${getOwnerWhatsApp()}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * 11. Member Early Resume Request WhatsApp (Sent to Gym Owner)
+ */
+export function buildMemberResumeRequestWhatsAppUrl({
+  memberName,
+  memberMobile
+}) {
+  const text = `Hi ${GYM_NAME}, I would like to resume my membership early. Member: ${memberName} (${memberMobile || 'N/A'})`;
+  return `https://wa.me/${getOwnerWhatsApp()}?text=${encodeURIComponent(text)}`;
+}

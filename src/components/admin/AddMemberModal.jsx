@@ -8,13 +8,39 @@ import { compressAndResizeImage } from '../../lib/image.js';
 import { cleanPhoneForTel } from '../../lib/phone.js';
 import Avatar from '../common/Avatar.jsx';
 
-const PLAN_PRESETS = [
-  { name: '1 MONTH', months: 1, original: 1200, discount: 200, defaultFinal: 1000 },
-  { name: '3 MONTHS', months: 3, original: 3000, discount: 500, defaultFinal: 2500 },
-  { name: '6 MONTHS', months: 6, original: 5500, discount: 1000, defaultFinal: 4500 },
-  { name: '12 MONTHS', months: 12, original: 10000, discount: 2000, defaultFinal: 8000 },
-  { name: 'CUSTOM PLAN', months: 1, original: 0, discount: 0, defaultFinal: 0 }
-];
+function getCmsPlanPresets() {
+  const cmsPlans = (GymStore.getAllPlans ? GymStore.getAllPlans() : GymStore.getPlans()).filter(p => p.active !== false);
+  const formatted = cmsPlans.map(p => {
+    const isCustom = (p.name || '').toUpperCase().includes('CUSTOM');
+    const orig = Number(p.original_amount !== undefined ? p.original_amount : (p.amount || 0));
+    const disc = Number(p.discount_amount || 0);
+    const finalAmt = Number(p.amount || 0);
+    const months = Number(p.duration_months) || 1;
+    return {
+      id: p.id,
+      name: p.name,
+      months,
+      original: orig,
+      discount: disc,
+      defaultFinal: finalAmt,
+      isCustom
+    };
+  });
+
+  const hasCustom = formatted.some(p => p.isCustom);
+  if (!hasCustom) {
+    formatted.push({
+      id: 'custom',
+      name: 'CUSTOM PLAN',
+      months: 1,
+      original: 0,
+      discount: 0,
+      defaultFinal: 0,
+      isCustom: true
+    });
+  }
+  return formatted;
+}
 
 export default function AddMemberModal({ initialData = null, onSuccess, onSelectMember, onClose }) {
   const cleanInitialDigits = (initialData?.mobile || '').replace(/\D/g, '').slice(-10);
@@ -24,6 +50,16 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
   const [usernameEdited, setUsernameEdited] = useState(false);
   const [password, setPassword] = useState('');
 
+  // Dynamic Plans from CMS
+  const [planPresets, setPlanPresets] = useState(() => getCmsPlanPresets());
+
+  useEffect(() => {
+    const unsubscribe = GymStore.subscribe(() => {
+      setPlanPresets(getCmsPlanPresets());
+    });
+    return unsubscribe;
+  }, []);
+
   // Profile Photo State
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [avatarDataUrl, setAvatarDataUrl] = useState(null);
@@ -31,13 +67,14 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
   const galleryInputRef = useRef(null);
   const cameraInputRef = useRef(null);
 
-  const [selectedPlan, setSelectedPlan] = useState(initialData?.plan_name || '1 MONTH');
-  const [durationMonths, setDurationMonths] = useState(1);
+  const defaultPreset = planPresets.find(p => p.name === initialData?.plan_name) || planPresets[0] || { name: '1 MONTH', months: 1, original: 1000, discount: 0 };
+  const [selectedPlan, setSelectedPlan] = useState(defaultPreset.name);
+  const [durationMonths, setDurationMonths] = useState(defaultPreset.months);
   const [startDate, setStartDate] = useState(toISODateString(new Date()));
 
   // Financial State
-  const [originalAmount, setOriginalAmount] = useState(1200);
-  const [discountAmount, setDiscountAmount] = useState(200);
+  const [originalAmount, setOriginalAmount] = useState(defaultPreset.original);
+  const [discountAmount, setDiscountAmount] = useState(defaultPreset.discount);
   const [paymentOption, setPaymentOption] = useState('full'); // 'full', 'partial', 'pending'
   const [customPaidAmount, setCustomPaidAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('UPI');
@@ -68,10 +105,13 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
 
   const handlePlanSelect = (preset) => {
     setSelectedPlan(preset.name);
-    setDurationMonths(preset.months);
-    if (preset.original > 0) {
+    if (!preset.isCustom) {
+      setDurationMonths(preset.months);
       setOriginalAmount(preset.original);
       setDiscountAmount(preset.discount);
+    } else {
+      setOriginalAmount(preset.original || 0);
+      setDiscountAmount(preset.discount || 0);
     }
   };
 
@@ -191,18 +231,25 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       }
 
       // 2. Atomically create member profile, membership, invoice, and payment
+      const isCustomPlan = selectedPlan.toUpperCase().includes('CUSTOM');
+      const dur = Math.max(1, Number(durationMonths) || 1);
+      const customTag = `${dur} Month Plan`;
+      const resolvedPlanName = isCustomPlan ? customTag : selectedPlan;
+
       const result = await GymStore.addMember({
         fullName,
         mobile: finalMobile,
         username: finalUsername,
         password: finalPassword,
-        planName: selectedPlan,
+        planName: resolvedPlanName,
+        planType: isCustomPlan ? 'custom' : 'standard',
+        planDuration: dur,
         originalAmount: orig,
         discountAmount: disc,
         finalAmount: finalPrice,
         paidAmount,
         balanceAmount,
-        durationMonths: Number(durationMonths),
+        durationMonths: dur,
         startDate,
         paymentStatus: canonicalPaymentStatus,
         paymentMethod,
@@ -381,7 +428,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
               <div className="form-group full-width">
                 <label>Select Plan Preset</label>
                 <div className="preset-buttons-row">
-                  {PLAN_PRESETS.map((p) => (
+                  {planPresets.map((p) => (
                     <button
                       key={p.name}
                       type="button"

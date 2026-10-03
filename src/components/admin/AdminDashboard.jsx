@@ -1,14 +1,36 @@
 import React from 'react';
-import { Users, Activity, Clock3, AlertOctagon, ReceiptText, CalendarCheck, ArrowRight, Phone, MessageCircle } from 'lucide-react';
+import { 
+  Users, Activity, Clock3, AlertOctagon, ReceiptText, CalendarCheck, 
+  ArrowRight, Phone, MessageCircle, PauseCircle, Key, X, Check, 
+  CheckCircle, ShieldCheck, AlertCircle, Loader2 
+} from 'lucide-react';
 import { GymStore } from '../../lib/storage';
 import { formatCurrency } from '../../lib/invoice';
-import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates';
+import { formatDate, getDaysRemaining, getMembershipStatus, getPlanTag } from '../../lib/dates';
 import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
 import Avatar from '../common/Avatar.jsx';
 
 export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMember }) {
+  const [, setUpdateTick] = React.useState(0);
+  const [showPauseModal, setShowPauseModal] = React.useState(false);
+  const [showCodeModal, setShowCodeModal] = React.useState(false);
+  const [tempAttendanceCode, setTempAttendanceCode] = React.useState('');
+  const [codeError, setCodeError] = React.useState('');
+  const [actionLoading, setActionLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    const unsub = GymStore.subscribe(() => {
+      setUpdateTick(t => t + 1);
+    });
+    return unsub;
+  }, []);
+
   const stats = GymStore.getAdminStats();
   const members = GymStore.getMembers();
+  const settings = GymStore.getSettings() || {};
+  const pauseRequests = GymStore.getPauseRequests() || [];
+  const pendingPauseRequests = pauseRequests.filter(r => r.status === 'pending');
+  const dailyCodeObj = GymStore.getDailyAttendanceCode();
   const [activeFilter, setActiveFilter] = React.useState('ALL');
 
   // Expiring in 3 days calculation
@@ -86,6 +108,54 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
       'linear-gradient(135deg, #0D9488, #0284C7)',
     ];
     return gradients[idx % gradients.length];
+  };
+
+  const handleApprovePauseRequest = async (req) => {
+    setActionLoading(true);
+    try {
+      const mem = GymStore.getCurrentMembershipForUser(req.memberId);
+      if (req.type === 'resume') {
+        if (mem) await GymStore.resumeMembership(mem.id);
+      } else {
+        const days = Number(req.daysRequested) || 30;
+        if (mem) await GymStore.pauseMembership(mem.id, days);
+      }
+      await GymStore.updatePauseRequestStatus(req.id, 'approved');
+    } catch (err) {
+      alert(err.message || 'Failed to process pause request.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDismissPauseRequest = async (req) => {
+    setActionLoading(true);
+    try {
+      await GymStore.updatePauseRequestStatus(req.id, 'dismissed');
+    } catch (err) {
+      alert(err.message || 'Failed to dismiss request.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSaveAttendanceCode = async (e) => {
+    if (e) e.preventDefault();
+    const cleanCode = tempAttendanceCode.trim();
+    if (!/^\d{5}$/.test(cleanCode)) {
+      setCodeError('Please enter exactly 5 digits (0-9).');
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await GymStore.setDailyAttendanceCode(cleanCode);
+      setShowCodeModal(false);
+      setCodeError('');
+    } catch (err) {
+      setCodeError(err.message || 'Failed to set code.');
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   return (
@@ -333,6 +403,68 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             Immediate follow-up →
           </div>
         </div>
+
+        {/* Pause Requests Card (Conditional on membershipPauseEnabled) */}
+        {settings.membershipPauseEnabled && (
+          <div
+            onClick={() => setShowPauseModal(true)}
+            style={{
+              background: '#0E1424',
+              border: pendingPauseRequests.length > 0 ? '1px solid rgba(168, 85, 247, 0.45)' : '1px solid rgba(59, 130, 246, 0.18)',
+              borderRadius: '14px',
+              padding: '14px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+              transition: 'transform 0.15s ease, border-color 0.15s ease',
+              touchAction: 'manipulation'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#C084FC' }}>
+              <span>Pause Requests</span>
+              <PauseCircle size={14} color="#C084FC" />
+            </div>
+            <div style={{ fontSize: '30px', fontWeight: 800, color: '#ffffff', margin: '4px 0', lineHeight: 1 }}>
+              {pendingPauseRequests.length}
+            </div>
+            <div style={{ fontSize: '10px', color: '#C084FC', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {pendingPauseRequests.length > 0 ? `${pendingPauseRequests.length} pending · Tap to review →` : 'All clear · Tap to view →'}
+            </div>
+          </div>
+        )}
+
+        {/* Today's Attendance Code Card */}
+        <div
+          onClick={() => {
+            setTempAttendanceCode(dailyCodeObj?.code || '');
+            setCodeError('');
+            setShowCodeModal(true);
+          }}
+          style={{
+            background: '#0E1424',
+            border: dailyCodeObj?.code ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(245, 158, 11, 0.35)',
+            borderRadius: '14px',
+            padding: '14px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            cursor: 'pointer',
+            transition: 'transform 0.15s ease, border-color 0.15s ease',
+            touchAction: 'manipulation'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: dailyCodeObj?.code ? '#34D399' : '#FBBF24' }}>
+            <span>Today's Code</span>
+            <Key size={14} color={dailyCodeObj?.code ? '#34D399' : '#FBBF24'} />
+          </div>
+          <div style={{ fontSize: dailyCodeObj?.code ? '26px' : '16px', fontWeight: 800, color: '#ffffff', margin: '4px 0', lineHeight: 1.1, letterSpacing: dailyCodeObj?.code ? '2px' : 'normal' }}>
+            {dailyCodeObj?.code ? dailyCodeObj.code : 'No code set'}
+          </div>
+          <div style={{ fontSize: '10px', color: dailyCodeObj?.code ? '#10B981' : '#F59E0B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {dailyCodeObj?.code ? `${stats.todayAttendanceCount} floor check-in(s) · Tap to edit` : 'Tap to set 5-digit code →'}
+          </div>
+        </div>
       </section>
 
       {/* Renewal Queue Banner (from screenshot) */}
@@ -443,7 +575,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             const whatsAppUrl = buildRenewalWhatsAppUrl({
               memberName: m.full_name,
               memberMobile: m.mobile,
-              planName: mem?.plan_name_snapshot || 'Standard Plan',
+              planName: getPlanTag(mem),
               finalAmount: mem?.final_amount || mem?.amount_snapshot || 0,
               expiryDate: mem?.end_date || ''
             });
@@ -516,7 +648,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
                       Plan
                     </span>
                     <span style={{ fontSize: '12px', fontWeight: 600, color: '#F0F6FC' }}>
-                      {mem?.plan_name_snapshot || 'Custom Plan'}
+                      {getPlanTag(mem)}
                     </span>
                   </div>
                   <div>
@@ -576,6 +708,349 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
           })}
         </div>
       </section>
+
+      {/* PAUSE REQUESTS MODAL */}
+      {showPauseModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.8)',
+          backdropFilter: 'blur(8px)',
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '16px',
+          boxSizing: 'border-box'
+        }}>
+          <div style={{
+            background: '#0B1120',
+            border: '1px solid rgba(168, 85, 247, 0.3)',
+            borderRadius: '16px',
+            width: '100%',
+            maxWidth: '520px',
+            maxHeight: '85vh',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
+          }}>
+            {/* Modal Header */}
+            <div style={{
+              padding: '16px 20px',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              background: '#0E1628'
+            }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <PauseCircle size={18} color="#C084FC" />
+                  Membership Pause Requests
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: '11px', color: '#8CA0BA' }}>
+                  {pendingPauseRequests.length} pending review
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPauseModal(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: '8px',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#94A3B8',
+                  cursor: 'pointer'
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Modal Body / Request List */}
+            <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {pendingPauseRequests.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '32px 16px', color: '#8CA0BA' }}>
+                  <CheckCircle size={36} color="#10B981" style={{ margin: '0 auto 12px', display: 'block', opacity: 0.8 }} />
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff' }}>No pending pause requests</div>
+                  <p style={{ fontSize: '12px', margin: '4px 0 0', color: '#64748B' }}>
+                    All member requests have been reviewed and acted upon.
+                  </p>
+                </div>
+              ) : (
+                pendingPauseRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    style={{
+                      background: '#0E1424',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderRadius: '12px',
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <div>
+                        <div style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff' }}>
+                          {req.memberName || 'Member'}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#8CA0BA', marginTop: '2px' }}>
+                          {req.memberPhone}
+                        </div>
+                      </div>
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        background: req.type === 'resume' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(168, 85, 247, 0.15)',
+                        color: req.type === 'resume' ? '#34D399' : '#C084FC',
+                        border: `1px solid ${req.type === 'resume' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(168, 85, 247, 0.3)'}`
+                      }}>
+                        {req.type === 'resume' ? 'Early Resume' : `Pause: ${req.daysRequested} Days`}
+                      </span>
+                    </div>
+
+                    {req.reason && (
+                      <div style={{
+                        fontSize: '12px',
+                        color: '#CBD5E1',
+                        background: 'rgba(0, 0, 0, 0.3)',
+                        padding: '8px 10px',
+                        borderRadius: '6px',
+                        borderLeft: '3px solid #A855F7'
+                      }}>
+                        "{req.reason}"
+                      </div>
+                    )}
+
+                    <div style={{ fontSize: '10px', color: '#64748B' }}>
+                      Requested: {formatDate(req.requestedAt)}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => handleApprovePauseRequest(req)}
+                        style={{
+                          flex: 2,
+                          padding: '9px 12px',
+                          borderRadius: '8px',
+                          background: req.type === 'resume' ? '#10B981' : '#8B5CF6',
+                          color: '#ffffff',
+                          border: 'none',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
+                          opacity: actionLoading ? 0.6 : 1
+                        }}
+                      >
+                        {actionLoading ? <Loader2 size={13} className="spin" /> : <Check size={13} />}
+                        {req.type === 'resume' ? 'Resume Membership' : 'Pause Membership'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => handleDismissPauseRequest(req)}
+                        style={{
+                          flex: 1,
+                          padding: '9px 12px',
+                          borderRadius: '8px',
+                          background: 'rgba(239, 68, 68, 0.12)',
+                          color: '#EF4444',
+                          border: '1px solid rgba(239, 68, 68, 0.25)',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          opacity: actionLoading ? 0.6 : 1
+                        }}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ATTENDANCE CODE MODAL */}
+      {showCodeModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.8)',
+          backdropFilter: 'blur(8px)',
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '16px',
+          boxSizing: 'border-box'
+        }}>
+          <div style={{
+            background: '#0B1120',
+            border: '1px solid rgba(59, 130, 246, 0.3)',
+            borderRadius: '16px',
+            width: '100%',
+            maxWidth: '420px',
+            padding: '24px 20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '10px',
+                  background: 'rgba(59, 130, 246, 0.15)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#60A5FA'
+                }}>
+                  <Key size={18} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#ffffff' }}>
+                    Today's Attendance Code
+                  </h3>
+                  <div style={{ fontSize: '11px', color: '#8CA0BA' }}>
+                    Valid for floor entry today only
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCodeModal(false)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: '8px',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#94A3B8',
+                  cursor: 'pointer'
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAttendanceCode} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <p style={{ margin: 0, fontSize: '12px', color: '#94A3B8', lineHeight: 1.5 }}>
+                Enter a 5-digit daily security code. Members will enter this code on their dashboard to record attendance.
+              </p>
+
+              <div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={5}
+                  autoFocus
+                  placeholder="e.g. 58392"
+                  value={tempAttendanceCode}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/\D/g, '').slice(0, 5);
+                    setTempAttendanceCode(val);
+                    if (codeError) setCodeError('');
+                  }}
+                  style={{
+                    width: '100%',
+                    height: '52px',
+                    fontSize: '24px',
+                    fontWeight: 800,
+                    letterSpacing: '8px',
+                    textAlign: 'center',
+                    background: '#0E1424',
+                    border: codeError ? '1px solid #EF4444' : '1px solid rgba(59, 130, 246, 0.3)',
+                    borderRadius: '10px',
+                    color: '#ffffff',
+                    outline: 'none',
+                    boxSizing: 'border-box'
+                  }}
+                />
+                {codeError && (
+                  <div style={{ fontSize: '11px', color: '#EF4444', marginTop: '6px', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                    <AlertCircle size={12} /> {codeError}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowCodeModal(false)}
+                  style={{
+                    flex: 1,
+                    height: '42px',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    color: '#94A3B8',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionLoading}
+                  style={{
+                    flex: 2,
+                    height: '42px',
+                    borderRadius: '10px',
+                    background: '#3B82F6',
+                    color: '#ffffff',
+                    border: 'none',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    opacity: actionLoading ? 0.6 : 1
+                  }}
+                >
+                  {actionLoading ? <Loader2 size={15} className="spin" /> : <Check size={15} />}
+                  Save Today's Code
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

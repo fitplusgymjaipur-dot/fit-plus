@@ -16,13 +16,87 @@ export default async function handler(req, res) {
     return sendJson(res, 500, { error: 'Database service is not configured.' });
   }
 
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', ['POST']);
+  if (req.method !== 'POST' && req.method !== 'PATCH') {
+    res.setHeader('Allow', ['POST', 'PATCH']);
     return sendJson(res, 405, { error: 'Method Not Allowed' });
   }
 
   try {
     const body = await parseBody(req);
+
+    // ── Pause Membership Flow ────────────────────────────────────────────────
+    if (body.action === 'pause') {
+      const { membershipId, pauseDays } = body;
+      if (!membershipId || !pauseDays) {
+        return sendJson(res, 400, { error: 'Membership ID and pause duration (days) are required.' });
+      }
+      const memDocRef = db.collection('memberships').doc(membershipId);
+      const memSnap = await memDocRef.get();
+      if (!memSnap.exists) {
+        return sendJson(res, 404, { error: 'Membership record not found.' });
+      }
+      const mem = docToObj(memSnap);
+      const days = parseInt(pauseDays, 10);
+      if (isNaN(days) || days <= 0) {
+        return sendJson(res, 400, { error: 'Pause days must be greater than 0.' });
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const autoResumeDateObj = new Date(today);
+      autoResumeDateObj.setDate(autoResumeDateObj.getDate() + days);
+      const autoResumeDate = autoResumeDateObj.toISOString().slice(0, 10);
+
+      // Extend expiry date by pause duration
+      const currentExpiry = mem.end_date || today;
+      const newExpiryObj = new Date(currentExpiry);
+      newExpiryObj.setDate(newExpiryObj.getDate() + days);
+      const newExpiryDate = newExpiryObj.toISOString().slice(0, 10);
+
+      const updates = {
+        membershipStatus: 'paused',
+        status: 'paused',
+        pausedOn: today,
+        pauseDurationDays: days,
+        autoResumeDate: autoResumeDate,
+        originalExpiryDate: mem.originalExpiryDate || mem.end_date,
+        end_date: newExpiryDate,
+        updated_at: new Date().toISOString()
+      };
+
+      await memDocRef.set(updates, { merge: true });
+      const updatedMem = { ...mem, ...updates };
+
+      return sendJson(res, 200, { success: true, membership: updatedMem });
+    }
+
+    // ── Resume Membership Flow ───────────────────────────────────────────────
+    if (body.action === 'resume') {
+      const { membershipId } = body;
+      if (!membershipId) {
+        return sendJson(res, 400, { error: 'Membership ID is required to resume.' });
+      }
+      const memDocRef = db.collection('memberships').doc(membershipId);
+      const memSnap = await memDocRef.get();
+      if (!memSnap.exists) {
+        return sendJson(res, 404, { error: 'Membership record not found.' });
+      }
+      const mem = docToObj(memSnap);
+
+      const updates = {
+        membershipStatus: 'active',
+        status: 'active',
+        pausedOn: null,
+        pauseDurationDays: null,
+        autoResumeDate: null,
+        updated_at: new Date().toISOString()
+      };
+
+      await memDocRef.set(updates, { merge: true });
+      const updatedMem = { ...mem, ...updates };
+
+      return sendJson(res, 200, { success: true, membership: updatedMem });
+    }
+
     const {
       userId, planName, originalAmount, discountAmount = 0,
       durationMonths = 1, customStartDate, custom_start_date, startDate, start_date,

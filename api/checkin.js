@@ -6,14 +6,38 @@ export default async function handler(req, res) {
     return sendJson(res, 500, { error: 'Database service is not configured.' });
   }
 
+  if (req.method === 'GET') {
+    try {
+      const urlObj = new URL(req.url, 'http://localhost');
+      const userId = req.query?.userId || urlObj.searchParams.get('userId');
+      if (!userId) {
+        return sendJson(res, 400, { error: 'User ID is required.' });
+      }
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      const lockoutSnap = await db.collection('attendanceLockouts').doc(`${userId}_${todayStr}`).get();
+      const lockoutData = lockoutSnap.exists ? lockoutSnap.data() : { attempts: 0, locked: false };
+      const attempts = Number(lockoutData.attempts || 0);
+      const isLocked = Boolean(lockoutData.locked || attempts >= 3);
+      return sendJson(res, 200, {
+        success: true,
+        isLocked,
+        attempts,
+        remainingAttempts: Math.max(0, 3 - attempts)
+      });
+    } catch (err) {
+      console.error('Checkin GET status error:', err);
+      return sendJson(res, 500, { error: 'Failed to fetch check-in status.' });
+    }
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', ['POST']);
+    res.setHeader('Allow', ['GET', 'POST']);
     return sendJson(res, 405, { error: 'Method Not Allowed' });
   }
 
   try {
     const body = await parseBody(req);
-    const { userId, confirmedUsername } = body;
+    const { userId, confirmedUsername, code } = body;
 
     if (!userId || !confirmedUsername) {
       return sendJson(res, 400, { error: 'User ID and username confirmation are required.' });
@@ -23,6 +47,19 @@ export default async function handler(req, res) {
     const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
     const dayOfWeekFormatter = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'long' });
     const todayName = dayOfWeekFormatter.format(new Date()).toLowerCase();
+
+    // ── Check lockout before running any operations ─────────────────────────
+    const lockoutDocId = `${userId}_${todayStr}`;
+    const lockoutRef = db.collection('attendanceLockouts').doc(lockoutDocId);
+    const lockoutSnap = await lockoutRef.get();
+    const lockoutData = lockoutSnap.exists ? lockoutSnap.data() : { attempts: 0, locked: false };
+
+    if (lockoutData.locked || (lockoutData.attempts || 0) >= 3) {
+      return sendJson(res, 403, {
+        error: 'Maximum attempts reached for today. Please contact front desk.',
+        locked: true
+      });
+    }
 
     const gymSnap = await db.collection('gym_settings').doc('main').get();
     const gymData = gymSnap.exists ? gymSnap.data() : {};
@@ -48,6 +85,42 @@ export default async function handler(req, res) {
       });
     }
 
+    // ── Daily Attendance Code Verification (Feature 4) ──────────────────────
+    const todayCodeObj = gymData.dailyAttendanceCode;
+    const isCodeConfiguredToday = Boolean(todayCodeObj && todayCodeObj.code && todayCodeObj.setDate === todayStr);
+
+    if (isCodeConfiguredToday) {
+      const enteredCode = String(code || '').trim();
+      const expectedCode = String(todayCodeObj.code).trim();
+
+      if (enteredCode !== expectedCode) {
+        const newAttempts = Number(lockoutData.attempts || 0) + 1;
+        const isNowLocked = newAttempts >= 3;
+        await lockoutRef.set({
+          userId,
+          date: todayStr,
+          attempts: newAttempts,
+          locked: isNowLocked,
+          lastAttemptAt: new Date().toISOString()
+        }, { merge: true });
+
+        if (isNowLocked) {
+          return sendJson(res, 403, {
+            error: 'Maximum attempts reached for today. Please contact front desk.',
+            locked: true,
+            attempts: newAttempts
+          });
+        }
+
+        const remaining = 3 - newAttempts;
+        return sendJson(res, 400, {
+          error: `Incorrect attendance code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
+          attempts: newAttempts,
+          remainingAttempts: remaining
+        });
+      }
+    }
+
     // ── 1. Fetch member profile ───────────────────────────────────────────────
     const profileSnap = await db.collection('profiles').doc(userId).get();
     if (!profileSnap.exists) {
@@ -68,6 +141,11 @@ export default async function handler(req, res) {
     const activeMem = userMems.find(m => m.status === 'active') || userMems[0] || null;
     if (!activeMem) {
       return sendJson(res, 400, { error: 'Active membership required to check in. Please contact front desk.' });
+    }
+
+    // Prevent paused members from checking in
+    if (activeMem.status === 'paused' || activeMem.membershipStatus === 'paused') {
+      return sendJson(res, 400, { error: 'Your membership is currently paused. Please resume your membership before checking in.' });
     }
 
     // Validate membership hasn't expired (using IST)

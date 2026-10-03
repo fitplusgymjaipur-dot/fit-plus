@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Filter, Phone, MessageCircle, RefreshCw, Eye, Trash2, Loader2 } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { cleanPhoneForTel } from '../../lib/phone.js';
-import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates';
+import { formatDate, getDaysRemaining, getMembershipStatus, getPlanTag } from '../../lib/dates';
 import { formatCurrency } from '../../lib/invoice';
 import { calculateStreak } from '../../lib/streak';
 import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
@@ -133,7 +133,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
               const whatsAppUrl = buildRenewalWhatsAppUrl({
                 memberName: m.full_name,
                 memberMobile: m.mobile,
-                planName: mem?.plan_name_snapshot || 'Standard Plan',
+                planName: getPlanTag(mem),
                 finalAmount: mem?.final_amount || mem?.amount_snapshot || 0,
                 expiryDate: mem?.end_date || ''
               });
@@ -197,7 +197,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', paddingTop: '8px', borderTop: '1px solid rgba(59, 130, 246, 0.08)' }}>
                   <div>
                     <span style={{ fontSize: '10px', color: '#8CA0BA', textTransform: 'uppercase', display: 'block' }}>Plan</span>
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#F0F6FC' }}>{mem?.plan_name_snapshot || 'Custom'}</span>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#F0F6FC' }}>{getPlanTag(mem)}</span>
                   </div>
                   <div>
                     <span style={{ fontSize: '10px', color: '#8CA0BA', textTransform: 'uppercase', display: 'block' }}>Validity</span>
@@ -386,7 +386,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                         <span className="font-mono text-xs">{m.mobile}</span>
                       </td>
                       <td>
-                        <strong>{mem?.plan_name_snapshot || 'No Plan'}</strong>
+                        <strong>{getPlanTag(mem)}</strong>
                       </td>
                       <td>
                         {mem ? (

@@ -75,8 +75,9 @@ export function getDaysRemaining(endDateInput) {
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 }
 
-// Determines status string: active, expiring_soon, expired
-export function getMembershipStatus(endDateInput, thresholdDays = 7) {
+// Determines status string: active, expiring_soon, expired, paused
+export function getMembershipStatus(endDateInput, thresholdDays = 7, rawStatus = null) {
+  if (rawStatus === 'paused') return 'paused';
   const days = getDaysRemaining(endDateInput);
   if (days <= 0) return 'expired';
   if (days <= thresholdDays) return 'expiring_soon';
@@ -112,3 +113,18 @@ export function isSunday(dateInput = new Date()) {
 export function calculateExactMilestoneDate(startDateInput, months) {
   return addMonths(startDateInput, months);
 }
+
+// Universal plan tag/label helper for custom plans and standard plans
+export function getPlanTag(memberOrMem) {
+  if (!memberOrMem) return 'Standard Plan';
+  const dur = Number(memberOrMem.duration_months || memberOrMem.planDuration || memberOrMem.duration || 1);
+  const pType = memberOrMem.planType;
+  const rawName = String(memberOrMem.plan_name_snapshot || memberOrMem.plan_name || memberOrMem.planLabel || '').trim();
+
+  if (pType === 'custom' || rawName.toUpperCase().includes('CUSTOM')) {
+    return `${dur} Month Plan`;
+  }
+  if (rawName) return rawName;
+  return `${dur} Month Plan`;
+}
+

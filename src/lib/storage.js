@@ -309,7 +309,9 @@ const INITIAL_DATA = {
       duration_seconds: 7,
       button_text: 'View Journey',
       button_url: '#journey'
-    }
+    },
+    membershipPauseEnabled: false,
+    dailyAttendanceCode: null
   },
   homepage_sections: [],
   notifications: [
@@ -331,6 +333,7 @@ const INITIAL_DATA = {
     }
   ],
   member_splashes: [],
+  pause_requests: [],
   invoice_counter: 1
 };
 
@@ -436,6 +439,7 @@ export const GymStore = {
           data.notifications = json.data.notifications || [];
           data.member_splashes = json.data.splashes || [];
           data.enquiries = json.data.enquiries || [];
+          data.pause_requests = json.data.pause_requests || [];
           notifyStorageSubscribers();
           return data;
         }
@@ -507,6 +511,9 @@ export const GymStore = {
           }
           if (settings) {
             data.settings = { ...data.settings, ...settings };
+          }
+          if (json.data.pauseRequests) {
+            data.pause_requests = json.data.pauseRequests;
           }
           notifyStorageSubscribers();
           return json.data;
@@ -1009,7 +1016,7 @@ export const GymStore = {
   getCurrentMembershipForUser(userId) {
     const mems = this.getUserMemberships(userId);
     if (!mems.length) return null;
-    const activeOne = mems.find(m => m.status === 'active');
+    const activeOne = mems.find(m => m.status === 'active' || m.status === 'paused' || m.membershipStatus === 'paused');
     return activeOne || mems[0];
   },
 
@@ -1213,6 +1220,8 @@ export const GymStore = {
 
     // Membership creation
     const duration = Number(durationMonths) || 1;
+    const isCustom = (planType === 'custom') || (planName && planName.toUpperCase().includes('CUSTOM'));
+    const resolvedPlanName = isCustom ? `${duration} Month Plan` : planName;
     const rawStart = startDate;
     const start = rawStart ? parseLocalDate(rawStart) : new Date();
     const end = addMonths(start, duration);
@@ -1221,7 +1230,10 @@ export const GymStore = {
     const membership = {
       id: membershipId,
       user_id: userId,
-      plan_name_snapshot: planName,
+      plan_name_snapshot: resolvedPlanName,
+      plan_name: resolvedPlanName,
+      planType: isCustom ? 'custom' : 'standard',
+      planDuration: duration,
       original_amount: orig,
       discount_amount: disc,
       final_amount: computedFinal,
@@ -1248,7 +1260,7 @@ export const GymStore = {
       invoice_number: invoiceNumber,
       membership_id: membershipId,
       user_id: userId,
-      plan_name_snapshot: planName,
+      plan_name_snapshot: resolvedPlanName,
       original_amount: orig,
       discount_amount: disc,
       final_amount: computedFinal,
@@ -1756,7 +1768,8 @@ export const GymStore = {
   },
 
   // 5. Attendance Check-in with Day Number & Active Membership Validation
-  checkInUser(userId, confirmedUsername) {
+  // 5. Attendance Check-in with Day Number & Active Membership Validation
+  checkInUser(userId, confirmedUsername, code = '') {
     const data = getLocalData();
     const profile = data.profiles.find(p => p.id === userId);
     if (!profile) throw new Error('Member not found');
@@ -1781,6 +1794,9 @@ export const GymStore = {
     const currentMembership = this.getCurrentMembershipForUser(userId);
     if (!currentMembership) {
       throw new Error('Active membership required to check in. Please contact front desk.');
+    }
+    if (currentMembership.status === 'paused' || currentMembership.membershipStatus === 'paused') {
+      throw new Error('Your membership is currently paused. Please resume your membership before checking in.');
     }
     const daysRemaining = getDaysRemaining(currentMembership.end_date);
     if (daysRemaining <= 0) {
@@ -1816,7 +1832,7 @@ export const GymStore = {
       apiPromise = fetch('/api/checkin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, confirmedUsername })
+        body: JSON.stringify({ userId, confirmedUsername, code })
       }).then(async (res) => {
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.success) {
@@ -1837,6 +1853,26 @@ export const GymStore = {
     }
 
     return makeSyncPromise(syncData, apiPromise);
+  },
+
+  async getAttendanceLockoutStatus(userId) {
+    if (!isBrowser || typeof fetch === 'undefined' || !userId) return { isLocked: false, attempts: 0, remainingAttempts: 3 };
+    try {
+      const res = await fetch(`/api/checkin?userId=${encodeURIComponent(userId)}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success) {
+          return {
+            isLocked: Boolean(json.isLocked),
+            attempts: Number(json.attempts || 0),
+            remainingAttempts: Number(json.remainingAttempts ?? 3)
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('getAttendanceLockoutStatus error:', err);
+    }
+    return { isLocked: false, attempts: 0, remainingAttempts: 3 };
   },
 
   // 6. Real-Time Admin Statistics Calculation
@@ -2074,6 +2110,236 @@ export const GymStore = {
         body: JSON.stringify({ action: 'update', id, status, notes })
       }).catch(err => console.warn('updateEnquiryStatus backend sync error:', err));
     }
+  },
+
+  // ── Pause Requests & Membership Pause Controls ─────────────────────────────
+  getPauseRequests() {
+    const data = getLocalData();
+    return (data.pause_requests || []).slice().sort((a, b) => 
+      (b.requestedAt || b.created_at || '').localeCompare(a.requestedAt || a.created_at || '')
+    );
+  },
+
+  async fetchPauseRequests() {
+    if (!isBrowser || typeof fetch === 'undefined') return this.getPauseRequests();
+    try {
+      const res = await fetch('/api/admin/pause-requests');
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && (json.pauseRequests || json.data)) {
+          const list = json.pauseRequests || json.data;
+          const data = getLocalData();
+          data.pause_requests = list;
+          saveLocalData(data);
+          notifyStorageSubscribers();
+          return list;
+        }
+      }
+    } catch (err) {
+      console.warn('fetchPauseRequests error:', err);
+    }
+    return this.getPauseRequests();
+  },
+
+  async createPauseRequest({ memberId, memberName, memberPhone, daysRequested, reason }) {
+    const data = getLocalData();
+    const newReq = {
+      id: generateUUID(),
+      memberId,
+      memberName: memberName || '',
+      memberPhone: memberPhone || '',
+      daysRequested: Number(daysRequested) || 0,
+      reason: reason || '',
+      type: 'pause',
+      status: 'pending',
+      requestedAt: new Date().toISOString()
+    };
+    data.pause_requests = data.pause_requests || [];
+    data.pause_requests.unshift(newReq);
+    saveLocalData(data);
+    notifyStorageSubscribers();
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      try {
+        await fetch('/api/admin/pause-requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newReq)
+        });
+      } catch (err) {
+        console.warn('createPauseRequest API sync error:', err);
+      }
+    }
+    return newReq;
+  },
+
+  async createResumeRequest({ memberId, memberName, memberPhone, originalPauseEndDate }) {
+    const data = getLocalData();
+    const newReq = {
+      id: generateUUID(),
+      memberId,
+      memberName: memberName || '',
+      memberPhone: memberPhone || '',
+      daysRequested: 0,
+      type: 'resume',
+      reason: 'Member requested early resume',
+      originalPauseEndDate: originalPauseEndDate || null,
+      status: 'pending',
+      requestedAt: new Date().toISOString()
+    };
+    data.pause_requests = data.pause_requests || [];
+    data.pause_requests.unshift(newReq);
+    saveLocalData(data);
+    notifyStorageSubscribers();
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      try {
+        await fetch('/api/admin/pause-requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newReq)
+        });
+      } catch (err) {
+        console.warn('createResumeRequest API sync error:', err);
+      }
+    }
+    return newReq;
+  },
+
+  async updatePauseRequestStatus(id, status) {
+    const data = getLocalData();
+    data.pause_requests = data.pause_requests || [];
+    const item = data.pause_requests.find(r => r.id === id);
+    if (item) {
+      item.status = status;
+      item.updatedAt = new Date().toISOString();
+      saveLocalData(data);
+      notifyStorageSubscribers();
+    }
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      try {
+        await fetch('/api/admin/pause-requests', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, status })
+        });
+      } catch (err) {
+        console.warn('updatePauseRequestStatus API sync error:', err);
+      }
+    }
+  },
+
+  async pauseMembership(membershipId, pauseDays) {
+    const data = getLocalData();
+    const mem = data.memberships.find(m => m.id === membershipId);
+    if (!mem) throw new Error('Membership record not found.');
+
+    const days = parseInt(pauseDays, 10);
+    if (isNaN(days) || days <= 0) throw new Error('Pause duration must be at least 1 day.');
+
+    const todayStr = toISODateString(new Date());
+    const autoResumeObj = new Date();
+    autoResumeObj.setDate(autoResumeObj.getDate() + days);
+    const autoResumeDateStr = toISODateString(autoResumeObj);
+
+    const currentExpiry = mem.end_date || todayStr;
+    const newExpiryObj = parseLocalDate ? parseLocalDate(currentExpiry) : new Date(currentExpiry);
+    newExpiryObj.setDate(newExpiryObj.getDate() + days);
+    const newEndDateStr = toISODateString(newExpiryObj);
+
+    mem.membershipStatus = 'paused';
+    mem.status = 'paused';
+    mem.pausedOn = todayStr;
+    mem.pauseDurationDays = days;
+    mem.autoResumeDate = autoResumeDateStr;
+    mem.originalExpiryDate = mem.originalExpiryDate || mem.end_date;
+    mem.end_date = newEndDateStr;
+
+    saveLocalData(data);
+    notifyStorageSubscribers();
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      try {
+        await fetch('/api/admin/memberships', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'pause', membershipId, pauseDays: days })
+        });
+      } catch (err) {
+        console.warn('pauseMembership API sync error:', err);
+      }
+    }
+    return mem;
+  },
+
+  async resumeMembership(membershipId) {
+    const data = getLocalData();
+    const mem = data.memberships.find(m => m.id === membershipId);
+    if (!mem) throw new Error('Membership record not found.');
+
+    mem.membershipStatus = 'active';
+    mem.status = 'active';
+    mem.pausedOn = null;
+    mem.pauseDurationDays = null;
+    mem.autoResumeDate = null;
+
+    saveLocalData(data);
+    notifyStorageSubscribers();
+
+    if (isBrowser && typeof fetch !== 'undefined') {
+      try {
+        await fetch('/api/admin/memberships', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'resume', membershipId })
+        });
+      } catch (err) {
+        console.warn('resumeMembership API sync error:', err);
+      }
+    }
+    return mem;
+  },
+
+  checkAutoResume() {
+    const data = getLocalData();
+    const todayStr = toISODateString(new Date());
+    let changed = false;
+
+    (data.memberships || []).forEach(mem => {
+      if ((mem.status === 'paused' || mem.membershipStatus === 'paused') && mem.autoResumeDate && mem.autoResumeDate <= todayStr) {
+        mem.status = 'active';
+        mem.membershipStatus = 'active';
+        mem.pausedOn = null;
+        mem.pauseDurationDays = null;
+        mem.autoResumeDate = null;
+        changed = true;
+      }
+    });
+
+    if (changed) {
+      saveLocalData(data);
+      notifyStorageSubscribers();
+    }
+  },
+
+  // ── Daily Attendance Code ──────────────────────────────────────────────────
+  getDailyAttendanceCode() {
+    const settings = this.getSettings();
+    const todayStr = toISODateString(new Date());
+    if (settings?.dailyAttendanceCode && settings.dailyAttendanceCode.setDate === todayStr) {
+      return settings.dailyAttendanceCode;
+    }
+    return null;
+  },
+
+  async setDailyAttendanceCode(code5Digits) {
+    const todayStr = toISODateString(new Date());
+    const codeObj = {
+      code: String(code5Digits).trim(),
+      setDate: todayStr
+    };
+    return this.updateSettings({ dailyAttendanceCode: codeObj });
   }
 };
 

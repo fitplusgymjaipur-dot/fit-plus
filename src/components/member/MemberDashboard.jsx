@@ -79,18 +79,18 @@ export default function MemberDashboard({ navigate }) {
     const gymSettings = GymStore.getSettings();
     const splash = GymStore.getActiveMemberSplash(p.id);
     let resolvedSplash = splash;
-    if (!resolvedSplash && gymSettings?.member_splash?.active) {
-      const globalDismissed = sessionStorage.getItem('fitplus_member_global_splash_dismissed');
-      if (!globalDismissed) {
-        resolvedSplash = {
-          id: 'global_member_splash',
-          type: 'general',
-          title: gymSettings.member_splash.headline || 'Official Notice',
-          message: gymSettings.member_splash.subtitle || '',
-          image_url: gymSettings.member_splash.image_url,
-          duration: gymSettings.member_splash.duration || 7
-        };
-      }
+    const memSplashActive = Boolean(gymSettings?.member_splash?.active ?? gymSettings?.member_splash?.enabled);
+    const memSplashHasContent = Boolean(gymSettings?.member_splash?.headline?.trim() || gymSettings?.member_splash?.subtitle?.trim() || gymSettings?.member_splash?.image_url);
+
+    if (!resolvedSplash && memSplashActive && memSplashHasContent) {
+      resolvedSplash = {
+        id: 'global_member_splash',
+        type: 'general',
+        title: gymSettings.member_splash.headline || 'Official Notice',
+        message: gymSettings.member_splash.subtitle || '',
+        image_url: gymSettings.member_splash.image_url,
+        duration: gymSettings.member_splash.duration || 7
+      };
     }
     const streak = calculateStreak(attendanceLogs, gymSettings, p.journey_start_date || p.created_at);
 
@@ -102,21 +102,8 @@ export default function MemberDashboard({ navigate }) {
     setStreakData(streak);
     setSettings(gymSettings);
 
-    // Splash announcement resolution
-    if (resolvedSplash) {
-      const isGlobal = resolvedSplash.id === 'global_member_splash';
-      const isDismissed = isGlobal 
-        ? sessionStorage.getItem('fitplus_member_global_splash_dismissed')
-        : sessionStorage.getItem('fitplus_splash_dismissed');
-
-      if (!isDismissed) {
-        setActiveSplash(resolvedSplash);
-      } else {
-        setActiveSplash(null);
-      }
-    } else {
-      setActiveSplash(null);
-    }
+    // Splash announcement resolution: show on every visit/refresh if enabled
+    setActiveSplash(resolvedSplash || null);
 
     const missedSeen = sessionStorage.getItem(`fitplus_missed_day_seen_${p.id}`);
     if (streak.missedDay && !missedSeen) {
@@ -184,14 +171,14 @@ export default function MemberDashboard({ navigate }) {
     return unsubscribe;
   }, [loadMemberData, navigate]);
 
-  const handleCheckIn = async (confirmedUsername) => {
+  const handleCheckIn = async (confirmedUsername, code = '') => {
     if (!profile) return false;
     if (!membership || daysRemaining <= 0) {
       alert('Your membership has expired. Please renew your membership to continue tracking attendance.');
       return false;
     }
     try {
-      const result = await GymStore.checkInUser(profile.id, confirmedUsername);
+      const result = await GymStore.checkInUser(profile.id, confirmedUsername, code);
 
       // Re-read attendance immediately
       const updatedLogs = GymStore.getUserAttendance(profile.id);
@@ -249,11 +236,8 @@ export default function MemberDashboard({ navigate }) {
   const journeyStartDate = profile?.journey_start_date || profile?.created_at || new Date().toISOString();
 
   const handleCloseSplash = () => {
-    sessionStorage.setItem('fitplus_splash_dismissed', 'true');
     if (activeSplash) {
-      if (activeSplash.id === 'global_member_splash') {
-        sessionStorage.setItem('fitplus_member_global_splash_dismissed', 'true');
-      } else if (activeSplash.id !== 'db_fetched_splash' && profile) {
+      if (activeSplash.id !== 'global_member_splash' && activeSplash.id !== 'db_fetched_splash' && profile) {
         GymStore.dismissMemberSplash(activeSplash.id, profile.id);
       }
       setActiveSplash(null);

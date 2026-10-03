@@ -16,7 +16,7 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess, isE
     nextRequiredDay = 1
   } = streakData || {};
 
-  const handleConfirmCheckIn = async (username) => {
+  const handleConfirmCheckIn = async (username, code) => {
     if (isExpired) {
       alert('Membership has expired. Renewal required to check in.');
       return;
@@ -25,7 +25,7 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess, isE
       alert('Gym is closed today — enjoy your rest day! 💪');
       return;
     }
-    const res = await onCheckInSuccess(username);
+    const res = await onCheckInSuccess(username, code);
     if (res !== false) {
       setShowCheckInModal(false);
     }
@@ -129,6 +129,7 @@ export default function DailyStreak({ streakData, profile, onCheckInSuccess, isE
       {showCheckInModal && (
         <CheckInModal
           currentUsername={profile.username}
+          userId={profile.id}
           onConfirm={handleConfirmCheckIn}
           onClose={() => setShowCheckInModal(false)}
         />

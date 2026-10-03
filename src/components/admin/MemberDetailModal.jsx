@@ -5,7 +5,7 @@ import {
   AlertTriangle, Clock, Flame
 } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
-import { formatDate, getDaysRemaining, getMembershipStatus } from '../../lib/dates.js';
+import { formatDate, getDaysRemaining, getMembershipStatus, getPlanTag } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { calculateStreak } from '../../lib/streak.js';
 import { cleanPhoneForWhatsApp, cleanPhoneForTel } from '../../lib/phone.js';
@@ -42,6 +42,19 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
   const [composerText, setComposerText] = useState('');
   const [portalSentAlert, setPortalSentAlert] = useState(false);
 
+  // Admin Membership Pause State
+  const [showAdminPauseModal, setShowAdminPauseModal] = useState(false);
+  const [adminPauseDays, setAdminPauseDays] = useState(30);
+  const [pauseLoading, setPauseLoading] = useState(false);
+  const [, setDetailTick] = useState(0);
+
+  useEffect(() => {
+    const unsub = GymStore.subscribe(() => {
+      setDetailTick(t => t + 1);
+    });
+    return unsub;
+  }, []);
+
   useEffect(() => {
     setCurrentAvatarUrl(member?.avatar_url || null);
   }, [member?.avatar_url]);
@@ -66,11 +79,40 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
   const streak = calculateStreak(attendanceLogs);
 
   const daysRemaining = currentMembership ? getDaysRemaining(currentMembership.end_date) : 0;
-  const status = currentMembership ? getMembershipStatus(currentMembership.end_date) : 'none';
+  const isPaused = currentMembership ? (currentMembership.status === 'paused' || currentMembership.membershipStatus === 'paused') : false;
+  const status = currentMembership ? (isPaused ? 'paused' : getMembershipStatus(currentMembership.end_date)) : 'none';
+  const isExpired = !isPaused && daysRemaining < 0;
+  const isActive = currentMembership && !isPaused && !isExpired;
+
+  const handleAdminPause = async () => {
+    if (!currentMembership) return;
+    setPauseLoading(true);
+    try {
+      await GymStore.pauseMembership(currentMembership.id, Number(adminPauseDays) || 30);
+      setShowAdminPauseModal(false);
+    } catch (err) {
+      alert(err.message || 'Failed to pause membership.');
+    } finally {
+      setPauseLoading(false);
+    }
+  };
+
+  const handleAdminResume = async () => {
+    if (!currentMembership) return;
+    if (!window.confirm('Resume membership now? Floor access will be immediately reactivated.')) return;
+    setPauseLoading(true);
+    try {
+      await GymStore.resumeMembership(currentMembership.id);
+    } catch (err) {
+      alert(err.message || 'Failed to resume membership.');
+    } finally {
+      setPauseLoading(false);
+    }
+  };
 
   // Template text generator
   const getTemplateText = (templateId) => {
-    const plan = currentMembership?.plan_name_snapshot || 'Membership';
+    const plan = getPlanTag(currentMembership);
     const bal = formatCurrency(currentMembership?.balance_amount || 0);
     const fin = formatCurrency(currentMembership?.final_amount || currentMembership?.amount_snapshot || 0);
     const expDate = currentMembership?.end_date ? formatDate(currentMembership.end_date) : 'soon';
@@ -489,10 +531,115 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
                 {currentMembership ? (
                   <>
                     <div className="flex justify-between items-center mt-2">
-                      <h3 className="text-xl font-bold">{currentMembership.plan_name_snapshot}</h3>
-                      <span className={`status-pill pill-${status}`}>
-                        {status.toUpperCase()}
-                      </span>
+                      <h3 className="text-xl font-bold">{getPlanTag(currentMembership)}</h3>
+                      {isPaused ? (
+                        <span className="status-pill" style={{ background: 'rgba(168, 85, 247, 0.15)', color: '#C084FC', border: '1px solid rgba(168, 85, 247, 0.3)' }}>
+                          ⏸ PAUSED
+                        </span>
+                      ) : isExpired ? (
+                        <span className="status-pill pill-expired">
+                          ❌ EXPIRED
+                        </span>
+                      ) : (
+                        <span className="status-pill pill-active">
+                          ✅ ACTIVE
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Pause Status & Controls Strip */}
+                    <div style={{
+                      marginTop: '10px',
+                      padding: '10px 12px',
+                      background: isPaused ? 'rgba(168, 85, 247, 0.08)' : 'rgba(59, 130, 246, 0.06)',
+                      borderRadius: '8px',
+                      border: `1px solid ${isPaused ? 'rgba(168, 85, 247, 0.25)' : 'rgba(59, 130, 246, 0.15)'}`
+                    }}>
+                      {isPaused ? (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                          <div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#C084FC' }}>
+                              ⏸ Membership Paused
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#8CA0BA', marginTop: '2px' }}>
+                              Paused On: {formatDate(currentMembership.pausedOn || currentMembership.updated_at)}
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#8CA0BA' }}>
+                              Auto-Resume: {formatDate(currentMembership.autoResumeDate)}
+                            </div>
+                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#CBD5E1', marginTop: '2px' }}>
+                              Days Left in Pause: {Math.max(0, getDaysRemaining(currentMembership.autoResumeDate))} day(s)
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={pauseLoading}
+                            onClick={handleAdminResume}
+                            style={{
+                              padding: '6px 14px',
+                              borderRadius: '6px',
+                              background: '#10B981',
+                              border: 'none',
+                              color: '#ffffff',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              flexShrink: 0
+                            }}
+                          >
+                            {pauseLoading ? <Loader2 size={13} className="spin" /> : null}
+                            Resume Now
+                          </button>
+                        </div>
+                      ) : isActive ? (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                          <div>
+                            <div style={{ fontSize: '12px', fontWeight: 600, color: '#F0F6FC' }}>
+                              Status: Active
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#8CA0BA' }}>
+                              Floor privileges active until {formatDate(currentMembership.end_date)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowAdminPauseModal(true)}
+                            style={{
+                              padding: '6px 12px',
+                              borderRadius: '6px',
+                              background: 'rgba(168, 85, 247, 0.15)',
+                              border: '1px solid rgba(168, 85, 247, 0.35)',
+                              color: '#C084FC',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              flexShrink: 0
+                            }}
+                          >
+                            Pause Membership
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '12px', fontWeight: 600, color: '#EF4444' }}>
+                            ❌ Status: Expired
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onRenewClick && onRenewClick(member)}
+                            className="btn-ghost"
+                            style={{ padding: '4px 10px', fontSize: '11px', color: '#3B82F6' }}
+                          >
+                            Renew Now →
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-3 text-sm space-y-1.5">
@@ -532,7 +679,9 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-muted">Days Remaining:</span>
-                        <strong className={daysRemaining <= 7 ? 'text-orange' : 'text-green'}>{daysRemaining} days</strong>
+                        <strong className={isPaused ? 'text-purple' : daysRemaining <= 7 ? 'text-orange' : 'text-green'}>
+                          {isPaused ? `Paused (Auto-resume: ${formatDate(currentMembership.autoResumeDate)})` : `${daysRemaining} days`}
+                        </strong>
                       </div>
                     </div>
                   </>
@@ -577,7 +726,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
                     <div key={m.id} className="responsive-record-card">
                       <div className="record-card-head">
                         <div>
-                          <strong className="text-base text-white">{m.plan_name_snapshot}</strong>
+                          <strong className="text-base text-white">{getPlanTag(m)}</strong>
                           <div className="text-xs text-muted mt-0.5">
                             {formatDate(m.start_date)} to {formatDate(m.end_date)}
                           </div>
@@ -769,6 +918,158 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
           username={member.username}
           onClose={() => setShowPhotoViewer(false)}
         />
+      )}
+
+      {/* ADMIN PAUSE MEMBERSHIP MODAL */}
+      {showAdminPauseModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.8)',
+          backdropFilter: 'blur(8px)',
+          zIndex: 1100,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '16px',
+          boxSizing: 'border-box'
+        }}>
+          <div style={{
+            background: '#0B1120',
+            border: '1px solid rgba(168, 85, 247, 0.35)',
+            borderRadius: '16px',
+            width: '100%',
+            maxWidth: '420px',
+            padding: '20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Clock size={20} color="#C084FC" />
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#ffffff' }}>
+                  Pause Membership
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdminPauseModal(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#94A3B8',
+                  cursor: 'pointer',
+                  padding: 4
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '13px', color: '#8CA0BA', lineHeight: 1.5 }}>
+              Specify the pause duration for <strong>{member.full_name}</strong>. The expiration date will automatically be extended by the selected number of days.
+            </p>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#93C5FD', marginBottom: '6px' }}>
+                Duration (Days)
+              </label>
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                {[15, 30, 60, 90].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setAdminPauseDays(d)}
+                    style={{
+                      flex: 1,
+                      padding: '6px 0',
+                      borderRadius: '6px',
+                      background: adminPauseDays === d ? '#8B5CF6' : 'rgba(255, 255, 255, 0.05)',
+                      border: `1px solid ${adminPauseDays === d ? '#8B5CF6' : 'rgba(255, 255, 255, 0.1)'}`,
+                      color: adminPauseDays === d ? '#ffffff' : '#8CA0BA',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {d}d
+                  </button>
+                ))}
+              </div>
+              <input
+                type="number"
+                min="1"
+                max="365"
+                value={adminPauseDays}
+                onChange={(e) => setAdminPauseDays(Math.max(1, Math.min(365, parseInt(e.target.value) || 1)))}
+                style={{
+                  width: '100%',
+                  height: '40px',
+                  background: '#0E1424',
+                  border: '1px solid rgba(59, 130, 246, 0.25)',
+                  borderRadius: '8px',
+                  color: '#ffffff',
+                  padding: '0 12px',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  boxSizing: 'border-box'
+                }}
+              />
+              <span style={{ fontSize: '11px', color: '#64748B', display: 'block', marginTop: '4px' }}>
+                Valid range: 1 to 365 days.
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+              <button
+                type="button"
+                onClick={() => setShowAdminPauseModal(false)}
+                style={{
+                  flex: 1,
+                  padding: '10px 0',
+                  borderRadius: '8px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  color: '#8CA0BA',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pauseLoading}
+                onClick={handleAdminPause}
+                style={{
+                  flex: 2,
+                  padding: '10px 0',
+                  borderRadius: '8px',
+                  background: '#8B5CF6',
+                  border: 'none',
+                  color: '#ffffff',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  opacity: pauseLoading ? 0.6 : 1
+                }}
+              >
+                {pauseLoading ? <Loader2 size={14} className="spin" /> : null}
+                Confirm Pause
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

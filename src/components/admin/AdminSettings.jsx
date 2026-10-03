@@ -74,7 +74,8 @@ export default function AdminSettings() {
         ...(s.member_splash || {})
       },
       member_announcement: s.member_announcement || '',
-      announcement_active: Boolean(s.announcement_active)
+      announcement_active: Boolean(s.announcement_active),
+      membershipPauseEnabled: Boolean(s.membershipPauseEnabled)
     };
   });
 
@@ -121,7 +122,8 @@ export default function AdminSettings() {
               enabled: Boolean(s.member_splash.active ?? s.member_splash.enabled),
             } : prev.member_splash,
             member_announcement: s.member_announcement ?? prev.member_announcement,
-            announcement_active: s.announcement_active ?? prev.announcement_active
+            announcement_active: s.announcement_active ?? prev.announcement_active,
+            membershipPauseEnabled: Boolean(s.membershipPauseEnabled ?? prev.membershipPauseEnabled)
           }));
         }
       })
@@ -646,6 +648,64 @@ export default function AdminSettings() {
               }}
               placeholder="₹"
             />
+
+            {/* Membership Pause Feature Toggle */}
+            <div style={{
+              marginTop: 16,
+              padding: '14px 16px',
+              background: '#080C16',
+              border: '1px solid rgba(59, 130, 246, 0.2)',
+              borderRadius: 10,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12
+            }}>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#F0F6FC' }}>
+                  Membership Pause Feature
+                </div>
+                <div style={{ fontSize: 12, color: '#8CA0BA', marginTop: 2 }}>
+                  Allow members to request membership pause
+                </div>
+              </div>
+              <label style={{ position: 'relative', display: 'inline-block', width: 44, height: 24, cursor: 'pointer', flexShrink: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(settings.membershipPauseEnabled)}
+                  onChange={(e) => {
+                    userEditedRef.current = true;
+                    setSettings({ ...settings, membershipPauseEnabled: e.target.checked });
+                  }}
+                  style={{ opacity: 0, width: 0, height: 0 }}
+                />
+                <span style={{
+                  position: 'absolute',
+                  cursor: 'pointer',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: settings.membershipPauseEnabled ? '#3B82F6' : '#1E293B',
+                  transition: '0.2s',
+                  borderRadius: 24,
+                  display: 'block'
+                }}>
+                  <span style={{
+                    position: 'absolute',
+                    content: '""',
+                    height: 18,
+                    width: 18,
+                    left: settings.membershipPauseEnabled ? 23 : 3,
+                    bottom: 3,
+                    backgroundColor: '#ffffff',
+                    transition: '0.2s',
+                    borderRadius: '50%',
+                    display: 'block'
+                  }} />
+                </span>
+              </label>
+            </div>
           </div>
         )}
 

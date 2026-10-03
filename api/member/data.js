@@ -32,7 +32,7 @@ export default async function handler(req, res) {
     // ── Fetch all member-specific records ─────────────────────────────────────
     const [
       profileSnap, membershipsSnap, invoicesSnap, paymentsSnap,
-      attendanceSnap, notifSnap, splashesSnap, settingsSnap
+      attendanceSnap, notifSnap, splashesSnap, settingsSnap, pauseRequestsSnap
     ] = await Promise.all([
       db.collection('profiles').doc(targetUserId).get(),
       db.collection('memberships').where('user_id', '==', targetUserId).get(),
@@ -41,7 +41,8 @@ export default async function handler(req, res) {
       db.collection('attendance').where('user_id', '==', targetUserId).get(),
       db.collection('notifications').where('user_id', '==', targetUserId).get(),
       db.collection('member_splashes').where('user_id', '==', targetUserId).get(),
-      db.collection('gym_settings').doc('main').get()
+      db.collection('gym_settings').doc('main').get(),
+      db.collection('pauseRequests').where('memberId', '==', targetUserId).get()
     ]);
 
     if (!profileSnap.exists) {
@@ -84,9 +85,32 @@ export default async function handler(req, res) {
     const notifications = snapToArray(notifSnap).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
     const memberSplashes = snapToArray(splashesSnap).filter(s => !s.dismissed).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
 
+    // Auto-resume check for paused memberships
+    const today = new Date().toISOString().slice(0, 10);
+    memberships.forEach(mem => {
+      if ((mem.status === 'paused' || mem.membershipStatus === 'paused') && mem.autoResumeDate && mem.autoResumeDate <= today) {
+        mem.status = 'active';
+        mem.membershipStatus = 'active';
+        mem.pausedOn = null;
+        mem.pauseDurationDays = null;
+        mem.autoResumeDate = null;
+        db.collection('memberships').doc(mem.id).update({
+          status: 'active',
+          membershipStatus: 'active',
+          pausedOn: null,
+          pauseDurationDays: null,
+          autoResumeDate: null,
+          updated_at: new Date().toISOString()
+        }).catch(err => console.warn('Auto-resume update notice:', err));
+      }
+    });
+
     const currentMembership = memberships.length > 0 ? memberships[0] : null;
     const activeSplash = memberSplashes.length > 0 ? memberSplashes[0] : null;
     const settings = settingsSnap.exists ? docToObj(settingsSnap) : null;
+    const pauseRequests = snapToArray(pauseRequestsSnap).sort((a, b) => 
+      (b.requestedAt || '').localeCompare(a.requestedAt || '')
+    );
 
     return sendJson(res, 200, {
       success: true,
@@ -99,7 +123,8 @@ export default async function handler(req, res) {
         attendance,
         notifications,
         activeSplash,
-        settings
+        settings,
+        pauseRequests
       }
     });
   } catch (err) {

@@ -59,7 +59,7 @@ export default async function handler(req, res) {
       const [
         profilesSnap, membershipsSnap, invoicesSnap, paymentsSnap,
         attendanceSnap, plansSnap, settingsSnap, notifSnap,
-        splashesSnap, enquiriesSnap, sectionsSnap
+        splashesSnap, enquiriesSnap, sectionsSnap, pauseRequestsSnap
       ] = await Promise.all([
         db.collection('profiles').orderBy('created_at', 'desc').get(),
         db.collection('memberships').get(),
@@ -71,7 +71,8 @@ export default async function handler(req, res) {
         db.collection('notifications').get(),
         db.collection('member_splashes').get(),
         db.collection('membership_enquiries').get(),
-        db.collection('homepage_sections').orderBy('display_order', 'asc').get()
+        db.collection('homepage_sections').orderBy('display_order', 'asc').get(),
+        db.collection('pauseRequests').get()
       ]);
 
       const rawSettings = settingsSnap.exists ? docToObj(settingsSnap) : null;
@@ -164,6 +165,30 @@ export default async function handler(req, res) {
         (b.created_at || '').localeCompare(a.created_at || '')
       );
 
+      // Check auto-resume for expired pauses
+      const today = new Date().toISOString().slice(0, 10);
+      correctedMemberships.forEach(mem => {
+        if ((mem.status === 'paused' || mem.membershipStatus === 'paused') && mem.autoResumeDate && mem.autoResumeDate <= today) {
+          mem.status = 'active';
+          mem.membershipStatus = 'active';
+          mem.pausedOn = null;
+          mem.pauseDurationDays = null;
+          mem.autoResumeDate = null;
+          db.collection('memberships').doc(mem.id).update({
+            status: 'active',
+            membershipStatus: 'active',
+            pausedOn: null,
+            pauseDurationDays: null,
+            autoResumeDate: null,
+            updated_at: new Date().toISOString()
+          }).catch(err => console.warn('Auto-resume update notice:', err));
+        }
+      });
+
+      const normalizedPauseRequests = snapToArray(pauseRequestsSnap).sort((a, b) => 
+        (b.requestedAt || '').localeCompare(a.requestedAt || '')
+      );
+
       return sendJson(res, 200, {
         success: true,
         data: {
@@ -177,7 +202,8 @@ export default async function handler(req, res) {
           notifications: normalizedNotifs,
           splashes: normalizedSplashes,
           enquiries: normalizedEnquiries,
-          homepage_sections: snapToArray(sectionsSnap)
+          homepage_sections: snapToArray(sectionsSnap),
+          pause_requests: normalizedPauseRequests
         }
       });
     } catch (err) {
@@ -297,10 +323,17 @@ export default async function handler(req, res) {
         updated_at: new Date().toISOString()
       };
 
+      const isCustomPlan = (resolvedPlan.toUpperCase().includes('CUSTOM') || body.planType === 'custom');
+      const customTag = `${duration} Month Plan`;
+      const finalPlanSnapshot = isCustomPlan ? customTag : resolvedPlan;
+
       const membershipRow = {
         id: membershipId,
         user_id: userId,
-        plan_name_snapshot: resolvedPlan,
+        plan_name_snapshot: finalPlanSnapshot,
+        plan_name: finalPlanSnapshot,
+        planType: isCustomPlan ? 'custom' : 'standard',
+        planDuration: duration,
         original_amount: orig,
         discount_amount: disc,
         final_amount: computedFinal,
@@ -322,7 +355,7 @@ export default async function handler(req, res) {
         invoice_number: invoiceNumber,
         membership_id: membershipId,
         user_id: userId,
-        plan_name_snapshot: resolvedPlan,
+        plan_name_snapshot: finalPlanSnapshot,
         original_amount: orig,
         discount_amount: disc,
         final_amount: computedFinal,
@@ -361,7 +394,7 @@ export default async function handler(req, res) {
         user_id: userId,
         type: 'welcome',
         title: 'Welcome to Fit Plus!',
-        message: `Your ${resolvedPlan} membership has been activated. Start building your athletic streak today!`,
+        message: `Your ${finalPlanSnapshot} membership has been activated. Start building your athletic streak today!`,
         read: false,
         created_at: new Date().toISOString()
       };
