@@ -8,6 +8,13 @@
     "build": "vite build",
     "preview": "vite preview"
   },
+  "overrides": {
+    "protobufjs": {
+      "scripts": {
+        "postinstall": ""
+      }
+    }
+  },
   "dependencies": {
     "canvas-confetti": "^1.9.4",
     "firebase": "^12.19.0",

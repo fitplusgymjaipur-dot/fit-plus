@@ -1,28 +1,5 @@
 {
   "rewrites": [
-    {
-      "source": "/api/admin/login",
-      "destination": "/api/auth/login"
-    },
-    {
-      "source": "/api/admin/plans",
-      "destination": "/api/admin/cms?type=plans"
-    },
-    {
-      "source": "/api/admin/homepage-sections",
-      "destination": "/api/admin/cms?type=sections"
-    },
-    {
-      "source": "/api/admin/upload",
-      "destination": "/api/admin/cms?type=upload"
-    },
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
-    },
-    {
-      "source": "/((?!api/).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
