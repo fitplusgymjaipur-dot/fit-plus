@@ -1,5 +1,5 @@
-import { db, isFirebaseAdminConfigured, docToObj } from './_lib/supabaseAdmin.js';
-import { parseBody, sendJson, generateUUID } from './_lib/helpers.js';
+import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/supabaseAdmin.js';
+import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
   if (!isFirebaseAdminConfigured) {

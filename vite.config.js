@@ -45,46 +45,8 @@ export default defineConfig(({ mode }) => {
               const searchParamsObj = Object.fromEntries(url.searchParams.entries());
               req.query = { ...searchParamsObj };
 
-              let handlerModule = null;
               const loadApiModule = (relPath) => import(pathToFileURL(path.resolve(process.cwd(), relPath)).href + `?t=${Date.now()}`);
-
-              if (pathname === '/api/auth/login' || pathname === '/api/admin/login') {
-                handlerModule = await loadApiModule('api/auth/login.js');
-              } else if (pathname === '/api/admin/members') {
-                handlerModule = await loadApiModule('api/admin/members.js');
-              } else if (pathname === '/api/admin/memberships') {
-                handlerModule = await loadApiModule('api/admin/memberships.js');
-              } else if (pathname === '/api/admin/payments') {
-                handlerModule = await loadApiModule('api/admin/payments.js');
-              } else if (pathname === '/api/admin/settings') {
-                handlerModule = await loadApiModule('api/admin/settings.js');
-              } else if (pathname === '/api/admin/notifications') {
-                handlerModule = await loadApiModule('api/admin/notifications.js');
-              } else if (pathname === '/api/admin/enquiries') {
-                handlerModule = await loadApiModule('api/admin/enquiries.js');
-              } else if (pathname === '/api/checkin') {
-                handlerModule = await loadApiModule('api/checkin.js');
-              } else if (pathname === '/api/invoices') {
-                handlerModule = await loadApiModule('api/invoices.js');
-              } else if (pathname === '/api/member/data') {
-                handlerModule = await loadApiModule('api/member/data.js');
-              } else if (pathname === '/api/admin/plans') {
-                req.query.type = 'plans';
-                handlerModule = await loadApiModule('api/admin/cms.js');
-              } else if (pathname === '/api/admin/homepage-sections') {
-                req.query.type = 'sections';
-                handlerModule = await loadApiModule('api/admin/cms.js');
-              } else if (pathname === '/api/admin/upload') {
-                req.query.type = 'upload';
-                handlerModule = await loadApiModule('api/admin/cms.js');
-              } else if (pathname === '/api/admin/cms') {
-                handlerModule = await loadApiModule('api/admin/cms.js');
-              } else if (pathname === '/api/admin/pause-requests') {
-                handlerModule = await loadApiModule('api/admin/pause-requests.js');
-              } else if (pathname === '/api/debug') {
-                handlerModule = await loadApiModule('api/debug.js');
-              }
-
+              const handlerModule = await loadApiModule('api/index.js');
               if (handlerModule && handlerModule.default) {
                 await handlerModule.default(req, res);
                 return;

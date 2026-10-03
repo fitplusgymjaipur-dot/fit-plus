@@ -3,8 +3,8 @@
  * GET /api/debug → returns env var status and Firebase connectivity
  * DELETE after confirming login works
  */
-import { db, isFirebaseAdminConfigured } from './_lib/supabaseAdmin.js';
-import { sendJson } from './_lib/helpers.js';
+import { db, isFirebaseAdminConfigured } from '../_lib/supabaseAdmin.js';
+import { sendJson } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
