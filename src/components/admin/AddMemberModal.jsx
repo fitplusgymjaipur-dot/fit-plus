@@ -188,7 +188,7 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
 
       const existingUser = (typeof GymStore.getUserByUsername === 'function' ? GymStore.getUserByUsername(cleanUsername) : null) ||
                            (typeof GymStore.findMemberByIdentifier === 'function' ? GymStore.findMemberByIdentifier(cleanUsername) : null);
-      if (existingUser) {
+      if (existingUser && existingUser.mobile !== finalMobile && existingUser.phone !== finalMobile) {
         throw new Error(`Username "@${cleanUsername}" is already taken. Please choose another username.`);
       }
 
@@ -203,6 +203,23 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       const finalMobile = `+91${mobile}`;
       const finalUsername = cleanUsername;
       const finalPassword = password.trim();
+
+      const isCustomPlan = selectedPlan.toUpperCase().includes('CUSTOM');
+      const dur = Math.max(1, Number(durationMonths) || 1);
+      const customTag = `${dur} Month Plan`;
+      const resolvedPlanName = isCustomPlan ? customTag : selectedPlan;
+      const resolvedPlanType = isCustomPlan ? 'custom' : 'standard';
+
+      if (!resolvedPlanType) {
+        throw new Error('Plan type is required.');
+      }
+      if (!dur || isNaN(dur) || dur < 1) {
+        throw new Error('Plan duration is required.');
+      }
+      if (!startDate) {
+        throw new Error('Membership start date is required.');
+      }
+
       // 1. If photo was selected, upload it to Supabase Storage with 4s safety timeout
       let uploadedAvatarUrl = null;
       if (avatarDataUrl) {
@@ -231,25 +248,23 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
       }
 
       // 2. Atomically create member profile, membership, invoice, and payment
-      const isCustomPlan = selectedPlan.toUpperCase().includes('CUSTOM');
-      const dur = Math.max(1, Number(durationMonths) || 1);
-      const customTag = `${dur} Month Plan`;
-      const resolvedPlanName = isCustomPlan ? customTag : selectedPlan;
-
       const result = await GymStore.addMember({
         fullName,
+        name: fullName,
         mobile: finalMobile,
+        phone: finalMobile,
         username: finalUsername,
         password: finalPassword,
         planName: resolvedPlanName,
-        planType: isCustomPlan ? 'custom' : 'standard',
+        planLabel: resolvedPlanName,
+        planType: resolvedPlanType,
         planDuration: dur,
+        durationMonths: dur,
         originalAmount: orig,
         discountAmount: disc,
         finalAmount: finalPrice,
         paidAmount,
         balanceAmount,
-        durationMonths: dur,
         startDate,
         paymentStatus: canonicalPaymentStatus,
         paymentMethod,

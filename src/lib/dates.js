@@ -61,24 +61,64 @@ export function addMonths(dateInput, months) {
   return d;
 }
 
-// Calculates dynamic days remaining from today
-export function getDaysRemaining(endDateInput) {
-  if (!endDateInput) return 0;
-  
+// Calculates exact member subscription dates from plan duration in months
+export function calculateMemberDates(planDurationMonths, startInput = new Date()) {
+  const start = parseLocalDate(startInput);
+  const expiry = new Date(start);
+  expiry.setMonth(expiry.getMonth() + parseInt(planDurationMonths, 10));
+
+  return {
+    startDate: toISODateString(start),
+    expiryDate: toISODateString(expiry),
+    start_date: toISODateString(start),
+    end_date: toISODateString(expiry),
+    daysTotal: Math.round(parseInt(planDurationMonths, 10) * 30.44), // average days per month
+    membershipStatus: 'active'
+  };
+}
+
+// Calculates dynamic days remaining from today (accepts member object, Date, Firestore Timestamp, or string)
+export function getDaysLeft(memberOrDate) {
+  if (!memberOrDate) return 0;
+
+  let rawExpiry = memberOrDate;
+  if (typeof memberOrDate === 'object' && !(memberOrDate instanceof Date)) {
+    rawExpiry = memberOrDate.expiryDate || memberOrDate.end_date || memberOrDate.endDate || memberOrDate;
+  }
+  if (!rawExpiry) return 0;
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  
-  const end = parseLocalDate(endDateInput);
-  end.setHours(0, 0, 0, 0);
-  
-  const diffTime = end.getTime() - today.getTime();
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+  let expiry;
+  if (typeof rawExpiry.toDate === 'function') {
+    expiry = rawExpiry.toDate();
+  } else if (rawExpiry instanceof Date) {
+    expiry = new Date(rawExpiry.getTime());
+  } else if (typeof rawExpiry === 'string') {
+    expiry = parseLocalDate(rawExpiry);
+  } else {
+    expiry = new Date(rawExpiry);
+  }
+
+  if (isNaN(expiry.getTime())) return 0;
+
+  expiry.setHours(0, 0, 0, 0);
+  const diffMs = expiry.getTime() - today.getTime();
+  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+  return Math.max(0, diffDays);
+}
+
+// Retains backwards compatibility for getDaysRemaining
+export function getDaysRemaining(endDateInput) {
+  return getDaysLeft(endDateInput);
 }
 
 // Determines status string: active, expiring_soon, expired, paused
 export function getMembershipStatus(endDateInput, thresholdDays = 7, rawStatus = null) {
   if (rawStatus === 'paused') return 'paused';
-  const days = getDaysRemaining(endDateInput);
+  const days = getDaysLeft(endDateInput);
   if (days <= 0) return 'expired';
   if (days <= thresholdDays) return 'expiring_soon';
   return 'active';
@@ -115,16 +155,20 @@ export function calculateExactMilestoneDate(startDateInput, months) {
 }
 
 // Universal plan tag/label helper for custom plans and standard plans
-export function getPlanTag(memberOrMem) {
-  if (!memberOrMem) return 'Standard Plan';
-  const dur = Number(memberOrMem.duration_months || memberOrMem.planDuration || memberOrMem.duration || 1);
+export function getPlanLabel(memberOrMem) {
+  if (!memberOrMem) return 'No Plan';
+  const dur = Number(memberOrMem.planDuration || memberOrMem.duration_months || memberOrMem.duration || 1);
   const pType = memberOrMem.planType;
-  const rawName = String(memberOrMem.plan_name_snapshot || memberOrMem.plan_name || memberOrMem.planLabel || '').trim();
+  const rawName = String(memberOrMem.planLabel || memberOrMem.plan_name_snapshot || memberOrMem.plan_name || '').trim();
 
   if (pType === 'custom' || rawName.toUpperCase().includes('CUSTOM')) {
     return `${dur} Month Plan`;
   }
   if (rawName) return rawName;
   return `${dur} Month Plan`;
+}
+
+export function getPlanTag(memberOrMem) {
+  return getPlanLabel(memberOrMem);
 }
 

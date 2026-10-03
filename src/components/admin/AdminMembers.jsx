@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Filter, Phone, MessageCircle, RefreshCw, Eye, Trash2, Loader2 } from 'lucide-react';
 import { GymStore } from '../../lib/storage.js';
 import { cleanPhoneForTel } from '../../lib/phone.js';
-import { formatDate, getDaysRemaining, getMembershipStatus, getPlanTag } from '../../lib/dates';
+import { formatDate, getDaysLeft, getDaysRemaining, getMembershipStatus, getPlanLabel, getPlanTag } from '../../lib/dates';
 import { formatCurrency } from '../../lib/invoice';
 import { calculateStreak } from '../../lib/streak';
 import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
@@ -57,15 +57,16 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
   // Filter & Search
   const filteredMembers = membersList.filter((m) => {
     const mem = GymStore.getCurrentMembershipForUser(m.id);
-    const days = mem ? getDaysRemaining(mem.end_date) : -1;
-    const status = mem ? getMembershipStatus(mem.end_date) : 'none';
+    const target = mem || m;
+    const days = target ? getDaysLeft(target) : -1;
+    const status = target ? getMembershipStatus(target.expiryDate || target.end_date) : 'none';
 
     // Status filter
     if (statusFilter === 'ACTIVE' && status !== 'active') return false;
     if (statusFilter === 'EXPIRING' && status !== 'expiring_soon') return false;
     if (statusFilter === 'EXPIRED' && status !== 'expired') return false;
     if (statusFilter === 'exp3' && !(days >= 0 && days <= 3)) return false;
-    if (statusFilter === 'expired' && days >= 0) return false;
+    if (statusFilter === 'expired' && days > 0) return false;
 
     // Search query
     const q = searchTerm.toLowerCase().trim();
@@ -126,16 +127,16 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
           {filteredMembers.length > 0 ? (
             filteredMembers.map((m) => {
               const mem = GymStore.getCurrentMembershipForUser(m.id);
-              const days = mem ? getDaysRemaining(mem.end_date) : 0;
-              const status = mem ? getMembershipStatus(mem.end_date) : 'none';
-              const isExpired = days < 0;
+              const target = mem || m;
+              const days = target ? getDaysLeft(target) : 0;
+              const isExpired = days <= 0;
 
               const whatsAppUrl = buildRenewalWhatsAppUrl({
                 memberName: m.full_name,
                 memberMobile: m.mobile,
-                planName: getPlanTag(mem),
-                finalAmount: mem?.final_amount || mem?.amount_snapshot || 0,
-                expiryDate: mem?.end_date || ''
+                planName: getPlanLabel(target),
+                finalAmount: target?.final_amount || target?.amount_snapshot || target?.finalAmount || 0,
+                expiryDate: target?.end_date || target?.expiryDate || ''
               });
 
               return (
@@ -197,7 +198,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', paddingTop: '8px', borderTop: '1px solid rgba(59, 130, 246, 0.08)' }}>
                   <div>
                     <span style={{ fontSize: '10px', color: '#8CA0BA', textTransform: 'uppercase', display: 'block' }}>Plan</span>
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#F0F6FC' }}>{getPlanTag(mem)}</span>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#F0F6FC' }}>{getPlanLabel(target)}</span>
                   </div>
                   <div>
                     <span style={{ fontSize: '10px', color: '#8CA0BA', textTransform: 'uppercase', display: 'block' }}>Validity</span>
@@ -354,11 +355,12 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
               <tbody>
                 {filteredMembers.map((m) => {
                   const mem = GymStore.getCurrentMembershipForUser(m.id);
-                  const days = mem ? getDaysRemaining(mem.end_date) : 0;
-                  const status = mem ? getMembershipStatus(mem.end_date) : 'none';
+                  const target = mem || m;
+                  const days = target ? getDaysLeft(target) : 0;
+                  const status = target ? getMembershipStatus(target.expiryDate || target.end_date) : 'none';
                   const attendance = GymStore.getUserAttendance(m.id);
                   const streak = calculateStreak(attendance);
-                  const bal = Number(mem?.balance_amount || 0);
+                  const bal = Number(target?.balance_amount || target?.balanceAmount || 0);
 
                   return (
                     <tr key={m.id}>
@@ -386,12 +388,12 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                         <span className="font-mono text-xs">{m.mobile}</span>
                       </td>
                       <td>
-                        <strong>{getPlanTag(mem)}</strong>
+                        <strong>{getPlanLabel(target)}</strong>
                       </td>
                       <td>
-                        {mem ? (
+                        {target ? (
                           <div>
-                            <strong className="font-mono">{formatCurrency(mem.final_amount || mem.amount_snapshot)}</strong>
+                            <strong className="font-mono">{formatCurrency(target.final_amount || target.amount_snapshot || target.finalAmount || 0)}</strong>
                             {bal > 0 && (
                               <small className="text-orange block font-mono">
                                 Bal: {formatCurrency(bal)}
@@ -401,22 +403,22 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                         ) : '—'}
                       </td>
                       <td>
-                        {mem ? (
-                          <span className={`status-pill pill-${mem.payment_status || 'paid'}`}>
-                            {(mem.payment_status || 'PAID').replace('_', ' ').toUpperCase()}
+                        {target ? (
+                          <span className={`status-pill pill-${target.payment_status || target.paymentStatus || 'paid'}`}>
+                            {(target.payment_status || target.paymentStatus || 'PAID').replace('_', ' ').toUpperCase()}
                           </span>
                         ) : '—'}
                       </td>
                       <td>
-                        {mem ? formatDate(mem.end_date) : '—'}
+                        {target ? formatDate(target.end_date || target.expiryDate) : '—'}
                       </td>
                       <td>
-                        {mem ? (
-                          days < 0 ? (
+                        {target ? (
+                          days <= 0 ? (
                             <span className="text-red font-bold">Expired</span>
                           ) : (
                             <strong className={days <= 7 ? 'text-orange' : 'text-green'}>
-                              {days} days
+                              {days} days left
                             </strong>
                           )
                         ) : '—'}

@@ -103,11 +103,21 @@ export default async function handler(req, res) {
         return updatedMem;
       });
 
-      // Normalize profiles to ensure journey_start_date is populated
+      // Normalize profiles to ensure journey_start_date and membership fields are populated
       const normalizedProfiles = snapToArray(profilesSnap).map(p => {
         const mem = correctedMemberships.find(m => m.user_id === p.id);
         return {
           ...p,
+          name: p.name || p.full_name,
+          phone: p.phone || p.mobile,
+          planType: p.planType || mem?.planType || (mem?.plan_name_snapshot?.toUpperCase().includes('CUSTOM') ? 'custom' : 'standard'),
+          planDuration: p.planDuration || mem?.duration_months || mem?.planDuration || 1,
+          planLabel: p.planLabel || mem?.plan_name_snapshot || mem?.plan_name || 'Standard Plan',
+          startDate: p.startDate || p.start_date || mem?.start_date || p.created_at,
+          expiryDate: p.expiryDate || p.end_date || mem?.end_date || null,
+          start_date: p.start_date || p.startDate || mem?.start_date || p.created_at,
+          end_date: p.end_date || p.expiryDate || mem?.end_date || null,
+          membershipStatus: p.membershipStatus || mem?.status || 'active',
           journey_start_date: p.journey_start_date || mem?.start_date || p.created_at
         };
       });
@@ -217,21 +227,22 @@ export default async function handler(req, res) {
     try {
       const body = await parseBody(req);
       const {
-        fullName, full_name, email, mobile, username, password,
-        planName, plan_name, originalAmount = 0, original_amount, discountAmount = 0, discount_amount,
-        durationMonths = 1, duration_months, startDate, start_date, paymentStatus = 'paid', payment_status,
+        fullName, full_name, name, email, mobile, phone, username, password,
+        planName, plan_name, planLabel, plan_label, planType, plan_type,
+        planDuration, plan_duration, durationMonths = 1, duration_months,
+        originalAmount = 0, original_amount, discountAmount = 0, discount_amount,
+        startDate, start_date, expiryDate, expiry_date,
+        paymentStatus = 'paid', payment_status,
         paidAmount = null, paid_amount, paymentMethod = 'UPI', payment_method,
         reference = '', notes = '', avatarUrl = null, avatar_url = null
       } = body;
 
-      const resolvedName = fullName || full_name;
-      const resolvedPlan = planName || plan_name || 'STANDARD';
-
-      if (!resolvedName || !String(resolvedName).trim()) {
+      const resolvedName = (fullName || full_name || name || '').trim();
+      if (!resolvedName) {
         return sendJson(res, 400, { error: 'Member full name is required.' });
       }
-      const cleanPhone = normalizePhone(mobile);
-      if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 12) {
+      const cleanPhone = normalizePhone(mobile || phone);
+      if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 10) {
         return sendJson(res, 400, { error: 'Valid 10-digit mobile number is required.' });
       }
       const phoneDigits = cleanPhone.replace(/\D/g, '').slice(-10);
@@ -243,17 +254,39 @@ export default async function handler(req, res) {
       }
       const resolvedPassword = String(password).trim();
 
-      // ── Uniqueness check ────────────────────────────────────────────────────
-      const [phoneSnap, userSnap] = await Promise.all([
-        db.collection('profiles').where('mobile', '==', cleanPhone).limit(1).get(),
-        db.collection('profiles').where('username', '==', cleanUser).limit(1).get()
-      ]);
+      // Check if member with this phone already exists (Idempotent creation)
+      const phoneSnap = await db.collection('profiles').where('mobile', '==', cleanPhone).limit(1).get();
+      let userId = null;
+      let existingProfile = null;
 
       if (!phoneSnap.empty) {
-        return sendJson(res, 400, { error: 'A member with this mobile number already exists.' });
+        // Member already exists — make creation idempotent (update profile & create new membership)
+        existingProfile = phoneSnap.docs[0];
+        userId = existingProfile.id;
+        cleanUser = existingProfile.data().username || cleanUser;
+      } else {
+        // New member: ensure unique username
+        const userSnap = await db.collection('profiles').where('username', '==', cleanUser).limit(1).get();
+        if (!userSnap.empty) {
+          cleanUser = `${cleanUser}_${Date.now().toString().slice(-4)}`;
+        }
+        userId = generateUUID();
       }
-      if (!userSnap.empty) {
-        return sendJson(res, 400, { error: 'This username is already taken. Please choose another.' });
+
+      // ── Plan & Duration resolution & validation ─────────────────────────────
+      const duration = Math.max(1, parseInt(planDuration || plan_duration || duration_months || durationMonths, 10) || 1);
+      const rawPlan = planLabel || plan_label || planName || plan_name || 'STANDARD';
+      const isCustomPlan = (String(rawPlan).toUpperCase().includes('CUSTOM') || planType === 'custom' || plan_type === 'custom');
+      const customTag = `${duration} Month Plan`;
+      const finalPlanSnapshot = isCustomPlan ? customTag : rawPlan;
+      const finalPlanType = isCustomPlan ? 'custom' : (planType || plan_type || 'standard');
+      const finalPlanLabel = isCustomPlan ? customTag : (planLabel || plan_label || finalPlanSnapshot);
+
+      if (!finalPlanType) {
+        return sendJson(res, 400, { error: 'Plan type is required.' });
+      }
+      if (!duration) {
+        return sendJson(res, 400, { error: 'Plan duration is required.' });
       }
 
       // ── Financial calculations ──────────────────────────────────────────────
@@ -262,7 +295,6 @@ export default async function handler(req, res) {
       if (disc < 0 || orig < 0) return sendJson(res, 400, { error: 'Amounts cannot be negative.' });
       if (disc > orig) return sendJson(res, 400, { error: 'Discount cannot exceed original plan price.' });
       const computedFinal = Math.max(0, orig - disc);
-      const duration = Math.max(1, Number(duration_months || durationMonths) || 1);
 
       let actualPaid = 0;
       let finalPaymentStatus = payment_status || paymentStatus;
@@ -278,7 +310,7 @@ export default async function handler(req, res) {
       }
       const actualBalance = Math.max(0, computedFinal - actualPaid);
 
-      const rawStart = start_date || startDate || body.start_date || body.startDate;
+      const rawStart = startDate || start_date || body.start_date || body.startDate;
       let start = '';
       if (rawStart) {
         if (typeof rawStart === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawStart)) {
@@ -294,14 +326,20 @@ export default async function handler(req, res) {
         start = new Date().toISOString().slice(0, 10);
       }
 
-      // Exact end_date calculation from selected start_date
-      const startObj = new Date(start);
-      const endObj = new Date(startObj);
-      endObj.setMonth(endObj.getMonth() + parseInt(duration, 10));
-      const end = endObj.toISOString().split('T')[0];
+      // Exact end_date / expiryDate calculation from selected start_date
+      let end = expiryDate || expiry_date;
+      if (!end) {
+        const [y, m, d] = start.split('-').map(Number);
+        const targetMonth = (m - 1) + duration;
+        const targetYear = y + Math.floor(targetMonth / 12);
+        const adjustedMonth = ((targetMonth % 12) + 12) % 12;
+        const daysInTarget = new Date(targetYear, adjustedMonth + 1, 0).getDate();
+        const clampedDay = Math.min(d, daysInTarget);
+        end = `${targetYear}-${String(adjustedMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+      }
+      const daysTotal = Math.round(duration * 30.44);
 
       // ── IDs & invoice number ────────────────────────────────────────────────
-      const userId = generateUUID();
       const membershipId = generateUUID();
       const invoiceId = generateUUID();
       const secureToken = 'inv_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
@@ -309,30 +347,39 @@ export default async function handler(req, res) {
       const passwordHash = hashPassword(resolvedPassword);
 
       // ── Build all rows ──────────────────────────────────────────────────────
+      const existingData = existingProfile ? existingProfile.data() : {};
       const profileRow = {
         id: userId,
-        full_name: String(resolvedName).trim(),
+        full_name: resolvedName,
+        name: resolvedName,
         mobile: cleanPhone,
+        phone: cleanPhone,
         username: cleanUser,
         password_hash: passwordHash,
         role: 'member',
         is_active: true,
-        avatar_url: avatarUrl || avatar_url || null,
-        journey_start_date: start,
-        created_at: new Date().toISOString(),
+        avatar_url: avatarUrl || avatar_url || existingData.avatar_url || null,
+        planType: finalPlanType,
+        planDuration: duration,
+        planLabel: finalPlanLabel,
+        startDate: start,
+        expiryDate: end,
+        start_date: start,
+        end_date: end,
+        daysTotal: daysTotal,
+        membershipStatus: 'active',
+        journey_start_date: existingData.journey_start_date || start,
+        created_at: existingData.created_at || new Date().toISOString(),
         updated_at: new Date().toISOString()
       };
-
-      const isCustomPlan = (resolvedPlan.toUpperCase().includes('CUSTOM') || body.planType === 'custom');
-      const customTag = `${duration} Month Plan`;
-      const finalPlanSnapshot = isCustomPlan ? customTag : resolvedPlan;
 
       const membershipRow = {
         id: membershipId,
         user_id: userId,
         plan_name_snapshot: finalPlanSnapshot,
         plan_name: finalPlanSnapshot,
-        planType: isCustomPlan ? 'custom' : 'standard',
+        planLabel: finalPlanLabel,
+        planType: finalPlanType,
         planDuration: duration,
         original_amount: orig,
         discount_amount: disc,
@@ -343,7 +390,11 @@ export default async function handler(req, res) {
         duration_months: duration,
         start_date: start,
         end_date: end,
+        startDate: start,
+        expiryDate: end,
+        daysTotal: daysTotal,
         status: 'active',
+        membershipStatus: 'active',
         payment_status: finalPaymentStatus,
         notes: String(notes || '').trim(),
         created_at: new Date().toISOString()
@@ -401,7 +452,7 @@ export default async function handler(req, res) {
 
       // ── Atomic batch write ──────────────────────────────────────────────────
       const batch = db.batch();
-      batch.set(db.collection('profiles').doc(userId), profileRow);
+      batch.set(db.collection('profiles').doc(userId), profileRow, { merge: true });
       batch.set(db.collection('memberships').doc(membershipId), membershipRow);
       batch.set(db.collection('invoices').doc(invoiceId), invoiceRow);
       if (paymentRow) batch.set(db.collection('payments').doc(paymentRow.id), paymentRow);
@@ -410,9 +461,23 @@ export default async function handler(req, res) {
 
       // Return sanitised profile (no password_hash)
       const sanitizedProfile = {
-        id: profileRow.id, full_name: profileRow.full_name, mobile: profileRow.mobile,
-        username: profileRow.username, role: profileRow.role, is_active: profileRow.is_active,
-        avatar_url: profileRow.avatar_url, journey_start_date: profileRow.journey_start_date,
+        id: profileRow.id,
+        full_name: profileRow.full_name,
+        name: profileRow.full_name,
+        mobile: profileRow.mobile,
+        phone: profileRow.mobile,
+        username: profileRow.username,
+        role: profileRow.role,
+        is_active: profileRow.is_active,
+        avatar_url: profileRow.avatar_url,
+        planType: profileRow.planType,
+        planDuration: profileRow.planDuration,
+        planLabel: profileRow.planLabel,
+        startDate: profileRow.startDate,
+        expiryDate: profileRow.expiryDate,
+        daysTotal: profileRow.daysTotal,
+        membershipStatus: profileRow.membershipStatus,
+        journey_start_date: profileRow.journey_start_date,
         created_at: profileRow.created_at
       };
 

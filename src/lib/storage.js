@@ -1015,9 +1015,33 @@ export const GymStore = {
 
   getCurrentMembershipForUser(userId) {
     const mems = this.getUserMemberships(userId);
-    if (!mems.length) return null;
-    const activeOne = mems.find(m => m.status === 'active' || m.status === 'paused' || m.membershipStatus === 'paused');
-    return activeOne || mems[0];
+    if (mems.length) {
+      const activeOne = mems.find(m => m.status === 'active' || m.status === 'paused' || m.membershipStatus === 'paused');
+      return activeOne || mems[0];
+    }
+    // Fallback: Synthesize membership from member profile if available
+    const profile = getLocalData().profiles.find(p => p.id === userId);
+    if (profile && (profile.expiryDate || profile.end_date)) {
+      const dur = Number(profile.planDuration || profile.duration_months || 1);
+      const pLabel = profile.planLabel || profile.plan_name || `${dur} Month Plan`;
+      return {
+        id: `mem-${profile.id}`,
+        user_id: profile.id,
+        plan_name: pLabel,
+        plan_name_snapshot: pLabel,
+        planLabel: pLabel,
+        planType: profile.planType || 'standard',
+        planDuration: dur,
+        duration_months: dur,
+        start_date: profile.startDate || profile.start_date || toISODateString(new Date()),
+        end_date: profile.expiryDate || profile.end_date,
+        startDate: profile.startDate || profile.start_date || toISODateString(new Date()),
+        expiryDate: profile.expiryDate || profile.end_date,
+        status: profile.membershipStatus || 'active',
+        membershipStatus: profile.membershipStatus || 'active'
+      };
+    }
+    return null;
   },
 
   getUserInvoices(userId) {
@@ -1137,39 +1161,66 @@ export const GymStore = {
   addMember({
     fullName,
     full_name,
+    name,
     email = '',
     mobile,
+    phone,
     username,
     password,
     planName,
+    planLabel,
+    planType,
+    planDuration,
     originalAmount,
     discountAmount = 0,
     durationMonths,
     startDate,
+    expiryDate,
     paymentStatus = 'paid',
     paidAmount = null,
     paymentMethod = 'UPI',
     reference = '',
     notes = '',
     avatarUrl = null,
-    avatar_url = null
+    avatar_url = null,
+    pausedOn = null,
+    pauseDurationDays = null,
+    autoResumeDate = null,
+    originalExpiryDate = null
   }) {
     const data = getLocalData();
-    const resolvedFullName = (fullName || full_name || '').trim();
+    const resolvedFullName = (fullName || full_name || name || '').trim();
     if (!resolvedFullName) {
       throw new Error('Full name is required.');
     }
 
     // Validations
-    const cleanPhone = normalizePhone(mobile);
+    const cleanPhone = normalizePhone(mobile || phone);
     if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 10) {
       throw new Error('Valid 10-digit mobile number is required.');
     }
     const phoneDigits = cleanPhone.replace(/\D/g, '').slice(-10);
     const cleanUser = normalizeUsername(username) || `m${phoneDigits}`;
 
-    if (data.profiles.some(p => p.mobile === cleanPhone)) {
-      throw new Error('A member with this mobile number already exists.');
+    const duration = Math.max(1, parseInt(planDuration || durationMonths, 10) || 1);
+    const isCustom = (planType === 'custom') || (planName && String(planName).toUpperCase().includes('CUSTOM'));
+    const resolvedPlanType = isCustom ? 'custom' : (planType || 'standard');
+    const resolvedPlanLabel = planLabel || (isCustom ? `${duration} Month Plan` : (planName || `${duration} Month Plan`));
+
+    if (!resolvedPlanType) {
+      throw new Error('Plan type is required.');
+    }
+    if (!duration) {
+      throw new Error('Plan duration is required.');
+    }
+
+    // Idempotent retry logic: if member already exists, update instead of throwing
+    let userId = null;
+    let existingIndex = data.profiles.findIndex(p => p.mobile === cleanPhone);
+    if (existingIndex >= 0) {
+      userId = data.profiles[existingIndex].id;
+    } else {
+      userId = generateUUID();
     }
 
     const orig = Number(originalAmount) || 0;
@@ -1178,7 +1229,7 @@ export const GymStore = {
     if (orig < 0) throw new Error('Original amount cannot be negative.');
     if (disc > orig) throw new Error('Discount cannot exceed the original plan price.');
 
-    const computedFinal = orig - disc;
+    const computedFinal = Math.max(0, orig - disc);
 
     let actualPaid = 0;
     if (paymentStatus === 'paid') {
@@ -1195,7 +1246,7 @@ export const GymStore = {
     const actualBalance = computedFinal - actualPaid;
 
     let finalPaymentStatus = 'paid';
-    if (actualBalance <= 0) {
+    if (actualBalance <= 0 && computedFinal > 0) {
       finalPaymentStatus = 'paid';
     } else if (actualPaid > 0) {
       finalPaymentStatus = 'partially_paid';
@@ -1203,36 +1254,60 @@ export const GymStore = {
       finalPaymentStatus = 'pending';
     }
 
-    const userId = generateUUID();
+    // Exact dates calculation
+    const rawStart = startDate || new Date();
+    const start = parseLocalDate(rawStart);
+    const end = new Date(start);
+    end.setMonth(end.getMonth() + parseInt(duration, 10));
+    const startIso = toISODateString(start);
+    const endIso = toISODateString(end);
+    const daysTotal = Math.round(duration * 30.44);
+
     const finalAvatar = avatarUrl || avatar_url || null;
     const newProfile = {
       id: userId,
       full_name: resolvedFullName,
+      name: resolvedFullName,
       mobile: cleanPhone,
+      phone: cleanPhone,
       username: cleanUser,
       password: password || '',
       role: 'member',
       is_active: true,
       avatar_url: finalAvatar,
-      created_at: new Date().toISOString()
+      planType: resolvedPlanType,
+      planDuration: duration,
+      planLabel: resolvedPlanLabel,
+      startDate: startIso,
+      expiryDate: endIso,
+      start_date: startIso,
+      end_date: endIso,
+      daysTotal: daysTotal,
+      membershipStatus: 'active',
+      pausedOn: null,
+      pauseDurationDays: null,
+      autoResumeDate: null,
+      originalExpiryDate: null,
+      journey_start_date: startIso,
+      created_at: existingIndex >= 0 ? data.profiles[existingIndex].created_at : new Date().toISOString(),
+      updated_at: new Date().toISOString()
     };
-    data.profiles.push(newProfile);
+
+    if (existingIndex >= 0) {
+      data.profiles[existingIndex] = { ...data.profiles[existingIndex], ...newProfile };
+    } else {
+      data.profiles.push(newProfile);
+    }
 
     // Membership creation
-    const duration = Number(durationMonths) || 1;
-    const isCustom = (planType === 'custom') || (planName && planName.toUpperCase().includes('CUSTOM'));
-    const resolvedPlanName = isCustom ? `${duration} Month Plan` : planName;
-    const rawStart = startDate;
-    const start = rawStart ? parseLocalDate(rawStart) : new Date();
-    const end = addMonths(start, duration);
     const membershipId = generateUUID();
-
     const membership = {
       id: membershipId,
       user_id: userId,
-      plan_name_snapshot: resolvedPlanName,
-      plan_name: resolvedPlanName,
-      planType: isCustom ? 'custom' : 'standard',
+      plan_name_snapshot: resolvedPlanLabel,
+      plan_name: resolvedPlanLabel,
+      planLabel: resolvedPlanLabel,
+      planType: resolvedPlanType,
       planDuration: duration,
       original_amount: orig,
       discount_amount: disc,
@@ -1240,11 +1315,19 @@ export const GymStore = {
       paid_amount: actualPaid,
       balance_amount: actualBalance,
       duration_months: duration,
-      start_date: toISODateString(start),
-      end_date: toISODateString(end),
+      start_date: startIso,
+      end_date: endIso,
+      startDate: startIso,
+      expiryDate: endIso,
+      daysTotal: daysTotal,
       payment_status: finalPaymentStatus,
       status: 'active',
-      notes: notes.trim(),
+      membershipStatus: 'active',
+      notes: (notes || '').trim(),
+      pausedOn: null,
+      pauseDurationDays: null,
+      autoResumeDate: null,
+      originalExpiryDate: null,
       created_at: new Date().toISOString()
     };
     data.memberships.push(membership);
@@ -1260,7 +1343,7 @@ export const GymStore = {
       invoice_number: invoiceNumber,
       membership_id: membershipId,
       user_id: userId,
-      plan_name_snapshot: resolvedPlanName,
+      plan_name_snapshot: resolvedPlanLabel,
       original_amount: orig,
       discount_amount: disc,
       final_amount: computedFinal,
@@ -1268,12 +1351,12 @@ export const GymStore = {
       paid_amount: actualPaid,
       balance_amount: actualBalance,
       duration_months: duration,
-      start_date_snapshot: toISODateString(start),
-      end_date_snapshot: toISODateString(end),
+      start_date_snapshot: startIso,
+      end_date_snapshot: endIso,
       payment_status: finalPaymentStatus,
       payment_method: paymentMethod,
       generated_at: new Date().toISOString(),
-      notes: notes.trim()
+      notes: (notes || '').trim()
     };
     data.invoices.push(invoice);
 
@@ -1288,7 +1371,7 @@ export const GymStore = {
         paid_at: new Date().toISOString(),
         payment_method: paymentMethod,
         reference: reference || '',
-        notes: notes.trim(),
+        notes: (notes || '').trim(),
         created_at: new Date().toISOString()
       });
     }
@@ -1299,7 +1382,7 @@ export const GymStore = {
       user_id: userId,
       type: 'welcome',
       title: `Welcome to ${GYM_NAME}!`,
-      message: `Your ${planName} membership has been activated. Start building your athletic streak today!`,
+      message: `Your ${resolvedPlanLabel} membership has been activated. Start building your athletic streak today!`,
       created_at: new Date().toISOString(),
       read: false
     });
@@ -1323,16 +1406,25 @@ export const GymStore = {
         headers: { 'Content-Type': 'application/json' },
         signal: abortCtrl ? abortCtrl.signal : undefined,
         body: JSON.stringify({
-          fullName,
+          fullName: resolvedFullName,
+          name: resolvedFullName,
           email,
           mobile: cleanPhone,
+          phone: cleanPhone,
           username: cleanUser,
           password: password || '',
-          planName,
+          planName: resolvedPlanLabel,
+          planLabel: resolvedPlanLabel,
+          planType: resolvedPlanType,
+          planDuration: duration,
+          durationMonths: duration,
           originalAmount: orig,
           discountAmount: disc,
-          durationMonths: duration,
-          startDate: toISODateString(start),
+          startDate: startIso,
+          expiryDate: endIso,
+          start_date: startIso,
+          end_date: endIso,
+          daysTotal: daysTotal,
           paymentStatus: finalPaymentStatus,
           paidAmount: actualPaid,
           paymentMethod,
@@ -1350,7 +1442,9 @@ export const GymStore = {
           }
           // Rollback local optimistic insert on server rejection
           const curData = getLocalData();
-          curData.profiles = curData.profiles.filter(p => p.id !== newProfile.id);
+          if (existingIndex < 0) {
+            curData.profiles = curData.profiles.filter(p => p.id !== newProfile.id);
+          }
           curData.memberships = curData.memberships.filter(m => m.id !== membership.id);
           curData.invoices = curData.invoices.filter(i => i.id !== invoice.id);
           saveLocalData(curData);
