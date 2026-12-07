@@ -12,7 +12,7 @@ import {
   Sparkles,
   ArrowUpRight
 } from 'lucide-react';
-import { GymStore } from '../../lib/storage.js';
+import { GymStore, apiFetch } from '../../lib/storage.js';
 
 export default function AdminHomepageContent() {
   const [sections, setSections] = useState(() => GymStore.getAllHomepageSections());
@@ -46,7 +46,7 @@ export default function AdminHomepageContent() {
     return unsubscribe;
   }, []);
 
-  // Upload image to Supabase storage
+  // Upload image to image storage
   const handleUploadImage = async (file, isEditing) => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
@@ -60,7 +60,7 @@ export default function AdminHomepageContent() {
       reader.onload = async () => {
         const base64 = reader.result;
         try {
-          const res = await fetch('/api/admin/upload', {
+          const res = await apiFetch('/api/admin/upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -189,7 +189,7 @@ export default function AdminHomepageContent() {
           <span className="eyebrow">HOMEPAGE ARCHITECTURE</span>
           <h1 className="admin-page-title">Dynamic Homepage Sections</h1>
           <p className="admin-page-sub">
-            Create, reorder, and publish custom promotional sections on the public homepage. Content persists in Supabase.
+            Create, reorder, and publish custom promotional sections on the public homepage.
           </p>
         </div>
         <button className="btn-primary" onClick={() => setShowAddModal(true)}>

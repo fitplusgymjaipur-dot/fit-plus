@@ -4469,7 +4469,7 @@ input, select, textarea {
 
   .admin-metrics-desktop-grid {
     display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
     gap: 10px !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -4529,7 +4529,7 @@ input, select, textarea {
 
   .admin-metrics-desktop-grid {
     display: grid !important;
-    grid-template-columns: repeat(4, 1fr) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 14px !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -4684,3 +4684,111 @@ input, select, textarea {
 }
 
 
+
+
+/* ── Owner console: mobile-safe layout guards ───────────────────────────── */
+.admin-metrics-desktop-grid > * {
+  min-width: 0;
+  overflow: hidden;
+}
+.admin-metrics-desktop-grid > * > div {
+  min-width: 0;
+}
+.admin-metrics-desktop-grid > * > div > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-dashboard-container > section {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.dash-member-card {
+  width: min(300px, calc(100vw - 64px));
+  box-sizing: border-box;
+}
+@media (max-width: 767px) {
+  .admin-main-viewport img,
+  .admin-main-viewport table {
+    max-width: 100%;
+  }
+  .admin-main-viewport .admin-page-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .admin-main-viewport .filter-pill-group {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  .admin-main-viewport .filter-pill-group::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-main-viewport .filter-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .admin-main-viewport .search-input-wrap,
+  .admin-main-viewport .admin-controls-bar {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .modal-overlay .modal-card {
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+}
+
+.search-input-wrap input {
+  width: 100%;
+  height: 42px;
+  background: #0E1424;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 14px;
+  padding-right: 12px;
+  box-sizing: border-box;
+  outline: none;
+}
+.search-input-wrap input:focus {
+  border-color: rgba(59, 130, 246, 0.55);
+}
+
+/* Default field styling for forms inside the owner console & modals */
+.form-group input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  min-height: 42px;
+  background: #0E1424;
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 14px;
+  padding: 9px 12px;
+  box-sizing: border-box;
+  outline: none;
+  font-family: inherit;
+}
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  border-color: rgba(59, 130, 246, 0.6);
+}
+.form-group input::placeholder,
+.form-group textarea::placeholder {
+  color: #5B6E8A;
+}
+.form-group input[type="date"] {
+  color-scheme: dark;
+}

@@ -8,6 +8,7 @@ import { calculateStreak } from '../../lib/streak';
 import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
 import AdminMessageModal from './AdminMessageModal';
 import Avatar from '../common/Avatar.jsx';
+import { STATUS_TAGS } from '../../lib/statusTags.js';
 
 export default function AdminMembers({ onSelectMember, onRenewMember, initialFilter = 'ALL' }) {
   const [membersList, setMembersList] = useState(() => GymStore.getMembers());
@@ -54,29 +55,21 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
     }
   }, [initialFilter]);
 
-  // Filter & Search
+  // Filter & Search (same status rules as the dashboard cards)
   const filteredMembers = membersList.filter((m) => {
-    const mem = GymStore.getCurrentMembershipForUser(m.id);
-    const target = mem || m;
-    const days = target ? getDaysLeft(target) : -1;
-    const status = target ? getMembershipStatus(target.expiryDate || target.end_date) : 'none';
-
-    // Status filter
-    if (statusFilter === 'ACTIVE' && status !== 'active') return false;
-    if (statusFilter === 'EXPIRING' && status !== 'expiring_soon') return false;
-    if (statusFilter === 'EXPIRED' && status !== 'expired') return false;
-    if (statusFilter === 'exp3' && !(days >= 0 && days <= 3)) return false;
-    if (statusFilter === 'expired' && days > 0) return false;
+    if (!GymStore.memberMatchesFilter(m.id, statusFilter)) return false;
 
     // Search query
     const q = searchTerm.toLowerCase().trim();
     if (!q) return true;
     return (
-      m.full_name.toLowerCase().includes(q) ||
-      m.mobile.includes(q) ||
-      m.username.toLowerCase().includes(q)
+      String(m.full_name || '').toLowerCase().includes(q) ||
+      String(m.mobile || '').includes(q) ||
+      String(m.username || '').toLowerCase().includes(q)
     );
   });
+
+  const filterCount = (id) => membersList.filter((m) => GymStore.memberMatchesFilter(m.id, id)).length;
 
   return (
     <div className="admin-content-section">
@@ -104,11 +97,11 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
 
         <div className="filter-pill-group">
           {[
-            { id: 'ALL', label: 'All' },
-            { id: 'ACTIVE', label: 'Active' },
-            { id: 'EXPIRING', label: 'Expiring' },
-            { id: 'EXPIRED', label: 'Expired' },
-            ...(statusFilter === 'exp3' ? [{ id: 'exp3', label: 'Expiring in 3 Days (Urgent)' }] : []),
+            { id: 'ALL', label: `All (${membersList.length})` },
+            { id: 'ACTIVE', label: `Active (${filterCount('ACTIVE')})` },
+            { id: 'EXPIRING', label: `Expiring (${filterCount('EXPIRING')})` },
+            { id: 'EXPIRED', label: `Expired (${filterCount('EXPIRED')})` },
+            ...(statusFilter === 'exp3' ? [{ id: 'exp3', label: `Expiring in 3 Days (${filterCount('exp3')})` }] : []),
           ].map((st) => (
             <button
               key={st.id}
@@ -126,18 +119,11 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {filteredMembers.length > 0 ? (
             filteredMembers.map((m) => {
-              const mem = GymStore.getCurrentMembershipForUser(m.id);
+              const { mem, days, status } = GymStore.getMemberStatus(m.id);
               const target = mem || m;
-              const days = target ? getDaysLeft(target) : 0;
-              const isExpired = days <= 0;
-
-              const whatsAppUrl = buildRenewalWhatsAppUrl({
-                memberName: m.full_name,
-                memberMobile: m.mobile,
-                planName: getPlanLabel(target),
-                finalAmount: target?.final_amount || target?.amount_snapshot || target?.finalAmount || 0,
-                expiryDate: target?.end_date || target?.expiryDate || ''
-              });
+              const isExpired = status === 'expired';
+              const tag = STATUS_TAGS[status] || STATUS_TAGS.none;
+              const reminder = GymStore.getReminderInfo(m);
 
               return (
                 <article
@@ -186,12 +172,12 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                         fontWeight: 700,
                         textTransform: 'uppercase',
                         flexShrink: 0,
-                        backgroundColor: isExpired ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                        color: isExpired ? '#EF4444' : '#60A5FA',
-                        border: isExpired ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(59, 130, 246, 0.3)',
+                        backgroundColor: tag.bg,
+                        color: tag.color,
+                        border: `1px solid ${tag.border}`,
                       }}
                     >
-                      {isExpired ? 'Expired' : 'Active'}
+                      {tag.label}
                     </span>
                   </div>
 
@@ -202,11 +188,17 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                   </div>
                   <div>
                     <span style={{ fontSize: '10px', color: '#8CA0BA', textTransform: 'uppercase', display: 'block' }}>Validity</span>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: isExpired ? '#EF4444' : '#10B981' }}>
-                      {isExpired ? 'Expired' : `${days} days left`}
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: tag.color }}>
+                      {!mem ? '—' : isExpired ? `Expired · ${formatDate(mem.end_date)}` : status === 'paused' ? 'Paused' : `${days} day${days === 1 ? '' : 's'} left`}
                     </span>
                   </div>
                 </div>
+
+                {reminder.messaged && (
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#34D399' }}>
+                    ✓ Messaged on {formatDate(reminder.at)}
+                  </div>
+                )}
 
                 <div className="member-row" style={{ paddingTop: '6px' }}>
                   <div className="member-actions" style={{ width: '100%', justifyContent: 'space-between', gap: '6px' }}>
@@ -283,7 +275,7 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                       }}
                     >
                       <MessageCircle size={13} />
-                      <span>Msg</span>
+                      <span>{reminder.messaged ? 'Again' : 'Msg'}</span>
                     </button>
 
                     {/* Renew Button */}
@@ -354,10 +346,9 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
               </thead>
               <tbody>
                 {filteredMembers.map((m) => {
-                  const mem = GymStore.getCurrentMembershipForUser(m.id);
+                  const { mem, days, status } = GymStore.getMemberStatus(m.id);
                   const target = mem || m;
-                  const days = target ? getDaysLeft(target) : 0;
-                  const status = target ? getMembershipStatus(target.expiryDate || target.end_date) : 'none';
+                  const reminder = GymStore.getReminderInfo(m);
                   const attendance = GymStore.getUserAttendance(m.id);
                   const streak = calculateStreak(attendance);
                   const bal = Number(target?.balance_amount || target?.balanceAmount || 0);
@@ -414,14 +405,19 @@ export default function AdminMembers({ onSelectMember, onRenewMember, initialFil
                       </td>
                       <td>
                         {target ? (
-                          days <= 0 ? (
+                          status === 'expired' ? (
                             <span className="text-red font-bold">Expired</span>
+                          ) : status === 'paused' ? (
+                            <strong style={{ color: '#C084FC' }}>Paused</strong>
                           ) : (
-                            <strong className={days <= 7 ? 'text-orange' : 'text-green'}>
+                            <strong className={status === 'expiring_soon' ? 'text-orange' : 'text-green'}>
                               {days} days left
                             </strong>
                           )
                         ) : '—'}
+                        {reminder.messaged && (
+                          <small className="block" style={{ color: '#34D399' }}>✓ Messaged {formatDate(reminder.at)}</small>
+                        )}
                       </td>
                       <td>
                         <span className="font-bold text-orange">🔥 {streak.currentStreak}</span>

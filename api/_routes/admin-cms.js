@@ -1,4 +1,4 @@
-import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/firestore.js';
 import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export const config = {

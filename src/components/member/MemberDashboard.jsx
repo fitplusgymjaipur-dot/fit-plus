@@ -7,7 +7,6 @@ import { getMembershipStatus, getDaysRemaining, formatDate } from '../../lib/dat
 import { formatCurrency } from '../../lib/invoice.js';
 import { generate18MonthJourney } from '../../lib/journey.js';
 import { buildMemberRenewalRequestWhatsAppUrl, buildGeneralWhatsAppUrl, getOwnerTelUrl } from '../../lib/whatsapp.js';
-import { supabase } from '../../lib/supabase.js';
 
 const isBrowser = typeof window !== 'undefined';
 
@@ -154,7 +153,7 @@ export default function MemberDashboard({ navigate }) {
     // First load what's currently in memory
     loadMemberData();
 
-    // Fetch fresh member data from backend Supabase
+    // Fetch fresh member data from the backend
     GymStore.fetchMemberData(curSession.userId).then((serverData) => {
       if (!serverData && !GymStore.findProfileById(curSession.userId)) {
         AuthService.logoutMember();

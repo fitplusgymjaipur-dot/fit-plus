@@ -1,5 +1,5 @@
-import { db, isFirebaseAdminConfigured, docToObj, snapToArray, generateInvoiceNumber } from '../_lib/supabaseAdmin.js';
-import { hashPassword } from '../_lib/security.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray, generateInvoiceNumber } from '../_lib/firestore.js';
+import { hashPassword, stripSecrets } from '../_lib/security.js';
 import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 function normalizePhone(raw) {
@@ -93,7 +93,9 @@ export default async function handler(req, res) {
           paid_amount: mem.paid_amount !== undefined ? Number(mem.paid_amount) : (mem.payment_status === 'paid' ? finalAmt : 0),
           balance_amount: mem.balance_amount !== undefined ? Number(mem.balance_amount) : 0
         };
-        if (mem.start_date && mem.duration_months) {
+        // Never "correct" a membership whose expiry was extended by a pause
+        const wasPaused = Boolean(mem.originalExpiryDate || mem.pausedOn || mem.pauseDurationDays || mem.status === 'paused' || mem.membershipStatus === 'paused');
+        if (!wasPaused && mem.start_date && mem.duration_months) {
           const expectedEnd = addMonthsToDate(mem.start_date, mem.duration_months);
           if (mem.end_date !== expectedEnd) {
             db.collection('memberships').doc(mem.id).update({ end_date: expectedEnd }).catch(() => {});
@@ -104,7 +106,7 @@ export default async function handler(req, res) {
       });
 
       // Normalize profiles to ensure journey_start_date and membership fields are populated
-      const normalizedProfiles = snapToArray(profilesSnap).map(p => {
+      const normalizedProfiles = snapToArray(profilesSnap).map(stripSecrets).map(p => {
         const mem = correctedMemberships.find(m => m.user_id === p.id);
         return {
           ...p,
@@ -513,6 +515,19 @@ export default async function handler(req, res) {
 
       if (!memberId) return sendJson(res, 400, { error: 'Member ID is required.' });
 
+      // Renewal/expiry reminder tracking ("Messaged" badge)
+      if (body.action === 'mark_messaged') {
+        const now = new Date().toISOString();
+        const reminder = {
+          last_reminder_at: now,
+          last_reminder_end_date: String(body.endDate || '').slice(0, 10) || null,
+          last_reminder_type: String(body.type || 'renewal').slice(0, 40),
+          updated_at: now
+        };
+        await db.collection('profiles').doc(memberId).set(reminder, { merge: true });
+        return sendJson(res, 200, { success: true, reminder });
+      }
+
       const updates = { updated_at: new Date().toISOString() };
       if (avatar_url !== undefined || avatarUrl !== undefined) {
         updates.avatar_url = avatar_url !== undefined ? avatar_url : avatarUrl;
@@ -523,10 +538,7 @@ export default async function handler(req, res) {
       await db.collection('profiles').doc(memberId).update(updates);
 
       const updatedSnap = await db.collection('profiles').doc(memberId).get();
-      const updated = docToObj(updatedSnap);
-      // Remove password_hash from response
-      if (updated) delete updated.password_hash;
-
+      const updated = stripSecrets(docToObj(updatedSnap));
       return sendJson(res, 200, { success: true, profile: updated });
     } catch (err) {
       console.error('Member PATCH error:', err);

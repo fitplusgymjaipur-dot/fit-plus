@@ -72,10 +72,23 @@ export function buildWelcomeWhatsAppUrl({
   finalAmount,
   paidAmount,
   balanceAmount = 0,
-  invoiceIdOrToken
+  invoiceIdOrToken,
+  username,
+  password
 }) {
   const cleanPhone = cleanPhoneForWhatsApp(memberMobile);
   const invoiceUrl = getInvoiceWebUrl(invoiceIdOrToken);
+  const loginUrl = (typeof window !== 'undefined' && window.location?.origin)
+    ? `${window.location.origin}/login`
+    : (GYM_DOMAIN ? `https://${GYM_DOMAIN}/login` : '');
+  const loginBlock = username
+    ? `
+
+Member Portal Login:
+Username: ${username}${password ? `
+Password: ${password}` : ''}${loginUrl ? `
+Login here: ${loginUrl}` : ''}`
+    : '';
 
   const origFormatted = formatCurrency(originalAmount || finalAmount);
   const discFormatted = formatCurrency(discountAmount || 0);
@@ -114,7 +127,7 @@ Balance:
 ${balFormatted}
 
 Please find your invoice here:
-${invoiceUrl}
+${invoiceUrl}${loginBlock}
 
 Thank you,
 ${GYM_NAME_FULL}`;
@@ -184,17 +197,22 @@ export function buildRenewalWhatsAppUrl({
   planName,
   finalAmount,
   expiryDate,
-  invoiceIdOrToken
+  invoiceIdOrToken,
+  isExpired = false
 }) {
   const cleanPhone = cleanPhoneForWhatsApp(memberMobile);
   const invoiceUrl = invoiceIdOrToken ? getInvoiceWebUrl(invoiceIdOrToken) : null;
 
+  const statusLine = isExpired
+    ? `Your ${GYM_NAME} membership expired on ${formatDate(expiryDate)}.`
+    : `Your ${GYM_NAME} membership is expiring on ${formatDate(expiryDate)}.`;
+
   let text = `Hi ${memberName},
 
-Your ${GYM_NAME} membership is expiring on ${formatDate(expiryDate)}.
+${statusLine}
 
-Plan: ${planName}
-Amount: ${formatCurrency(finalAmount)}
+Renewal Plan: ${planName}
+Renewal Amount: ${formatCurrency(finalAmount)}
 
 Renew your membership to continue your fitness journey uninterrupted.`;
 

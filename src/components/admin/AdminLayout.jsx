@@ -81,6 +81,11 @@ export default function AdminLayout({ navigate }) {
     if (filter) setMemberFilter(filter);
   };
 
+  // Load the full gym database (owner token required)
+  useEffect(() => {
+    GymStore.init();
+  }, []);
+
   useEffect(() => {
     const unsubscribe = GymStore.subscribe(() => {
       triggerRefresh();

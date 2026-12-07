@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, CheckCircle, Phone, MessageCircle, UserPlus, ArrowRight, Loader2, Eye, Camera, Image, Trash2, User } from 'lucide-react';
-import { GymStore } from '../../lib/storage.js';
+import { GymStore, apiFetch } from '../../lib/storage.js';
 import { toISODateString } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { buildWelcomeWhatsAppUrl } from '../../lib/whatsapp.js';
@@ -220,13 +220,13 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
         throw new Error('Membership start date is required.');
       }
 
-      // 1. If photo was selected, upload it to Supabase Storage with 4s safety timeout
+      // 1. If photo was selected, upload it to image storage with 4s safety timeout
       let uploadedAvatarUrl = null;
       if (avatarDataUrl) {
         try {
           const uploadAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
           const upTimer = uploadAbort ? setTimeout(() => uploadAbort.abort(), 4000) : null;
-          const uploadRes = await fetch('/api/admin/cms?type=upload', {
+          const uploadRes = await apiFetch('/api/admin/cms?type=upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: uploadAbort ? uploadAbort.signal : undefined,
@@ -733,7 +733,9 @@ export default function AddMemberModal({ initialData = null, onSuccess, onSelect
                       finalAmount: membership.final_amount,
                       paidAmount: membership.paid_amount,
                       balanceAmount: membership.balance_amount,
-                      invoiceIdOrToken: invoice.secure_token || invoice.id
+                      invoiceIdOrToken: invoice.secure_token || invoice.id,
+                      username: memberProfile.username,
+                      password: password.trim()
                     })}
                     target="_blank"
                     rel="noopener noreferrer"

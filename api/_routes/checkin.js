@@ -1,4 +1,4 @@
-import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/firestore.js';
 import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
@@ -8,8 +8,8 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     try {
-      const urlObj = new URL(req.url, 'http://localhost');
-      const userId = req.query?.userId || urlObj.searchParams.get('userId');
+      // Always the logged-in member — never trust a userId from the URL
+      const userId = req.session?.userId;
       if (!userId) {
         return sendJson(res, 400, { error: 'User ID is required.' });
       }
@@ -37,7 +37,9 @@ export default async function handler(req, res) {
 
   try {
     const body = await parseBody(req);
-    const { userId, confirmedUsername, code } = body;
+    const { confirmedUsername, code } = body;
+    // Always the logged-in member — never trust a userId from the request body
+    const userId = req.session?.userId;
 
     if (!userId || !confirmedUsername) {
       return sendJson(res, 400, { error: 'User ID and username confirmation are required.' });
@@ -128,7 +130,7 @@ export default async function handler(req, res) {
     }
     const member = docToObj(profileSnap);
 
-    if (member.username.toLowerCase() !== String(confirmedUsername).trim().toLowerCase()) {
+    if (String(member.username || '').toLowerCase() !== String(confirmedUsername).trim().toLowerCase()) {
       return sendJson(res, 400, { error: 'Username confirmation did not match your account.' });
     }
 

@@ -1,4 +1,4 @@
-import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/firestore.js';
 import { parseBody, sendJson } from '../_lib/helpers.js';
 
 // Default settings document that will be created if gym_settings/main doesn't exist
@@ -71,14 +71,21 @@ export default async function handler(req, res) {
     try {
       let snap = await settingsRef.get();
 
-      // Auto-create default document if it doesn't exist yet
-      if (!snap.exists) {
+      // Auto-create default document if it doesn't exist yet (owner only)
+      if (!snap.exists && req.session?.role === 'admin') {
         await settingsRef.set(DEFAULT_SETTINGS);
         snap = await settingsRef.get();
       }
+      if (!snap.exists) {
+        const fallback = formatSettingsRow({ ...DEFAULT_SETTINGS });
+        delete fallback.dailyAttendanceCode;
+        return sendJson(res, 200, { success: true, settings: fallback });
+      }
 
-      const data = docToObj(snap);
-      return sendJson(res, 200, { success: true, settings: formatSettingsRow(data) });
+      const settings = formatSettingsRow(docToObj(snap));
+      // Today's attendance code is only visible to the owner
+      if (req.session?.role !== 'admin') delete settings.dailyAttendanceCode;
+      return sendJson(res, 200, { success: true, settings });
     } catch (err) {
       console.error('Settings fetch exception:', err);
       return sendJson(res, 500, { error: 'Failed to fetch settings.' });

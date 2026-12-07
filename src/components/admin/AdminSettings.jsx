@@ -86,7 +86,7 @@ export default function AdminSettings() {
   useEffect(() => {
     isMountedRef.current = true;
 
-    // Load initial settings once on mount from Supabase
+    // Load initial settings once on mount from the backend
     GymStore.fetchSettings()
       .then((s) => {
         if (!isMountedRef.current) return;

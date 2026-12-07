@@ -137,7 +137,7 @@ export default function AdminPlans() {
             className="action-btn btn-primary"
             style={{ height: 38, padding: '0 14px' }}
           >
-            <Plus size={15} /> + Add Plan
+            <Plus size={15} /> Add Plan
           </button>
         }
       />

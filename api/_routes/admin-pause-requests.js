@@ -1,4 +1,4 @@
-import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/firestore.js';
 import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
@@ -26,15 +26,18 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     try {
       const body = await parseBody(req);
+      const isAdmin = req.session?.role === 'admin';
+      // A member can only file a request for their own membership
+      if (!isAdmin) body.memberId = req.session?.userId;
       const {
         memberId,
         memberName,
         memberPhone,
         daysRequested,
         reason = '',
-        status = 'pending',
         originalPauseEndDate = null
       } = body;
+      const status = isAdmin && body.status ? body.status : 'pending';
 
       if (!memberId) {
         return sendJson(res, 400, { error: 'Member ID is required.' });
@@ -46,10 +49,10 @@ export default async function handler(req, res) {
         memberId,
         memberName: String(memberName || '').trim(),
         memberPhone: String(memberPhone || '').trim(),
-        type: body.type || (Number(daysRequested) > 0 ? 'pause' : 'resume'),
-        daysRequested: Number(daysRequested) || 0,
-        reason: String(reason || '').trim(),
-        status: status || 'pending',
+        type: body.type === 'resume' || body.type === 'pause' ? body.type : (Number(daysRequested) > 0 ? 'pause' : 'resume'),
+        daysRequested: Math.min(365, Math.max(0, Number(daysRequested) || 0)),
+        reason: String(reason || '').trim().slice(0, 500),
+        status,
         originalPauseEndDate: originalPauseEndDate || null,
         requestedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()

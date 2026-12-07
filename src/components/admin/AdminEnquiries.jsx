@@ -87,7 +87,7 @@ export default function AdminEnquiries({ onConvertToMember }) {
             const s = STATUS_STYLE[enq.status] || STATUS_STYLE.new;
             const cleanPhone = (enq.phone || enq.mobile || '').replace(/\D/g, '');
             const waMsg = encodeURIComponent(
-              `Hi ${enq.name}, thank you for your interest in FIT PLUS Gym. We'd love to help you start your fitness journey. Are you available for a quick visit to our floor at Sector 14, Jaipur?`
+              `Hi ${enq.name}, thank you for your interest in FIT PLUS Gym. We'd love to help you start your fitness journey. Are you available for a quick visit to our gym${GymStore.getSettings()?.address ? ` at ${GymStore.getSettings().address}` : ''}?`
             );
 
             return (

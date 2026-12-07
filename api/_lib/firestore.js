@@ -1,5 +1,5 @@
 // ─── Firebase Admin SDK — Server-Side Firestore Client ───────────────────────
-// Replaces the old Supabase Admin client for all api/ serverless functions.
+// Used by all api/ serverless functions.
 // Initializes using service account env vars from Vercel / .env
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';

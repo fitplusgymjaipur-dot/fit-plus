@@ -4,7 +4,7 @@ import {
   CreditCard, Camera, Image, Loader2, User, Send, Globe, CheckCircle2,
   AlertTriangle, Clock, Flame
 } from 'lucide-react';
-import { GymStore } from '../../lib/storage.js';
+import { GymStore, apiFetch } from '../../lib/storage.js';
 import { formatDate, getDaysRemaining, getMembershipStatus, getPlanTag } from '../../lib/dates.js';
 import { formatCurrency } from '../../lib/invoice.js';
 import { calculateStreak } from '../../lib/streak.js';
@@ -81,7 +81,9 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
   const daysRemaining = currentMembership ? getDaysRemaining(currentMembership.end_date) : 0;
   const isPaused = currentMembership ? (currentMembership.status === 'paused' || currentMembership.membershipStatus === 'paused') : false;
   const status = currentMembership ? (isPaused ? 'paused' : getMembershipStatus(currentMembership.end_date)) : 'none';
-  const isExpired = !isPaused && daysRemaining < 0;
+  const isExpired = !isPaused && Boolean(currentMembership) && daysRemaining <= 0;
+  const renewalQuote = GymStore.getRenewalQuote(currentMembership);
+  const reminderInfo = GymStore.getReminderInfo(member);
   const isActive = currentMembership && !isPaused && !isExpired;
 
   const handleAdminPause = async () => {
@@ -118,6 +120,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
     const expDate = currentMembership?.end_date ? formatDate(currentMembership.end_date) : 'soon';
     const invNo = userInvoices[0]?.invoice_number || 'FP-INV';
     const streakCount = streak.currentStreak || streak.longestStreak || 0;
+    const renewalLine = ` Renewal: ${renewalQuote.planName} at ${formatCurrency(renewalQuote.amount)}.`;
 
     switch (templateId) {
       case 'welcome':
@@ -127,11 +130,11 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
       case 'payment':
         return `Hi ${member.full_name}, this is a reminder regarding your pending balance of ${bal} for your ${plan} membership at Fit Plus Gym. Please clear the balance at your earliest convenience.`;
       case '3days':
-        return `Hey ${member.username}, your Fit Plus membership expires in 3 days on ${expDate}. Renew it to continue your fitness journey and progress without interruption.`;
+        return `Hey ${member.username}, your Fit Plus membership expires in 3 days on ${expDate}. Renew it to continue your fitness journey and progress without interruption.${renewalLine}`;
       case '7days':
-        return `Hey ${member.username}, your Fit Plus membership expires in 7 days on ${expDate}. Renew it to keep your momentum going and maintain your workout routine.`;
+        return `Hey ${member.username}, your Fit Plus membership expires in 7 days on ${expDate}. Renew it to keep your momentum going and maintain your workout routine.${renewalLine}`;
       case 'expired':
-        return `Hey ${member.username}, your Fit Plus membership expired on ${expDate}. Every champion faces pauses, but consistency is where real results live! Renew whenever you're ready to restart your training streak (${streakCount} day peak) and crush your next goal with us. We're in your corner!`;
+        return `Hey ${member.username}, your Fit Plus membership expired on ${expDate}. Every champion faces pauses, but consistency is where real results live! Renew whenever you're ready to restart your training streak (${streakCount} day peak) and crush your next goal with us. We're in your corner!${renewalLine}`;
       case 'custom':
       default:
         return `Hi ${member.full_name}, this is Fit Plus Gym. We hope your workout journey is going strong!`;
@@ -163,6 +166,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
     });
     setPortalSentAlert(true);
     setTimeout(() => setPortalSentAlert(false), 4000);
+    GymStore.markMemberMessaged(member.id, selectedTemplate);
   };
 
   // Send Action 2: WhatsApp Only
@@ -171,6 +175,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
     const cleanPhone = cleanPhoneForWhatsApp(member.mobile);
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(textToSend)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
+    GymStore.markMemberMessaged(member.id, selectedTemplate);
   };
 
   // Send Action 3: Send to Both (Member Panel + WhatsApp)
@@ -188,6 +193,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
     const cleanPhone = cleanPhoneForWhatsApp(member.mobile);
     const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(textToSend)}`;
     window.open(url, '_blank', 'noopener,noreferrer');
+    GymStore.markMemberMessaged(member.id, selectedTemplate);
   };
 
   const handlePhotoChange = async (e) => {
@@ -198,7 +204,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
       setPhotoError('');
       const { dataUrl } = await compressAndResizeImage(file, { maxWidth: 1000, maxHeight: 1000, quality: 0.85 });
 
-      const uploadRes = await fetch('/api/admin/cms?type=upload', {
+      const uploadRes = await apiFetch('/api/admin/cms?type=upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -340,7 +346,7 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
             onClick={handleToggleComposer}
           >
             <MessageCircle size={17} />
-            <span>{showMessageComposer ? 'Hide Message' : 'Message'}</span>
+            <span>{showMessageComposer ? 'Hide Message' : reminderInfo.messaged ? 'Message Again' : 'Message'}</span>
           </button>
 
           <a
@@ -367,6 +373,12 @@ export default function MemberDetailModal({ member, onRenewClick, onClose }) {
             <span>Latest Invoice</span>
           </button>
         </div>
+
+        {reminderInfo.messaged && (
+          <div style={{ margin: '8px 0', fontSize: '12px', fontWeight: 600, color: '#34D399' }}>
+            ✓ Already messaged on {formatDate(reminderInfo.at)}
+          </div>
+        )}
 
         {/* Expandable In-App Message Composer */}
         {showMessageComposer && (

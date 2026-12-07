@@ -1,37 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GymStore } from '../../lib/storage.js';
-import { getDaysRemaining } from '../../lib/dates.js';
+import { formatDate } from '../../lib/dates.js';
+import { formatCurrency } from '../../lib/invoice.js';
 import { cleanPhoneForWhatsApp } from '../../lib/phone.js';
 import { PageHeader, EmptyState } from './AdminCommon.jsx';
 import Avatar from '../common/Avatar.jsx';
 
 export default function AdminRenewals({ onRenewMember }) {
+  const [, setTick] = useState(0);
+  useEffect(() => GymStore.subscribe(() => setTick((t) => t + 1)), []);
+
   const members = GymStore.getMembers();
 
-  // Process all members and filter only those within 15 days of expiry OR already expired
+  // Members expiring within 15 days OR already expired (paused members excluded)
   const renewalsList = members
     .map((member) => {
-      const mem = GymStore.getCurrentMembershipForUser(member.id);
-      const daysLeft = mem ? getDaysRemaining(mem.end_date) : -999;
-      const isExpired = !mem || daysLeft < 0;
+      const { mem, days, status } = GymStore.getMemberStatus(member.id);
+      const quote = GymStore.getRenewalQuote(mem);
       return {
         member,
         membership: mem,
         name: member.full_name,
         username: member.username,
         mobile: member.mobile,
-        plan: mem?.plan_name_snapshot || 'Standard Plan',
+        plan: quote.planName,
+        amount: quote.amount,
         endDate: mem?.end_date,
-        daysLeft,
-        isExpired,
+        daysLeft: days,
+        rawDaysAgo: mem?.end_date ? Math.max(0, Math.round((Date.now() - new Date(String(mem.end_date).slice(0, 10) + 'T00:00:00').getTime()) / 86400000)) : 0,
+        isExpired: status === 'expired',
+        status,
+        reminder: GymStore.getReminderInfo(member),
       };
     })
-    .filter((item) => item.daysLeft <= 15) // Only within 15 days OR expired
+    .filter((item) => item.membership && item.status !== 'paused' && (item.isExpired || item.daysLeft <= 15))
     .sort((a, b) => {
-      // Expired first (most recently expired to oldest, or negative daysLeft ascending)
       if (a.isExpired && !b.isExpired) return -1;
       if (!a.isExpired && b.isExpired) return 1;
-      return a.daysLeft - b.daysLeft; // 0, 1, 2, ...
+      if (a.isExpired && b.isExpired) return a.rawDaysAgo - b.rawDaysAgo; // most recently expired first
+      return a.daysLeft - b.daysLeft;
     });
 
   return (
@@ -44,10 +51,11 @@ export default function AdminRenewals({ onRenewMember }) {
             const isExpired = m.isExpired;
             const daysLeft = m.daysLeft;
 
+            const gymAddress = GymStore.getSettings()?.address || '';
             const waMessage = encodeURIComponent(
-              `Hi ${m.name}, your FIT PLUS membership has ${
-                isExpired ? 'expired' : `only ${daysLeft} day(s) remaining`
-              }. Please renew to continue your fitness journey. Reply to this message or visit us at Sector 14, Jaipur.`
+              `Hi ${m.name}, your FIT PLUS membership ${
+                isExpired ? `expired on ${formatDate(m.endDate)}` : `has only ${daysLeft} day(s) remaining (expires ${formatDate(m.endDate)})`
+              }.\n\nRenewal Plan: ${m.plan}\nRenewal Amount: ${formatCurrency(m.amount)}\n\nPlease renew to continue your fitness journey.${gymAddress ? ` Visit us at ${gymAddress}.` : ''}`
             );
 
             return (
@@ -79,7 +87,7 @@ export default function AdminRenewals({ onRenewMember }) {
                       {m.name}
                     </div>
                     <div style={{ fontSize: 11, color: '#5B6E8A', marginTop: 2 }}>
-                      {m.plan} · {isExpired ? (daysLeft === -999 ? 'Expired' : `Expired ${Math.abs(daysLeft)}d ago`) : `${daysLeft}d remaining`}
+                      {m.plan} · {formatCurrency(m.amount)} · {isExpired ? (m.rawDaysAgo > 0 ? `Expired ${m.rawDaysAgo}d ago` : 'Expired today') : `${daysLeft}d remaining`}
                     </div>
                   </div>
                   <span
@@ -100,14 +108,20 @@ export default function AdminRenewals({ onRenewMember }) {
 
                 {/* Vertical Stacked Full-Width Actions */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {m.reminder.messaged && (
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#34D399', textAlign: 'center' }}>
+                      ✓ Already messaged on {formatDate(m.reminder.at)}
+                    </div>
+                  )}
                   <a
                     href={`https://wa.me/${cleanPhoneForWhatsApp(m.mobile)}?text=${waMessage}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="action-btn btn-whatsapp"
                     style={{ width: '100%', height: 44 }}
+                    onClick={() => GymStore.markMemberMessaged(m.member.id, isExpired ? 'expired' : 'renewal')}
                   >
-                    📲 Send Renewal WhatsApp
+                    {m.reminder.messaged ? '📲 Message Again' : '📲 Send Renewal WhatsApp'}
                   </a>
                   <button
                     className="action-btn btn-ghost"

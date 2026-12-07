@@ -1,4 +1,4 @@
-import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/firestore.js';
 import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
@@ -22,7 +22,9 @@ export default async function handler(req, res) {
       const body = await parseBody(req);
       const { action = 'create', id, status, name, full_name, mobile, planName, plan_name, notes } = body;
 
-      if (action === 'update') {
+      const isAdmin = req.session?.role === 'admin';
+      if (action === 'update' || req.method === 'PATCH') {
+        if (!isAdmin) return sendJson(res, 401, { error: 'Not authorized.', code: 'UNAUTHORIZED' });
         if (!id) return sendJson(res, 400, { error: 'Enquiry ID is required for update.' });
         await db.collection('membership_enquiries').doc(id).update({
           status, notes, updated_at: new Date().toISOString()
@@ -32,17 +34,22 @@ export default async function handler(req, res) {
       }
 
       // ── Create new enquiry (public form submission) ─────────────────────────
-      const enquiryId = id || generateUUID();
-      const resolvedName = String(name || full_name || '').trim();
-      const resolvedPlan = String(planName || plan_name || 'General').trim();
+      // Public submissions can never choose (and overwrite) a document id
+      const enquiryId = (isAdmin && id) ? String(id) : generateUUID();
+      const resolvedName = String(name || full_name || 'Anonymous').trim().slice(0, 80) || 'Anonymous';
+      const resolvedPlan = String(planName || plan_name || 'General').trim().slice(0, 60);
+      const cleanMobile = String(mobile || '').replace(/[^\d+]/g, '').slice(0, 15);
+      if (cleanMobile.replace(/\D/g, '').length < 10) {
+        return sendJson(res, 400, { error: 'Please enter a valid mobile number.' });
+      }
       const enquiryRow = {
         id: enquiryId,
         full_name: resolvedName,
         name: resolvedName,
-        mobile: String(mobile || '').trim(),
+        mobile: cleanMobile,
         plan_name: resolvedPlan,
         status: 'new',
-        notes: String(notes || '').trim(),
+        notes: String(notes || '').trim().slice(0, 500),
         created_at: new Date().toISOString()
       };
 

@@ -1,5 +1,5 @@
-import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/supabaseAdmin.js';
-import { getAuthSession } from '../_lib/security.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/firestore.js';
+import { getAuthSession, stripSecrets } from '../_lib/security.js';
 import { sendJson } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
@@ -14,20 +14,14 @@ export default async function handler(req, res) {
 
   try {
     // ── Authenticate from verified session token ───────────────────────────────
-    const session = getAuthSession(req);
-    let targetUserId = null;
-
-    if (session) {
-      if (session.role === 'admin' && req.query?.userId) {
-        targetUserId = req.query.userId;
-      } else {
-        targetUserId = session.userId;
-      }
-    } else if (req.query?.userId) {
-      targetUserId = req.query.userId;
-    } else {
-      return sendJson(res, 401, { error: 'Authentication session required.' });
+    const session = req.session || getAuthSession(req);
+    if (!session) {
+      return sendJson(res, 401, { error: 'Authentication session required.', code: 'UNAUTHORIZED' });
     }
+    // Members can only ever read their own data; the owner can read anyone's.
+    const targetUserId = (session.role === 'admin' && req.query?.userId)
+      ? String(req.query.userId)
+      : session.userId;
 
     // ── Fetch all member-specific records ─────────────────────────────────────
     const [
@@ -49,9 +43,10 @@ export default async function handler(req, res) {
       return sendJson(res, 404, { error: 'Member not found.' });
     }
 
-    const profile = docToObj(profileSnap);
-    // Never send password_hash to client
-    delete profile.password_hash;
+    const profile = stripSecrets(docToObj(profileSnap));
+    if (profile.role === 'admin' && session.role !== 'admin') {
+      return sendJson(res, 403, { error: 'Not a member account.' });
+    }
 
     const rawMemberships = snapToArray(membershipsSnap);
     const memberships = rawMemberships.map(mem => ({
@@ -108,6 +103,7 @@ export default async function handler(req, res) {
     const currentMembership = memberships.length > 0 ? memberships[0] : null;
     const activeSplash = memberSplashes.length > 0 ? memberSplashes[0] : null;
     const settings = settingsSnap.exists ? docToObj(settingsSnap) : null;
+    if (settings && session.role !== 'admin') delete settings.dailyAttendanceCode;
     const pauseRequests = snapToArray(pauseRequestsSnap).sort((a, b) => 
       (b.requestedAt || '').localeCompare(a.requestedAt || '')
     );

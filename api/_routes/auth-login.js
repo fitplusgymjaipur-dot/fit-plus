@@ -1,5 +1,9 @@
-import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/supabaseAdmin.js';
-import { verifyPassword, createSessionToken } from '../_lib/security.js';
+import { FieldValue } from 'firebase-admin/firestore';
+import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/firestore.js';
+import {
+  verifyPassword, createSessionToken, hashPassword,
+  isLoginThrottled, recordLoginFailure, clearLoginFailures
+} from '../_lib/security.js';
 import { parseBody, sendJson } from '../_lib/helpers.js';
 
 /**
@@ -40,6 +44,16 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: 'Please enter your username/mobile and password.' });
     }
 
+    if (isLoginThrottled(req, cleanId)) {
+      return sendJson(res, 429, { error: 'Too many failed attempts. Please wait 15 minutes and try again.' });
+    }
+
+    const fail = (status, error) => {
+      recordLoginFailure(req, cleanId);
+      return sendJson(res, status, { error });
+    };
+    const allowAdmin = role !== 'member';
+
     // ── 1. Env-based admin credentials check ─────────────────────────────────
     const serverAdminUser = (process.env.ADMIN_USERNAME || process.env.VITE_ADMIN_USERNAME || '')
       .trim().toLowerCase().replace(/^["']|["']$/g, '');
@@ -54,7 +68,8 @@ export default async function handler(req, res) {
       )
     );
 
-    if (isEnvAdminUser && isEnvAdminPass) {
+    if (allowAdmin && isEnvAdminUser && isEnvAdminPass) {
+      clearLoginFailures(req, cleanId);
       const sessionData = { userId: 'admin-001', role: 'admin', fullName: 'Gym Administrator', username: cleanId.toLowerCase() };
       const token = createSessionToken(sessionData);
       return sendJson(res, 200, { success: true, session: { ...sessionData, token } });
@@ -73,7 +88,7 @@ export default async function handler(req, res) {
     }
 
     // ── 3. Check Firestore for admin with matching username ───────────────────
-    try {
+    if (allowAdmin) try {
       const adminSnap = await db.collection('profiles')
         .where('role', '==', 'admin')
         .where('username', '==', cleanId.toLowerCase())
@@ -84,6 +99,7 @@ export default async function handler(req, res) {
         const adminUser = docToObj(adminSnap.docs[0]);
         const storedHash = adminUser.password_hash || adminUser.password || '';
         if (adminUser && verifyPasswordFlexible(cleanPass, storedHash)) {
+          clearLoginFailures(req, cleanId);
           const sessionData = { userId: adminUser.id, role: 'admin', fullName: adminUser.full_name, username: adminUser.username };
           const token = createSessionToken(sessionData);
           return sendJson(res, 200, { success: true, session: { ...sessionData, token } });
@@ -95,7 +111,7 @@ export default async function handler(req, res) {
     }
 
     if (role === 'admin') {
-      return sendJson(res, 401, { error: 'Invalid administrator credentials.' });
+      return fail(401, 'Invalid administrator credentials.');
     }
 
     // ── 4. Member authentication ──────────────────────────────────────────────
@@ -152,27 +168,39 @@ export default async function handler(req, res) {
     } catch (memberDbErr) {
       console.error('[Login] Member Firestore query error:', memberDbErr.message);
       return sendJson(res, 500, {
-        error: 'Unable to verify credentials. Please check your internet connection and try again.',
-        detail: memberDbErr.message
+        error: 'Unable to verify credentials right now. Please try again in a moment.'
       });
     }
 
     if (!memberSnap) {
-      return sendJson(res, 401, { error: 'Account not found. Member accounts are created by the gym.' });
+      return fail(401, 'Invalid username/mobile or password.');
     }
 
     const member = docToObj(memberSnap);
-
-    if (!member.is_active) {
-      return sendJson(res, 403, { error: 'This account has been deactivated. Please contact Fit Plus.' });
-    }
 
     // Check password — support both new hashed format and legacy plain-text
     const storedPassword = member.password_hash || member.password || '';
     const isValid = verifyPasswordFlexible(cleanPass, storedPassword);
 
     if (!isValid) {
-      return sendJson(res, 401, { error: 'Incorrect password. Please verify your credentials with Fit Plus.' });
+      return fail(401, 'Invalid username/mobile or password.');
+    }
+
+    if (member.is_active === false) {
+      return sendJson(res, 403, { error: 'This account has been deactivated. Please contact Fit Plus.' });
+    }
+    clearLoginFailures(req, cleanId);
+
+    // Upgrade legacy plain-text password to a secure hash (same password keeps working)
+    if (!member.password_hash && member.password) {
+      try {
+        await db.collection('profiles').doc(member.id).update({
+          password_hash: hashPassword(cleanPass),
+          password: FieldValue.delete()
+        });
+      } catch (upgradeErr) {
+        console.warn('[Login] Password hash upgrade skipped:', upgradeErr.message);
+      }
     }
 
     const memberSession = {
@@ -189,8 +217,7 @@ export default async function handler(req, res) {
   } catch (err) {
     console.error('[Login] Unhandled exception:', err);
     return sendJson(res, 500, {
-      error: 'Internal server error during authentication. Please try again.',
-      detail: process.env.NODE_ENV !== 'production' ? err.message : undefined
+      error: 'Login is temporarily unavailable. Please try again in a moment.'
     });
   }
 }

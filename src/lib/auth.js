@@ -81,57 +81,34 @@ export const AuthService = {
       throw new Error('Please enter both mobile/username and password.');
     }
 
-    if (typeof fetch !== 'undefined') {
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ identifier: clean, password: cleanPass, role: 'member' })
-        });
+    let res;
+    try {
+      res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: clean, password: cleanPass, role: 'member' })
+      });
+    } catch {
+      throw new Error('Unable to reach the server. Please check your internet connection and try again.');
+    }
 
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && data.session) {
-            setAuthStorage(MEMBER_SESSION_KEY, JSON.stringify(data.session), rememberMe);
-            removeAuthStorage(LEGACY_SESSION_KEY);
-            notifyAuthSubscribers(data.session);
-            if (GymStore.fetchMemberData) {
-              await GymStore.fetchMemberData(data.session.userId);
-            }
-            return data.session;
-          }
-        } else {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || 'Invalid member credentials.');
-        }
-      } catch (err) {
-        throw err;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success || !data.session || data.session.role !== 'member' || !data.session.token) {
+      if (res.status === 401) {
+        throw new Error('Invalid credentials. Please check your username/mobile and password.');
       }
+      throw new Error(data.error || 'Invalid credentials. Please check your username/mobile and password.');
     }
 
-    // Offline / unit-test fallback
-    const member = GymStore.findMemberByIdentifier(clean);
-    if (!member) {
-      throw new Error('Account not found. Member accounts are created by the gym.');
-    }
-    if (!member.password || member.password !== cleanPass) {
-      throw new Error('Incorrect password. Please verify your credentials.');
-    }
-    if (member.is_active === false) {
-      throw new Error(`This account has been deactivated. Please contact ${GYM_NAME_FULL}.`);
-    }
-
-    const session = {
-      userId: member.id,
-      role: 'member',
-      fullName: member.full_name,
-      username: member.username,
-      mobile: member.mobile
-    };
-    setAuthStorage(MEMBER_SESSION_KEY, JSON.stringify(session), rememberMe);
+    // Clear any stale member session before storing the new one
+    removeAuthStorage(MEMBER_SESSION_KEY);
+    setAuthStorage(MEMBER_SESSION_KEY, JSON.stringify(data.session), rememberMe);
     removeAuthStorage(LEGACY_SESSION_KEY);
-    notifyAuthSubscribers(session);
-    return session;
+    notifyAuthSubscribers(data.session);
+    if (GymStore.fetchMemberData) {
+      await GymStore.fetchMemberData(data.session.userId);
+    }
+    return data.session;
   },
 
   // Login as admin via secure server-side API (secrets never client-exposed)
@@ -153,11 +130,11 @@ export const AuthService = {
 
       if (res.ok) {
         const data = await res.json();
-        if (data.success && (data.user || data.session)) {
-          const adminInfo = data.session || data.user;
+        if (data.success && data.session && data.session.role === 'admin' && data.session.token) {
+          const adminInfo = data.session;
           const storedAdmin = GymStore.findAdmin(clean);
           const session = {
-            userId: storedAdmin?.id || adminInfo.id || 'admin-001',
+            userId: adminInfo.userId || storedAdmin?.id || 'admin-001',
             role: 'admin',
             fullName: storedAdmin?.full_name || adminInfo.fullName || 'Gym Administrator',
             username: clean,
@@ -166,6 +143,7 @@ export const AuthService = {
           setAuthStorage(ADMIN_SESSION_KEY, JSON.stringify(session), rememberMe);
           removeAuthStorage(LEGACY_SESSION_KEY);
           notifyAuthSubscribers(session);
+          GymStore.init();
           return session;
         }
       } else {
@@ -183,12 +161,11 @@ export const AuthService = {
   getMemberSession() {
     try {
       const raw = getAuthStorage(MEMBER_SESSION_KEY);
-      if (raw) return JSON.parse(raw);
-      // Legacy fallback
-      const legacyRaw = getAuthStorage(LEGACY_SESSION_KEY);
-      if (legacyRaw) {
-        const parsed = JSON.parse(legacyRaw);
-        if (parsed?.role === 'member') return parsed;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        // Sessions without a signed token (or admin tokens stored by mistake) are invalid
+        if (parsed?.role === 'member' && parsed.token && parsed.userId) return parsed;
+        removeAuthStorage(MEMBER_SESSION_KEY);
       }
       return null;
     } catch {
@@ -200,12 +177,11 @@ export const AuthService = {
   getAdminSession() {
     try {
       const raw = getAuthStorage(ADMIN_SESSION_KEY);
-      if (raw) return JSON.parse(raw);
-      // Legacy fallback
-      const legacyRaw = getAuthStorage(LEGACY_SESSION_KEY);
-      if (legacyRaw) {
-        const parsed = JSON.parse(legacyRaw);
-        if (parsed?.role === 'admin') return parsed;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        // Sessions without a signed token are not valid any more
+        if (parsed?.role === 'admin' && parsed.token) return parsed;
+        removeAuthStorage(ADMIN_SESSION_KEY);
       }
       return null;
     } catch {

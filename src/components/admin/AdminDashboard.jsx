@@ -9,6 +9,7 @@ import { formatCurrency } from '../../lib/invoice';
 import { formatDate, getDaysRemaining, getMembershipStatus, getPlanTag } from '../../lib/dates';
 import { buildRenewalWhatsAppUrl } from '../../lib/whatsapp';
 import Avatar from '../common/Avatar.jsx';
+import { STATUS_TAGS } from '../../lib/statusTags.js';
 
 export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMember }) {
   const [, setUpdateTick] = React.useState(0);
@@ -31,67 +32,34 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
   const pauseRequests = GymStore.getPauseRequests() || [];
   const pendingPauseRequests = pauseRequests.filter(r => r.status === 'pending');
   const dailyCodeObj = GymStore.getDailyAttendanceCode();
-  const [activeFilter, setActiveFilter] = React.useState('ALL');
+  const [activeFilter, setActiveFilter] = React.useState('NEW');
 
-  // Expiring in 3 days calculation
-  const exp3Members = members.filter(m => {
-    const mem = GymStore.getCurrentMembershipForUser(m.id);
-    if (!mem) return false;
-    const days = getDaysRemaining(mem.end_date);
-    return days >= 0 && days <= 3;
-  });
+  const reminderThreshold = stats.reminderThreshold || 7;
 
-  // Expired members
-  const expiredMembersList = members.filter(m => {
-    const mem = GymStore.getCurrentMembershipForUser(m.id);
-    if (!mem) return false;
-    return getDaysRemaining(mem.end_date) < 0;
-  });
-
-  // Expiring soon (<= 7 days)
-  const expiring7List = members.filter(m => {
-    const mem = GymStore.getCurrentMembershipForUser(m.id);
-    if (!mem) return false;
-    const days = getDaysRemaining(mem.end_date);
-    return days >= 0 && days <= 7;
-  });
+  // Expiring within the reminder window (not yet expired)
+  const expiring7List = members.filter(m => GymStore.memberMatchesFilter(m.id, 'EXPIRING'));
 
   // Pending balance members
-  const pendingMembers = members.filter(m => {
-    const mem = GymStore.getCurrentMembershipForUser(m.id);
-    return Number(mem?.balance_amount || 0) > 0;
-  });
+  const pendingMembers = members.filter(m => GymStore.memberMatchesFilter(m.id, 'PENDING'));
 
-  // Filtered recent members (default to members added in the last 7 days)
+  // Members who joined in the last 7 days (newest first)
+  const newMembers7Days = React.useMemo(() => {
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return members
+      .filter(m => {
+        const joined = new Date(m.created_at || m.join_date || 0).getTime();
+        return !isNaN(joined) && joined >= sevenDaysAgo;
+      })
+      .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+  }, [members]);
+
   const filteredRecentMembers = React.useMemo(() => {
-    const now = new Date();
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    
-    let list = members;
-    if (activeFilter === 'ACTIVE') {
-      list = members.filter(m => {
-        const mem = GymStore.getCurrentMembershipForUser(m.id);
-        return mem && getMembershipStatus(mem.end_date) === 'active';
-      });
-    } else if (activeFilter === 'EXPIRING') {
-      list = members.filter(m => {
-        const mem = GymStore.getCurrentMembershipForUser(m.id);
-        if (!mem) return false;
-        const days = getDaysRemaining(mem.end_date);
-        return days >= 0 && days <= 15;
-      });
-    } else if (activeFilter === 'PENDING') {
-      list = pendingMembers;
-    } else {
-      // Default ALL: Members added in the last 7 days (with fallback to latest members if none in 7 days)
-      const last7Days = members.filter(m => {
-        const join = new Date(m.created_at || m.join_date || 0);
-        return join >= sevenDaysAgo;
-      });
-      list = last7Days.length > 0 ? last7Days : members.slice().sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-    }
-    return list.slice(0, 10);
-  }, [members, activeFilter, pendingMembers]);
+    if (activeFilter === 'NEW') return newMembers7Days;
+    return members
+      .filter(m => GymStore.memberMatchesFilter(m.id, activeFilter))
+      .sort((a, b) => GymStore.getMemberStatus(a.id).days - GymStore.getMemberStatus(b.id).days)
+      .slice(0, 20);
+  }, [members, activeFilter, newMembers7Days]);
 
   const getInitials = (name) => {
     if (!name) return 'FP';
@@ -314,7 +282,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
 
         {/* Expiring Soon */}
         <div
-          onClick={() => onNavigateTo('Renewals')}
+          onClick={() => onNavigateTo('Members', 'EXPIRING')}
           style={{
             background: '#0E1424',
             border: '1px solid rgba(59, 130, 246, 0.18)',
@@ -329,7 +297,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', fontWeight: 600, color: '#8CA0BA' }}>
-            <span>Expiring Soon</span>
+            <span>Expiring Soon (≤{reminderThreshold}d)</span>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#3B82F6' }} />
           </div>
           <div style={{ fontSize: '30px', fontWeight: 800, color: '#E2E8F0', margin: '4px 0', lineHeight: 1 }}>{stats.expiringSoon}</div>
@@ -360,7 +328,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', margin: '4px 0' }}>
             <span style={{ fontSize: '30px', fontWeight: 900, color: '#F59E0B', lineHeight: 1 }}>
-              {String(exp3Members.length).padStart(2, '0')}
+              {stats.expiring3Days}
             </span>
             <span style={{ fontSize: '10px', fontWeight: 700, color: '#F59E0B', textTransform: 'uppercase' }}>
               Urgent
@@ -393,7 +361,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', margin: '4px 0' }}>
             <span style={{ fontSize: '30px', fontWeight: 900, color: '#EF4444', lineHeight: 1 }}>
-              {String(expiredMembersList.length).padStart(2, '0')}
+              {stats.expiredMembers}
             </span>
             <span style={{ fontSize: '10px', fontWeight: 700, color: '#EF4444', textTransform: 'uppercase' }}>
               Inactive
@@ -487,11 +455,12 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
             ✓
           </div>
           <p style={{ fontSize: '12px', color: '#F0F6FC', margin: 0, lineHeight: 1.4 }}>
-            <strong>Needs Attention (≤7 Days):</strong>{' '}
+            <strong>Needs Attention (≤{reminderThreshold} Days):</strong>{' '}
             <span style={{ color: '#8CA0BA' }}>
               {expiring7List.length > 0
-                ? `${expiring7List.length} membership(s) need renewal attention.`
-                : 'All active memberships have > 7 days remaining.'}
+                ? `${expiring7List.length} membership(s) expiring soon`
+                : `No membership expires in the next ${reminderThreshold} days`}
+              {stats.expiredMembers > 0 ? ` · ${stats.expiredMembers} already expired.` : '.'}
             </span>
           </p>
         </div>
@@ -505,7 +474,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
               Directory Snapshot
             </span>
             <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', margin: '2px 0 0' }}>
-              Recent Members
+              {activeFilter === 'NEW' ? 'Recent Members' : activeFilter === 'EXPIRED' ? 'Expired Members' : activeFilter === 'EXPIRING' ? 'Expiring Soon' : 'Pending Dues'}
             </h2>
           </div>
           <button
@@ -521,9 +490,9 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
         {/* Filter Chips */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', paddingBottom: '4px', scrollbarWidth: 'none', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' }}>
           {[
-            { id: 'ALL', label: `All (${members.length})` },
-            { id: 'ACTIVE', label: 'Active' },
-            { id: 'EXPIRING', label: 'Expiring' },
+            { id: 'NEW', label: `New · 7 Days (${newMembers7Days.length})` },
+            { id: 'EXPIRING', label: `Expiring (${stats.expiringSoon})` },
+            { id: 'EXPIRED', label: `Expired (${stats.expiredMembers})` },
             { id: 'PENDING', label: `Pending Due (${pendingMembers.length})` },
           ].map(chip => (
             <button
@@ -565,27 +534,32 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
           minWidth: 0,
           boxSizing: 'border-box',
         }}>
+          {filteredRecentMembers.length === 0 && (
+            <div style={{ width: '100%', padding: '18px 14px', borderRadius: '14px', border: '1px dashed rgba(59, 130, 246, 0.2)', color: '#8CA0BA', fontSize: '12px', textAlign: 'center' }}>
+              {activeFilter === 'NEW' ? 'No new members joined in the last 7 days.' : 'No members in this list.'}
+            </div>
+          )}
           {filteredRecentMembers.map((m, idx) => {
-            const mem = GymStore.getCurrentMembershipForUser(m.id);
-            const days = mem ? getDaysRemaining(mem.end_date) : 0;
-            const status = mem ? getMembershipStatus(mem.end_date) : 'none';
-            const isActive = status === 'active';
-            const isExpired = days < 0;
+            const { mem, days, status } = GymStore.getMemberStatus(m.id);
+            const isExpired = status === 'expired';
+            const tag = STATUS_TAGS[status] || STATUS_TAGS.none;
+            const reminder = GymStore.getReminderInfo(m);
+            const quote = GymStore.getRenewalQuote(mem);
 
             const whatsAppUrl = buildRenewalWhatsAppUrl({
               memberName: m.full_name,
               memberMobile: m.mobile,
-              planName: getPlanTag(mem),
-              finalAmount: mem?.final_amount || mem?.amount_snapshot || 0,
-              expiryDate: mem?.end_date || ''
+              planName: quote.planName,
+              finalAmount: quote.amount,
+              expiryDate: mem?.end_date || '',
+              isExpired
             });
 
             return (
               <article
                 key={m.id}
+                className="dash-member-card"
                 style={{
-                  minWidth: '275px',
-                  maxWidth: '310px',
                   flex: '0 0 auto',
                   scrollSnapAlign: 'start',
                   backgroundColor: '#0E1424',
@@ -632,12 +606,13 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
                       fontWeight: 700,
                       textTransform: 'uppercase',
                       letterSpacing: '0.05em',
-                      backgroundColor: isExpired ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)',
-                      color: isExpired ? '#EF4444' : '#60A5FA',
-                      border: isExpired ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(59, 130, 246, 0.3)',
+                      flexShrink: 0,
+                      backgroundColor: tag.bg,
+                      color: tag.color,
+                      border: `1px solid ${tag.border}`,
                     }}
                   >
-                    {isExpired ? 'Expired' : 'Active'}
+                    {tag.label}
                   </span>
                 </div>
 
@@ -655,11 +630,17 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
                     <span style={{ fontSize: '10px', color: '#8CA0BA', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
                       Validity
                     </span>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: isExpired ? '#EF4444' : '#10B981' }}>
-                      {isExpired ? 'Expired' : `${days} days remaining`}
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: tag.color }}>
+                      {!mem ? '—' : isExpired ? `Expired · ${formatDate(mem.end_date)}` : status === 'paused' ? 'Paused' : `${days} day${days === 1 ? '' : 's'} left`}
                     </span>
                   </div>
                 </div>
+
+                {reminder.messaged && (
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#34D399', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <CheckCircle size={12} /> Messaged on {formatDate(reminder.at)}
+                  </div>
+                )}
 
                 {/* Action Buttons: Details + WhatsApp */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '4px' }}>
@@ -685,6 +666,7 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
                     href={whatsAppUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => GymStore.markMemberMessaged(m.id, isExpired ? 'expired' : 'renewal')}
                     style={{
                       padding: '8px 16px',
                       borderRadius: '8px',
@@ -698,9 +680,10 @@ export default function AdminDashboard({ onNavigateTo, onSelectMember, onRenewMe
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    WhatsApp
+                    {reminder.messaged ? 'Message Again' : 'WhatsApp'}
                   </a>
                 </div>
               </article>

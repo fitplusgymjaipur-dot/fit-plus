@@ -1,4 +1,4 @@
-import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj, snapToArray } from '../_lib/firestore.js';
 import { sendJson } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
@@ -13,37 +13,11 @@ export default async function handler(req, res) {
 
   try {
     const { id } = req.query || {};
-    const searchVal = String(id || '').trim();
+    const searchVal = String(id || '').trim().slice(0, 120);
 
     if (!searchVal) {
       return sendJson(res, 400, { error: 'Invoice identifier is required.' });
     }
-
-    // ── One-time backfill: add secure_token to old invoices missing it ────────
-    // This runs in background without blocking the response
-    async function backfillMissingSecureTokens() {
-      try {
-        const allInvoices = await db.collection('invoices').get();
-        const batch = db.batch();
-        let needsUpdate = false;
-        allInvoices.docs.forEach(doc => {
-          const data = doc.data();
-          if (!data.secure_token) {
-            batch.update(doc.ref, { secure_token: doc.id });
-            needsUpdate = true;
-          }
-        });
-        if (needsUpdate) {
-          await batch.commit();
-          console.log('[Invoices] Backfilled secure_token on old invoice documents.');
-        }
-      } catch (err) {
-        console.warn('[Invoices] secure_token backfill error:', err.message);
-      }
-    }
-
-    // Run backfill in background (don't await — don't block response)
-    backfillMissingSecureTokens().catch(() => {});
 
     // ── Lookup by multiple fields: secure_token, doc ID, invoice_number, id ──
     async function findInvoice(identifier) {
@@ -58,10 +32,12 @@ export default async function handler(req, res) {
       const docSnap = await db.collection('invoices').doc(identifier).get();
       if (docSnap.exists) return docToObj(docSnap);
 
-      // Try by invoice_number
-      snap = await db.collection('invoices')
-        .where('invoice_number', '==', identifier).limit(1).get();
-      if (!snap.empty) return docToObj(snap.docs[0]);
+      // Sequential invoice numbers are guessable — owner only
+      if (req.session?.role === 'admin') {
+        snap = await db.collection('invoices')
+          .where('invoice_number', '==', identifier).limit(1).get();
+        if (!snap.empty) return docToObj(snap.docs[0]);
+      }
 
       // Try by id field (stored inside document)
       snap = await db.collection('invoices')
@@ -84,19 +60,40 @@ export default async function handler(req, res) {
       db.collection('gym_settings').doc('main').get()
     ]);
 
-    const member = profileSnap && profileSnap.exists ? docToObj(profileSnap) : null;
-    const membership = membershipSnap && membershipSnap.exists ? docToObj(membershipSnap) : null;
+    const rawMember = profileSnap && profileSnap.exists ? docToObj(profileSnap) : null;
+    const rawMembership = membershipSnap && membershipSnap.exists ? docToObj(membershipSnap) : null;
     const settings = settingsSnap && settingsSnap.exists ? docToObj(settingsSnap) : null;
+    if (settings) delete settings.dailyAttendanceCode;
 
-    // Strip password_hash from member before returning
-    if (member) {
-      delete member.password_hash;
-      delete member.password;
-    }
+    // Public invoice page only needs what is printed on the invoice
+    const member = rawMember ? {
+      id: rawMember.id,
+      full_name: rawMember.full_name || rawMember.name || '',
+      name: rawMember.full_name || rawMember.name || '',
+      username: rawMember.username || '',
+      mobile: rawMember.mobile || rawMember.phone || '',
+      role: 'member'
+    } : null;
+    const membership = rawMembership ? {
+      id: rawMembership.id,
+      user_id: rawMembership.user_id,
+      plan_name_snapshot: rawMembership.plan_name_snapshot || rawMembership.plan_name || '',
+      plan_name: rawMembership.plan_name || rawMembership.plan_name_snapshot || '',
+      duration_months: rawMembership.duration_months,
+      start_date: rawMembership.start_date,
+      end_date: rawMembership.end_date,
+      original_amount: rawMembership.original_amount,
+      discount_amount: rawMembership.discount_amount,
+      final_amount: rawMembership.final_amount,
+      paid_amount: rawMembership.paid_amount,
+      balance_amount: rawMembership.balance_amount,
+      payment_status: rawMembership.payment_status,
+      status: rawMembership.status
+    } : null;
 
     return sendJson(res, 200, {
       success: true,
-      invoice: { ...invoice, member, membership },
+      invoice: { ...invoice, secure_token: invoice.secure_token || invoice.id, member, membership },
       settings
     });
   } catch (err) {

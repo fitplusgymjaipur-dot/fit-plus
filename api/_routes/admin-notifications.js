@@ -1,4 +1,4 @@
-import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/supabaseAdmin.js';
+import { db, isFirebaseAdminConfigured, docToObj } from '../_lib/firestore.js';
 import { parseBody, sendJson, generateUUID } from '../_lib/helpers.js';
 
 export default async function handler(req, res) {
@@ -12,11 +12,23 @@ export default async function handler(req, res) {
       const { action = 'create', userId, type = 'owner_message', title, message, splashId } = body;
 
       // ── Dismiss a splash ────────────────────────────────────────────────────
+      const session = req.session || {};
+      const isAdmin = session.role === 'admin';
+
       if (action === 'dismiss') {
         if (splashId) {
-          await db.collection('member_splashes').doc(splashId).update({ dismissed: true });
+          const ref = db.collection('member_splashes').doc(String(splashId));
+          const snap = await ref.get();
+          // Members may only dismiss their own splash messages
+          if (snap.exists && (isAdmin || snap.data().user_id === session.userId)) {
+            await ref.update({ dismissed: true });
+          }
         }
         return sendJson(res, 200, { success: true });
+      }
+
+      if (!isAdmin) {
+        return sendJson(res, 401, { error: 'Not authorized.', code: 'UNAUTHORIZED' });
       }
 
       if (!userId || !title || !message) {

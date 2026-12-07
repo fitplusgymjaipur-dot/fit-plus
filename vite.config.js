@@ -74,7 +74,6 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              if (id.includes('@supabase')) return 'supabase';
               if (id.includes('lucide-react')) return 'icons';
               return 'vendor';
             }

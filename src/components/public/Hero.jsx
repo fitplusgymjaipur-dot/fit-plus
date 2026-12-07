@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Camera, Check } from 'lucide-react';
-import { GymStore, formatTime24to12 } from '../../lib/storage.js';
+import { GymStore, formatTime24to12, hasAdminSession } from '../../lib/storage.js';
 import { GYM_NAME, GYM_TAGLINE } from '../../config/gym.config.js';
 
 export default function Hero({ navigate, onOpenPlans }) {
@@ -10,6 +10,8 @@ export default function Hero({ navigate, onOpenPlans }) {
   const [pendingImage, setPendingImage] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const fileInputRef = useRef(null);
+  // Only the logged-in owner may change the homepage badge photo
+  const canEditBadge = hasAdminSession();
 
   useEffect(() => {
     const unsubscribe = GymStore.subscribe(() => {
@@ -380,6 +382,7 @@ export default function Hero({ navigate, onOpenPlans }) {
             </div>
           )}
 
+          {canEditBadge && <>
           {/* Hidden File Input for uploading to circular badge */}
           <input
             type="file"
@@ -421,6 +424,7 @@ export default function Hero({ navigate, onOpenPlans }) {
           >
             <Camera size={13} color="#3B82F6" />
           </button>
+          </>}
 
           {/* Blue Glowing Dot top-right */}
           <div
